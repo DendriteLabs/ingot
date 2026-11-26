@@ -15,7 +15,6 @@ export function CastSection() {
                 <span className="num">{s.n}</span>
                 <div>
                   <h3>{s.title}</h3>
-                  <p>{s.text}</p>
                 </div>
               </li>
             ))}

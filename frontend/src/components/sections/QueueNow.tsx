@@ -22,32 +22,36 @@ export function QueueNow({ view: { run, waiting, share }, kingFor, tagFor }: Pro
     const t = tagFor(q);
     return t ? <span className="q-tag">{t}</span> : null;
   };
+  if (!run && !waiting.length)
+    return (
+      <div className="queue-strip">
+        <div className="q-now">
+          <span className="label">{Q.idle}</span>
+        </div>
+      </div>
+    );
   return (
     <div className="queue-strip">
-      <div className="q-now">
-        <span className="label">{Q.now}</span>
-        {run ? (
-          <>
-            <span className="queue-duel">
-              {tag(run)} uid <MinerLink uid={run.uid} hotkey={run.hotkey} /> <span className="muted">vs</span> {kingFor(run)}
-            </span>
-            {run.sample_count ? (
-              <span className="q-progress">
-                <span className="bar king" aria-hidden="true">
-                  <i style={{ width: `${100 * (share ?? 0)}%` }} />
-                </span>
-                <span className="num">
-                  {run.samples_done ?? 0}/{run.sample_count}
-                </span>
+      {run ? (
+        <div className="q-now">
+          <span className="label">{Q.now}</span>
+          <span className="queue-duel">
+            {tag(run)} uid <MinerLink uid={run.uid} hotkey={run.hotkey} /> <span className="muted">vs</span> {kingFor(run)}
+          </span>
+          {run.sample_count ? (
+            <span className="q-progress">
+              <span className="bar king" aria-hidden="true">
+                <i style={{ width: `${100 * (share ?? 0)}%` }} />
               </span>
-            ) : (
-              <span className="muted">{Q.loading}</span>
-            )}
-          </>
-        ) : (
-          <span className="muted">{Q.idle}</span>
-        )}
-      </div>
+              <span className="num">
+                {run.samples_done ?? 0}/{run.sample_count}
+              </span>
+            </span>
+          ) : (
+            <span className="muted">{Q.loading}</span>
+          )}
+        </div>
+      ) : null}
       {waiting.length ? (
         <div className="q-next">
           <span className="label">

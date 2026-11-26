@@ -7,7 +7,9 @@ import { ago, pct, shortKey } from "../../lib/format";
 import { describe } from "../../lib/minerText";
 import { findMiner } from "../../lib/stream";
 import { fill } from "../../lib/text";
+import { RegistrationChart } from "../charts/RegistrationChart";
 import { Section } from "../shell/Section";
+import { Figure } from "../ui/Figure";
 
 const STAGES = page.duels.stages as Record<string, string>;
 const FAIL = page.duels.failStages as Record<string, string>;
@@ -50,33 +52,38 @@ export function MinerSection() {
 
   return (
     <Section id="miner" headline={headline}>
-      <form className="lookup" onSubmit={submit} role="search">
-        <label>
-          <span className="label">{page.miner.label}</span>
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={page.miner.placeholder}
-            spellCheck={false}
-            autoComplete="off"
-          />
-        </label>
-        <button type="submit" className="btn primary">
-          {page.miner.button}
-        </button>
-        {query ? (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setDraft("");
-              setQuery("");
-            }}
-          >
-            Clear
-          </button>
-        ) : null}
-      </form>
+      <div className="miner-row">
+        <Figure label={page.miner.lookupLabel}>
+          <form className="lookup" onSubmit={submit} role="search">
+            <label>
+              <span className="label">{page.miner.label}</span>
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={page.miner.placeholder}
+                spellCheck={false}
+                autoComplete="off"
+              />
+            </label>
+            <button type="submit" className="btn primary">
+              {page.miner.button}
+            </button>
+            {query ? (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setDraft("");
+                  setQuery("");
+                }}
+              >
+                Clear
+              </button>
+            ) : null}
+          </form>
+        </Figure>
+        {feed ? <RegistrationChart points={feed.registration} /> : null}
+      </div>
 
       {view ? (
         <>

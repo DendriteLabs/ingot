@@ -33,36 +33,12 @@
     {
       "id": "kings",
       "n": "01",
-      "title": "Kings",
-      "subs": [
-        {
-          "id": "lineage",
-          "title": "Lineage"
-        },
-        {
-          "id": "earning",
-          "title": "Earning now"
-        }
-      ]
+      "title": "Kings"
     },
     {
       "id": "duels",
       "n": "02",
-      "title": "Duels",
-      "subs": [
-        {
-          "id": "queue",
-          "title": "Queue and duels"
-        },
-        {
-          "id": "lead",
-          "title": "Lead per duel"
-        },
-        {
-          "id": "latest-eval",
-          "title": "Latest eval"
-        }
-      ]
+      "title": "Duels"
     },
     {
       "id": "miner",
@@ -104,18 +80,14 @@
     "burns": "no king: its share burns",
     "beat": {
       "label": "King to beat",
-      "meta": "{repo} · uid {uid} · crowned {ago}",
+      "meta": "uid {uid} · crowned {ago}",
       "genesis": "No king yet: the genesis holds the round",
       "win": "To take the crown",
-      "need": "{margin}% lower KL",
-      "needNote": "than {king}, both read on the same samples in your eval",
-      "foot": "{gain} below genesis{genesis} · {n} kings in {days} days"
+      "need": "{margin}% lower KL"
     }
   },
   "duels": {
-    "figLead": "Lead per duel",
-    "captionLead": "How close each challenger came, as a share of the king's KL. At or above the line takes the crown.",
-    "figReg": "Registration cost, 24 h",
+    "figReg": "Registration cost",
     "regNow": "current",
     "table": "History",
     "search": "Search uid, hotkey or king",
@@ -152,7 +124,8 @@
     "button": "Look up",
     "prompt": "Paste a hotkey or a uid to see what happened to its submissions.",
     "none": "Nothing for {q} in the recent duels, failures or the queue.",
-    "window": "From the last {duels} duels, the failure log and the queue."
+    "window": "From the last {duels} duels, the failure log and the queue.",
+    "lookupLabel": "Look up a miner"
   },
   "method": {
     "title": "Method",
@@ -314,6 +287,6 @@
     "gain": "{gain} below genesis{genesis}",
     "fresh": "starts from genesis{genesis}",
     "teacher": "vs {teacher}",
-    "rules": "{margin}% margin · {n} kings × {share}%"
+    "rules": "{margin}% margin"
   }
 }

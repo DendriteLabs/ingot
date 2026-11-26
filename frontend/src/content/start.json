@@ -138,18 +138,15 @@
     "steps": [
       {
         "n": "1",
-        "title": "You provide the model",
-        "text": "Open weights, plus the prompts it should be good at, or we pick them."
+        "title": "You provide the model"
       },
       {
         "n": "2",
-        "title": "We shrink it",
-        "text": "Into a ternary genesis, then miners compete until its KL to the original meets your bar."
+        "title": "We shrink it"
       },
       {
         "n": "3",
-        "title": "You ship it",
-        "text": "A fraction of the size, just as good."
+        "title": "You ship it"
       }
     ],
     "cta": "ingot@dendrite.holdings",
@@ -218,8 +215,6 @@
     "source": "Measured by the Ingot team: King XLII on the RTX 5070, 4070 Ti and 4060 Ti (a short chat through llama-server, 5 runs), King XVI on the rest. llama.cpp is our fork (CUDA or Metal). A range spans the two packings of the same weights, 7.2 and 6.0 GB; on the MacBook its top is speculative decoding with DFlash, which the Mac Studio's MLX number uses too.",
     "run": {
       "label": "Run it",
-      "text": "One file, served with",
-      "link": "our llama.cpp fork",
       "copy": "Copy commands",
       "copied": "Copied"
     }

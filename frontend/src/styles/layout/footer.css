@@ -1,4 +1,9 @@
-/* The footer. */
+/* The footer: a darker band under the page. */
+.foot-band {
+  margin-top: 24px;
+  background: var(--foot-bg);
+  border-top: 1px solid var(--line);
+}
 .foot {
   max-width: var(--page-w);
   margin: 0 auto;

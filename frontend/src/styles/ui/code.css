@@ -19,21 +19,11 @@
   user-select: none;
 }
 .run {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  gap: 32px;
-  margin-top: 48px;
+  margin-top: 40px;
 }
-.run p {
-  margin-top: 8px;
-  font-size: 15px;
-  color: var(--fg-2);
-}
-@media (max-width: 960px) {
-  .run {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.run .code {
+  margin-top: 10px;
 }
 .run-copy {
-  margin-top: 16px;
+  margin-top: 12px;
 }

@@ -5,8 +5,6 @@ import { queueView } from "../../lib/activity";
 import { numeral, roundOf } from "../../lib/kings";
 import { openRounds, roundFacts, roundShort } from "../../lib/rounds";
 import type { QueueRow } from "../../types/feed";
-import { LeadChart } from "../charts/LeadChart";
-import { RegistrationChart } from "../charts/RegistrationChart";
 import { Section } from "../shell/Section";
 import { Loading } from "../ui/Loading";
 import { DuelsTable } from "./DuelsTable";
@@ -16,7 +14,7 @@ export function DuelsSection() {
   const now = useNow(10_000);
   // the picked competition's duels: closed rounds keep theirs in the archive
   const { round } = useRound();
-  const { feed, duels, events } = useStream(round);
+  const { feed, events } = useStream(round);
   if (!feed)
     return (
       <Section id="duels" headline={<Loading height={96} />}>
@@ -41,11 +39,6 @@ export function DuelsSection() {
     <Section id="duels" headline={<QueueNow view={queue} kingFor={kingFor} tagFor={tagFor} />}>
       <div id="queue">
         <DuelsTable events={events} now={now} margin={margin} netuid={feed.netuid} />
-      </div>
-
-      <div className="duel-figs">
-        <LeadChart key={round} duels={duels} margin={margin} now={now} />
-        <RegistrationChart points={feed.registration} />
       </div>
     </Section>
   );

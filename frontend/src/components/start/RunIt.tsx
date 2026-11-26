@@ -15,19 +15,7 @@ export function RunIt() {
   const commands = [`hf download ${recommended.hf_repo} ${file} --local-dir .`, `llama-server -m ${file} -ngl 99 -fa on --jinja`];
   return (
     <div className="run" id="run">
-      <div>
-        <div className="label">{t.label}</div>
-        <p>
-          {t.text}{" "}
-          <a className="link" href={model.fork} target="_blank" rel="noopener">
-            {t.link}
-          </a>
-          .
-        </p>
-        <button type="button" className="btn small run-copy" onClick={() => void copy(commands.join("\n"))}>
-          {copied ? t.copied : t.copy}
-        </button>
-      </div>
+      <div className="label">{t.label}</div>
       <div className="code">
         <div className="code-lines">
           {commands.map((c) => (
@@ -38,6 +26,9 @@ export function RunIt() {
           ))}
         </div>
       </div>
+      <button type="button" className="btn small run-copy" onClick={() => void copy(commands.join("\n"))}>
+        {copied ? t.copied : t.copy}
+      </button>
     </div>
   );
 }

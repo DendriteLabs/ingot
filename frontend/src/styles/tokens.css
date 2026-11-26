@@ -38,6 +38,7 @@
   --bad: #a2452d;
   --header-bg: rgba(243, 242, 238, 0.88);
   --header-solid: rgba(243, 242, 238, 0.97);
+  --foot-bg: color-mix(in srgb, var(--graphite) 7%, var(--fog));
   /* figures sit on a faint dotted panel; section rules use the same dot */
   --panel: color-mix(in srgb, var(--graphite) 3.5%, var(--fog));
   /* the dot only just shows on light, so it never competes with the chart lines */
@@ -69,4 +70,5 @@
   --panel-dot: color-mix(in srgb, var(--fog) 12%, var(--graphite));
   --rule-dot: color-mix(in srgb, var(--fog) 28%, var(--graphite));
   color-scheme: dark;
+  --foot-bg: #121110;
 }

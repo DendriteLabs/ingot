@@ -5,7 +5,6 @@ export interface SectionMeta {
   id: string;
   n: string;
   title: string;
-  subs?: { id: string; title: string }[];
 }
 
 // a section opens with a dotted rule, its number and name, then the few figures that answer it

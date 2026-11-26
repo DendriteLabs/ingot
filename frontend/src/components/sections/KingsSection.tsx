@@ -24,18 +24,15 @@ export function KingsSection() {
   const { ladder: ladder27b, ladder9b } = useFeed();
   // the competition picked over the dashboard; closed rounds are in the archive
   const { round } = useRound();
-  const { feed, kings, rows, king } = useKingRows(round);
+  const { feed, kings, king } = useKingRows(round);
   const spec = model.rounds[round];
   const facts = feed ? roundFacts(feed, round) : null;
   const ladder = round === "q2_9b" ? ladder9b.data : round === "q2" ? ladder27b.data : null;
-  const first = kings[0];
   const coronation = useEvalDoc(king?.eval_id ?? null);
   const domains = useMemo(() => (coronation.doc ? byDomain(coronation.doc.samples) : []), [coronation.doc]);
 
   const margin = facts ? +(facts.margin * 100).toFixed(2) : 0;
-  const head = feed ? (
-    <KingToBeat round={round} king={king ?? null} first={first ?? null} count={rows.length} margin={margin} now={now} />
-  ) : null;
+  const head = feed ? <KingToBeat round={round} king={king ?? null} margin={margin} now={now} /> : null;
 
   return (
     <Section id="kings" headline={head ?? <Loading height={84} />}>

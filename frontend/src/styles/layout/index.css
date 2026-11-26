@@ -46,23 +46,6 @@
   color: var(--ink);
   font-weight: 400;
 }
-.index-subs {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.index .index-subs a {
-  padding: 5px 0 5px 42px;
-  font-size: 13px;
-}
-.index-subs .count {
-  margin-left: 8px;
-  padding: 0 6px;
-  font-size: 11px;
-  line-height: 18px;
-  color: var(--fg);
-  background: var(--accent-soft);
-}
 .index-note {
   margin-top: 28px;
   font-family: var(--mono);
@@ -105,8 +88,7 @@ main {
   .index a[aria-current="true"] {
     border-bottom-color: var(--accent);
   }
-  .index-note,
-  .index-subs {
+  .index-note {
     display: none;
   }
 }

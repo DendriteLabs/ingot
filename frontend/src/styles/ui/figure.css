@@ -2,11 +2,14 @@
 .fig {
   margin-top: 40px;
 }
+.sec-label + .fig,
+.headline + .fig {
+  margin-top: 24px;
+}
 .fig-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 50px;
   gap: 12px 16px;
   flex-wrap: wrap;
   padding-bottom: 14px;

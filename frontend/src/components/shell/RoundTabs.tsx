@@ -27,7 +27,7 @@ export function RoundTabs() {
       {open.map((q) => {
         const f = roundFacts(feed, q);
         const on = q === round;
-        const rules = fill(t.rules, { margin: +(f.margin * 100).toFixed(2), n: f.paid, share: Math.round(f.kingShare * 100) });
+        const rules = fill(t.rules, { margin: +(f.margin * 100).toFixed(2) });
         return (
           <a
             key={q}

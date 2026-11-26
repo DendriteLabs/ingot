@@ -55,13 +55,6 @@ export function UPlot({ options, data, height, range = null, shown, onCursor, pi
     const cursor: uPlot.Cursor = latest.current.pick
       ? {
           ...options.cursor,
-          // the cursor line stands on the point the pointer reads, not where the pointer is
-          move: (u, left, top) => {
-            const hit = left < 0 ? null : (latest.current.pick?.(u, left, top) ?? null);
-            const at = hit ? u.valToPos((u.data[0] as number[])[hit.idx], "x") : left;
-            picked = { left: at, top, hit };
-            return [at, top];
-          },
           dataIdx: (u, series, closest) => (series === 0 ? closest : pickAt(u)?.series === series ? pickAt(u)!.idx : null),
         }
       : (options.cursor ?? {});
@@ -79,7 +72,16 @@ export function UPlot({ options, data, height, range = null, shown, onCursor, pi
               if (key === "x" && !fitting.current && chart.current === p) zoom.current = { min: p.scales.x.min!, max: p.scales.x.max! };
             },
           ],
-          setCursor: [(p) => latest.current.onCursor?.(latest.current.pick ? (pickAt(p)?.idx ?? null) : (p.cursor.idx ?? null))],
+          setCursor: [
+            (p) => {
+              const hit = latest.current.pick ? pickAt(p) : null;
+              // the cursor line stands on the point the pointer reads; uPlot's own cursor stays where the pointer
+              // is, since moving it would swallow the click that opens the point
+              const line = p.root.querySelector<HTMLElement>(".u-cursor-x");
+              if (hit && line) line.style.transform = `translate(${Math.round(p.valToPos((p.data[0] as number[])[hit.idx], "x"))}px, 0)`;
+              latest.current.onCursor?.(latest.current.pick ? (hit?.idx ?? null) : (p.cursor.idx ?? null));
+            },
+          ],
         },
       },
       latest.current.data,

@@ -35,6 +35,8 @@
   gap: 8px;
   font-family: var(--mono);
   font-size: 11px;
+  /* a tight line, so the mark centres on the capitals rather than on room left for descenders */
+  line-height: 1;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -54,6 +56,7 @@
 .round-tab-rules {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
   gap: 4px 16px;
   padding-top: 8px;
   border-top: 1px dotted var(--line);

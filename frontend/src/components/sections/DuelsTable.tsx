@@ -19,13 +19,12 @@ const FAIL = page.duels.failStages as Record<string, string>;
 
 const SORTS: Column<StreamEvent>[] = [
   { key: "when", value: (e) => e.at },
-  { key: "uid", value: (e) => e.uid, first: "asc" },
   { key: "lead", value: (e) => e.lead },
 ];
 const search = (e: StreamEvent) => [e.uid, e.hotkey, e.king, e.king ? numeral(e.king) : null, e.reason, e.stage ? FAIL[e.stage] : null];
 const COLS: HeadCol[] = [
   { key: "when", label: "When", sortable: true },
-  { key: "uid", label: "UID", sortable: true },
+  { key: "uid", label: "UID" },
   { key: "hotkey", label: "Hotkey", className: "col-hotkey" },
   { key: "king", label: "vs King" },
   { key: "lead", label: "", sortable: true, right: true, title: "How far the challenger got under the king's KL, in % of it" },
