@@ -1,0 +1,24 @@
+/* Small bars: a king's gain, an eval's progress. */
+.bar {
+  position: relative;
+  display: block;
+  min-width: 80px;
+  height: 4px;
+  background: var(--grid);
+}
+.bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--dot);
+}
+.bar.king i {
+  background: var(--accent);
+}
+.gain-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.gain-cell .bar {
+  width: 72px;
+}

@@ -1,0 +1,72 @@
+/* The brand book: graphite or fog grounds, slate and zinc in between, brass for emphasis and never small text on light. Charts read these too. */
+:root {
+  --graphite: #1b1917;
+  --slate: #57534b;
+  --zinc: #c9c6be;
+  --fog: #f3f2ee;
+  --brass: #ffbf00;
+  --sans: "Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --header-h: 60px;
+  /* the page's frame, gutters included */
+  --page-w: 1200px;
+  --accent: var(--brass);
+  /* a closed round's metal, as in the archive's bar */
+  --silver: #bababa;
+}
+
+:root,
+:root[data-theme="light"] {
+  --bg: var(--fog);
+  --fg: var(--graphite);
+  --fg-2: var(--slate);
+  --muted: #6b675f;
+  --line: #dcd9d1;
+  --line-strong: var(--zinc);
+  --grid: #ebe8e2;
+  --dot: #b3aea4;
+  --input: #ffffff;
+  /* brass on fog is 1.5:1, so emphasis that is read as text stays graphite; brass stays in marks */
+  --ink: var(--graphite);
+  --accent-soft: rgba(255, 191, 0, 0.2);
+  /* the top of a fill under a brass line, fading to nothing below */
+  --accent-fade: rgba(255, 191, 0, 0.45);
+  /* the hero's scanner light: a deep brass on light, cyan on dark */
+  --beam: #c48a00;
+  --code: var(--graphite);
+  --good: #2f7a4a;
+  --bad: #a2452d;
+  --header-bg: rgba(243, 242, 238, 0.88);
+  --header-solid: rgba(243, 242, 238, 0.97);
+  /* figures sit on a faint dotted panel; section rules use the same dot */
+  --panel: color-mix(in srgb, var(--graphite) 3.5%, var(--fog));
+  /* the dot only just shows on light, so it never competes with the chart lines */
+  --panel-dot: color-mix(in srgb, var(--graphite) 8%, var(--fog));
+  --rule-dot: color-mix(in srgb, var(--graphite) 30%, var(--fog));
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: var(--graphite);
+  --fg: var(--fog);
+  --fg-2: #c6c2b9;
+  --muted: #9a968d;
+  --line: #34312c;
+  --line-strong: var(--slate);
+  --grid: #2a2724;
+  --dot: #5f5b53;
+  --input: #23211e;
+  --ink: var(--brass);
+  --accent-soft: rgba(255, 191, 0, 0.13);
+  --accent-fade: rgba(255, 191, 0, 0.3);
+  --beam: #9fe8ff;
+  --code: #11100e;
+  --good: #82d09a;
+  --bad: #e2836a;
+  --header-bg: rgba(27, 25, 23, 0.88);
+  --header-solid: rgba(27, 25, 23, 0.97);
+  --panel: color-mix(in srgb, var(--fog) 3.5%, var(--graphite));
+  --panel-dot: color-mix(in srgb, var(--fog) 12%, var(--graphite));
+  --rule-dot: color-mix(in srgb, var(--fog) 28%, var(--graphite));
+  color-scheme: dark;
+}

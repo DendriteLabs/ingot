@@ -1,0 +1,262 @@
+{
+  "hero": {
+    "eyebrow": "Bittensor · Subnet 97",
+    "title": "Qwen3.8-27B,",
+    "titleAccent": "cast in 5.95 GB.",
+    "primary": "How to participate",
+    "primaryHref": "/dashboard#method",
+    "secondary": "Get the model",
+    "lede": "Ingot improves ternary models through open competition, bringing results of small, quantized models as close to their full versions as possible.",
+    "detail": "Join the competition to improve the model and earn rewards or get the best version to use on your hardware."
+  },
+  "heroRounds": {},
+  "ingot": {
+    "aria": "The live round's {n} kings as one bar, oldest first, ending in the BF16 original. Arrow keys move between them, Enter opens one.",
+    "legend": {
+      "genesis": "Genesis{genesis}",
+      "king": "Kings",
+      "original": "BF16 original"
+    },
+    "writing": "Writing",
+    "genesisNote": "the round's start · 1 of {all} blocks",
+    "king": "{cells} of {all} blocks",
+    "gain": "{gain} below genesis{genesis}",
+    "mould": "Next king",
+    "mouldNote": "{margin}% lower KL than {king} takes the crown",
+    "mouldHref": "/dashboard#method",
+    "closed": "Round closed",
+    "closedNote": "{date} · King {king} stayed king to the end",
+    "ariaClosed": "A closed round's {n} kings as one bar, oldest first, ending in the BF16 original. Arrow keys move between them, Enter opens one.",
+    "original": "BF16 original",
+    "originalNote": "54.7 GB · {all} of {all} blocks · what every king is read against",
+    "replay": "Replay the scan",
+    "now": "now",
+    "waiting": "{label} round open since {from}"
+  },
+  "sections": [
+    {
+      "id": "results",
+      "n": "01",
+      "title": "Results"
+    },
+    {
+      "id": "benchmarks",
+      "n": "02",
+      "title": "Benchmarks"
+    },
+    {
+      "id": "tokens",
+      "n": "03",
+      "title": "Token by token"
+    },
+    {
+      "id": "cast",
+      "n": "04",
+      "title": "Making your model small"
+    },
+    {
+      "id": "devices",
+      "n": "05",
+      "title": "On device"
+    },
+    {
+      "id": "rounds",
+      "n": "06",
+      "title": "Roadmap"
+    }
+  ],
+  "results": {
+    "q2": {
+      "label": "27B 1.75-bit round · open",
+      "closer": {
+        "label": "Closer than {versus}",
+        "note": "King {king}, same size · KL to the original on 236 held-out agent steps"
+      },
+      "aa": {
+        "label": "AA Intelligence Index",
+        "note": "King {king} · the original scores {teacher} · our estimate",
+        "href": "#benchmarks"
+      }
+    },
+    "fp8": {
+      "label": "27B 8-bit round · closed",
+      "source": "Ingot-V-27B-FP8, the round's final king, against Qwen's own FP8, on the BF16 model's transcripts from six benchmarks.",
+      "link": "Round recap on X",
+      "href": "https://x.com/IngotSubnet/status/2118021594606088681",
+      "main": {
+        "label": "Lower KL than Qwen FP8",
+        "value": 13,
+        "note": "in next-token predictions against the BF16 original, at the same 30.9 GB as Qwen's FP8",
+        "unit": "%"
+      }
+    }
+  },
+  "bench": {
+    "figDistance": "Distance to the original",
+    "captionDistance": "KL to the original, measured on {measured}. Further right is further from the original. A king not measured yet takes the closest measured king's KL, marked ≈.",
+    "fig": "Benchmark scores",
+    "caption": "Scores on six public benchmarks, same settings for every model. A Δ inside the benchmark's noise is greyed out.",
+    "aa": "Artificial Analysis has not run our models or Bonsai 2, so their index is our estimate: the share of the original's scores each keeps on SWE-bench, Terminal-Bench, GPQA and MATH-500, scaled to match published models.",
+    "aaLink": "AA methodology",
+    "method": "How these were measured",
+    "methodHref": "/dashboard#method",
+    "picker": {
+      "label": "King to compare",
+      "head": "AA Intelligence Index, our estimate",
+      "recommended": "recommended"
+    }
+  },
+  "tokens": {
+    "headline": "Each model reads the original's answer and guesses every next token.",
+    "fig": "Held-out steps",
+    "caption": "The validator scores a model by the KL divergence of its next-token guesses from the original's, at every token of the original's answers. These answers are the original's next step in its own Terminal-Bench 2.1 and SWE-bench Multilingual runs, which the validator never scores on, and both models read the same answer. Point at a token to see the original's five likeliest next tokens beside each model's.",
+    "domain": "Benchmark",
+    "domains": {
+      "swe": "SWE-bench",
+      "tb": "Terminal-Bench"
+    },
+    "step": "Step",
+    "context": "{domain} · {context} tokens of context · tokens {from}–{to} of the original's {answer}-token answer",
+    "shadeBy": "Shade by",
+    "lastTool": "The output it answers",
+    "lastUser": "The message it answers",
+    "wrote": "The original wrote",
+    "gave": "and gave it {p}",
+    "original": "Original",
+    "legend": "KL per token",
+    "stream": "The original's answer, each token shaded by the chosen model's KL; arrow keys move between tokens",
+    "sumNote": "{n} steps · KL to the original per token, lower is closer",
+    "compare": "Compare them token by token",
+    "compareNote": "{n} steps · {models} on the same answers",
+    "viewer": "The original's answer",
+    "intro": "The end of the original's thinking through its first tool call, each token shaded by the chosen model's KL there. Point at a token to see the original's five likeliest next tokens beside each model's.",
+    "exitCode": "exit code {code}",
+    "decoded": "Shown decoded. The model reads this output as JSON, with escapes such as \\u003c for <."
+  },
+  "cast": {
+    "headline": "Miners compete to make it smaller while keeping it close to the original.",
+    "steps": [
+      {
+        "n": "1",
+        "title": "You provide the model",
+        "text": "Open weights, plus the prompts it should be good at, or we pick them."
+      },
+      {
+        "n": "2",
+        "title": "We shrink it",
+        "text": "Into a ternary genesis, then miners compete until its KL to the original meets your bar."
+      },
+      {
+        "n": "3",
+        "title": "You ship it",
+        "text": "A fraction of the size, just as good."
+      }
+    ],
+    "cta": "ingot@dendrite.holdings",
+    "ctaHref": "mailto:ingot@dendrite.holdings",
+    "fig": {
+      "before": "BF16 · 16 bits per weight",
+      "after": "Ternary · 1.75 bits per weight",
+      "legend": ["+1", "0", "−1", "block scale"],
+      "aria": "Weights at full precision snap, one by one, to −1, 0 or +1 with one shared scale per block, and the file shrinks from 54.66 GB to 5.95 GB."
+    }
+  },
+  "devices": {
+    "label": "Generation speed",
+    "headline": "One {gb} GB file. About 7 GB of memory with a 16k context.",
+    "unit": "tokens/s",
+    "rows": [
+      {
+        "device": "NVIDIA RTX PRO 6000",
+        "via": "llama.cpp",
+        "low": 137,
+        "high": 145
+      },
+      {
+        "device": "NVIDIA RTX 5070, 12 GB",
+        "via": "llama.cpp",
+        "low": 72.9,
+        "high": 83.8
+      },
+      {
+        "device": "Mac Studio, M3 Ultra",
+        "via": "MLX",
+        "low": 74.9,
+        "high": 74.9
+      },
+      {
+        "device": "NVIDIA RTX 4070 Ti, 12 GB",
+        "via": "llama.cpp",
+        "low": 57.3,
+        "high": 67.6
+      },
+      {
+        "device": "Mac Studio, M3 Ultra",
+        "via": "llama.cpp",
+        "low": 52.8,
+        "high": 59.2
+      },
+      {
+        "device": "NVIDIA RTX 4060 Ti, 16 GB",
+        "via": "llama.cpp",
+        "low": 34.6,
+        "high": 41.0
+      },
+      {
+        "device": "MacBook, M5, 24 GB",
+        "via": "llama.cpp",
+        "low": 14.8,
+        "high": 25.2
+      },
+      {
+        "device": "iPhone",
+        "via": "in progress",
+        "low": null,
+        "high": null
+      }
+    ],
+    "source": "Measured by the Ingot team: King XLII on the RTX 5070, 4070 Ti and 4060 Ti (a short chat through llama-server, 5 runs), King XVI on the rest. llama.cpp is our fork (CUDA or Metal). A range spans the two packings of the same weights, 7.2 and 6.0 GB; on the MacBook its top is speculative decoding with DFlash, which the Mac Studio's MLX number uses too.",
+    "run": {
+      "label": "Run it",
+      "text": "One file, served with",
+      "link": "our llama.cpp fork",
+      "copy": "Copy commands",
+      "copied": "Copied"
+    }
+  },
+  "rounds": {
+    "items": [
+      {
+        "id": "next",
+        "status": "next",
+        "title": "Next round",
+        "text": "Announced here and on X first."
+      },
+      {
+        "id": "service",
+        "status": "later",
+        "title": "Your model",
+        "text": "Rounds on models brought to us.",
+        "href": "#cast"
+      },
+      {
+        "id": "pocket",
+        "status": "later",
+        "title": "In your pocket",
+        "text": "The king, running on laptops and phones."
+      }
+    ],
+    "statuses": {
+      "done": "Closed",
+      "live": "Live",
+      "next": "Next",
+      "later": "Later"
+    },
+    "round": "{label} round",
+    "span": "{from} – {to}",
+    "since": "since {from}",
+    "kings": "{n} kings",
+    "noKing": "no king yet",
+    "final": "{n} kings · final king {king}"
+  }
+}

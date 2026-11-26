@@ -51,7 +51,6 @@ LATE_CUT_SOURCES = frozenset(
 DRAW_THREADS = 32
 # A win needs the challenger closer to the teacher on KL by this share of the king's own KL in
 # that eval.
-KL_MARGIN = 0.02
 
 # One vLLM server per GPU. The comparison math runs on the king's and the challenger's GPUs, whose
 # servers leave room for it (an lm_head copy and a few GiB of work space). The teacher's share
@@ -71,7 +70,6 @@ SERVER_START_S = 3600
 GPUS_CLEAR_S = 60
 # The hidden states the servers write per token: the last block's, which gives the next-token
 # log-probs.
-LAYERS = (64,)
 
 MAX_TOKENS = 4096
 DOMAIN_MAX_TOKENS = {"science": 12288, "math": 8192, "reasoning": 12288}
@@ -79,11 +77,13 @@ DOMAIN_MAX_TOKENS = {"science": 12288, "math": 8192, "reasoning": 12288}
 # for its domain, times BOOKED_MARGIN, instead of the whole budget the answer may still run to.
 # Answers that together outgrow the cache are preempted by vLLM, which ends the eval (run.py).
 EXPECTED_ANSWER_TOKENS = {
-    "terminal": 1441,
-    "swe": 795,
-    "reasoning": 5361,
-    "science": 2736,
-    "math": 2082,
+    "qwen38_27b": {
+        "terminal": 1441,
+        "swe": 795,
+        "reasoning": 5361,
+        "science": 2736,
+        "math": 2082,
+    },
 }
 BOOKED_MARGIN = 1.2
 # A request that has generated for longer than its booked answer tokens take at the fastest

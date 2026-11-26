@@ -1,0 +1,112 @@
+/* The page grid and the sticky section index (a bar on top on phones). */
+.shell {
+  max-width: var(--page-w);
+  margin: 0 auto;
+  padding: 0 32px;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 0 40px;
+}
+.index {
+  position: sticky;
+  top: var(--header-h);
+  align-self: start;
+  min-width: 0;
+  padding-top: 40px;
+}
+.index ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.index a {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 9px 0 9px 14px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.index a .num {
+  min-width: 2ch;
+  font-size: 12px;
+}
+.index a:hover {
+  color: var(--fg);
+}
+.index a[aria-current="true"] {
+  border-left-color: var(--accent);
+  color: var(--fg);
+  font-weight: 500;
+}
+.index a[aria-current="true"] .num {
+  color: var(--ink);
+  font-weight: 400;
+}
+.index-subs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.index .index-subs a {
+  padding: 5px 0 5px 42px;
+  font-size: 13px;
+}
+.index-subs .count {
+  margin-left: 8px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--fg);
+  background: var(--accent-soft);
+}
+.index-note {
+  margin-top: 28px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+main {
+  min-width: 0;
+  padding-bottom: 72px;
+}
+@media (max-width: 960px) {
+  .shell {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .index {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 10;
+    margin: 0 -20px;
+    padding: 0 20px;
+    background: var(--header-solid);
+    border-bottom: 1px solid var(--line);
+  }
+  .index ol {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .index a {
+    padding: 10px 10px 8px;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+  .index a[aria-current="true"] {
+    border-bottom-color: var(--accent);
+  }
+  .index-note,
+  .index-subs {
+    display: none;
+  }
+}

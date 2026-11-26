@@ -73,12 +73,21 @@ def spec() -> ChainSpec:
     return chain_spec()
 
 
+FP8 = ("qwen38_27b", "fp8")
+
+
+def fp8_spec() -> ChainSpec:
+    spec = chain_spec()
+    fp8 = replace(spec.pair(*FP8), kl_margin=0.05, emission_share=0.5)
+    return replace(spec, open_pairs=(FP8,), quants={**spec.quants, FP8: fp8})
+
+
 @pytest.fixture
 def fp8_open(monkeypatch: pytest.MonkeyPatch) -> ChainSpec:
     """chain.toml with fp8 as the open quant, for the r2activate of an fp8 pair."""
     from chain_reader import signals
 
-    spec = replace(chain_spec(), quant="fp8")
+    spec = fp8_spec()
     monkeypatch.setattr(signals, "chain_spec", lambda: spec)
     return spec
 

@@ -8,9 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-SLOTS = 5
 REIGN_DAYS = 5.0
-SHARE = 0.2
 BURN_UID = 0
 
 _ROMAN = (
@@ -24,6 +22,7 @@ class King:
     uid: int | None
     hotkey: str | None
     crowned_at: datetime
+    share: float
 
 
 def name(ordinal: int | None, suffix: str) -> str:
@@ -46,13 +45,11 @@ def paid(
     kings: Sequence[King],
     now: datetime,
     *,
-    slots: int = SLOTS,
     reign_days: float = REIGN_DAYS,
 ) -> list[King]:
-    newest = sorted(kings, key=lambda k: k.crowned_at, reverse=True)[:slots]
     return [
         k
-        for k in newest
+        for k in kings
         if k.uid is not None and now <= ends_at(k.crowned_at, reign_days=reign_days)
     ]
 
@@ -62,18 +59,16 @@ def weights(
     now: datetime,
     uid_hotkeys: dict[int, str],
     *,
-    slots: int = SLOTS,
     reign_days: float = REIGN_DAYS,
-    share: float = SHARE,
     burn_uid: int = BURN_UID,
 ) -> dict[int, float]:
     """uid → weight, summing to 1.0."""
-    if share * slots > 1 + 1e-9:
-        raise ValueError(f"{slots} kings × {share} exceeds the whole emission")
+    if sum(king.share for king in kings) > 1 + 1e-9:
+        raise ValueError("the kings' shares exceed the whole emission")
     out: dict[int, float] = {}
-    for king in paid(kings, now, slots=slots, reign_days=reign_days):
+    for king in paid(kings, now, reign_days=reign_days):
         if king.uid is not None and uid_hotkeys.get(king.uid) == king.hotkey:
-            out[king.uid] = out.get(king.uid, 0.0) + share
+            out[king.uid] = out.get(king.uid, 0.0) + king.share
     rest = round(1.0 - sum(out.values()), 9)
     if rest > 0:
         out[burn_uid] = out.get(burn_uid, 0.0) + rest

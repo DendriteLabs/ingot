@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     dedup_device: str = "cuda:0"
     # Comma-separated: several tunnels to it, used in turn (pm2 INGOT_TEACHER_TUNNELS)
     teacher_url: str = ""
+    teacher_family: str = ""
     teacher_port: int = 9300
     # GPUs behind INGOT_TEACHER_URL, when this box serves the teacher on INGOT_TEACHER_GPUS too
     remote_teacher_gpus: int = 8
@@ -138,15 +139,30 @@ class Quant:
     dedup: str = "full"
     # the model genesis copies, when it is someone else's (None: genesis is ours, from the teacher)
     upstream: Upstream | None = None
+    kl_margin: float | None = None
+    emission_share: float = 0.0
+    slots: int = 1
+
+    @property
+    def slot_share(self) -> float:
+        return self.emission_share / self.slots
+
+
+@dataclass(frozen=True)
+class Teacher:
+    repo: str
+    revision: str
+
+    @property
+    def uri(self) -> str:
+        return f"{self.repo}@{self.revision}"
 
 
 @dataclass(frozen=True)
 class ChainSpec:
     # the open pair
-    family: str
-    quant: str
-    teacher_repo: str
-    teacher_revision: str
+    open_pairs: tuple[tuple[str, str], ...]
+    teachers: dict[str, Teacher]
     dataset_repo: str
     dataset_revision: str
     dataset_split: str
@@ -176,12 +192,24 @@ class ChainSpec:
         return self.quants[(family, quant)]
 
     @property
-    def open(self) -> Quant:
-        """The pair miners may submit now."""
-        return self.quants[(self.family, self.quant)]
+    def open_quants(self) -> tuple[Quant, ...]:
+        return tuple(self.quants[pair] for pair in self.open_pairs)
+
+    @property
+    def open_names(self) -> list[str]:
+        return [f"{family}.{quant}" for family, quant in self.open_pairs]
 
     def closed(self, family: str, quant: str) -> bool:
-        return (family, quant) != (self.family, self.quant)
+        return (family, quant) not in self.open_pairs
+
+    def teacher(self, family: str) -> Teacher:
+        return self.teachers[family]
+
+    def kl_margin(self, family: str, quant: str) -> float:
+        margin = self.pair(family, quant).kl_margin
+        if margin is None:
+            raise ValueError(f"{family}.{quant} has no kl_margin")
+        return margin
 
     def upload_limit(self, family: str, quant: str) -> int:
         """Bytes a miner who declared this pair may upload."""
@@ -207,10 +235,11 @@ def chain_spec(path: Path = REPO_ROOT / "chain.toml") -> ChainSpec:
     raw = tomllib.loads(path.read_text())
     files = raw["files"]
     return ChainSpec(
-        family=raw["competition"]["family"],
-        quant=raw["competition"]["active_quant"],
-        teacher_repo=raw["teacher"]["repo"],
-        teacher_revision=raw["teacher"]["revision"],
+        open_pairs=_open_pairs(raw),
+        teachers={
+            family: Teacher(t["repo"], t["revision"])
+            for family, t in raw.get("teachers", {}).items()
+        },
         dataset_repo=raw["dataset"]["repo"],
         dataset_revision=raw["dataset"]["revision"],
         dataset_split=raw["dataset"]["split"],
@@ -222,6 +251,11 @@ def chain_spec(path: Path = REPO_ROOT / "chain.toml") -> ChainSpec:
         dataset_extra_revision=raw["dataset"].get("extra", {}).get("revision", ""),
         dataset_extra_models=tuple(raw["dataset"].get("extra", {}).get("models", ())),
     )
+
+
+def _open_pairs(raw: dict) -> tuple[tuple[str, str], ...]:
+    pairs = (name.partition(".") for name in raw["competition"]["open"])
+    return tuple((family, quant) for family, _, quant in pairs)
 
 
 def _quants(raw: dict) -> dict[tuple[str, str], Quant]:
@@ -247,6 +281,16 @@ def _quants(raw: dict) -> dict[tuple[str, str], Quant]:
                 raise ValueError(f"{where} dedup must be one of {', '.join(DEDUP_MODES)}")
             if not c.get("genesis_repo") or not c.get("genesis_revision"):
                 raise ValueError(f"{where} needs genesis_repo and genesis_revision")
+            margin = c.get("kl_margin")
+            if margin is not None and not (isinstance(margin, float) and 0 < margin < 1):
+                raise ValueError(f"{where} kl_margin must be a share between 0 and 1")
+            share = c.get("emission_share", 0.0)
+            numeric = isinstance(share, int | float) and not isinstance(share, bool)
+            if not numeric or not 0 <= share <= 1:
+                raise ValueError(f"{where} emission_share must be a share from 0 to 1")
+            slots = c.get("slots", 1)
+            if not isinstance(slots, int) or isinstance(slots, bool) or slots < 1:
+                raise ValueError(f"{where} slots must be a positive count of kings")
             upstream = c.get("upstream")
             if upstream is not None and (
                 not isinstance(upstream, dict)
@@ -275,12 +319,26 @@ def _quants(raw: dict) -> dict[tuple[str, str], Quant]:
                         raw["files"]["genesis"] if c["format"] == "safetensors" else [],
                     )
                 ),
+                kl_margin=margin,
+                emission_share=float(share),
+                slots=slots,
             )
     names = [q.king_name for q in out.values()]
     if dupes := sorted({n for n in names if names.count(n) > 1}):
         raise ValueError(f"chain.toml [quants] king names must be unique: {', '.join(dupes)}")
-    competition = raw["competition"]
-    if (competition["family"], competition["active_quant"]) not in out:
-        open_ = f"{competition['family']}.{competition['active_quant']}"
-        raise ValueError(f"chain.toml [competition] opens {open_}, which [quants] does not list")
+    open_pairs = _open_pairs(raw)
+    if not open_pairs:
+        raise ValueError("chain.toml [competition] open lists no pair")
+    for family, quant in open_pairs:
+        open_ = f"{family}.{quant}"
+        if (family, quant) not in out:
+            raise ValueError(
+                f"chain.toml [competition] opens {open_}, which [quants] does not list"
+            )
+        if family not in raw.get("teachers", {}):
+            raise ValueError(f"chain.toml [competition] opens {open_} without [teachers.{family}]")
+        if out[(family, quant)].kl_margin is None:
+            raise ValueError(f"chain.toml [quants.{open_}] is open and needs a kl_margin")
+    if sum(out[pair].emission_share for pair in open_pairs) > 1 + 1e-9:
+        raise ValueError("chain.toml [quants] emission_share of the open pairs exceeds 1")
     return out

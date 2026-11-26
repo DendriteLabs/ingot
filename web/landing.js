@@ -20,8 +20,11 @@ import {
   scoreOf,
 } from "./js/benchmarks.js";
 
-const ROUND = "q2";
+const ROUND = "qwen38_27b.q2";
 const { benchmarks: BENCHMARKS, teacher: TEACHER_RUN } = ROUND_BENCH[ROUND];
+const roundOf = (row) => `${row.family}.${row.quant}`;
+const competition = (id) => state.competitions?.find((c) => c.id === id);
+const teacherRepo = () => competition(ROUND)?.teacher ?? state.teacher;
 // the genesis run is Bonsai 2's own file; the links go to Prism's repo, not our mirror of it
 const GENESIS = { label: "Bonsai 2", run: ROUND_BENCH[ROUND].genesis, repo: "prism-ml/Ternary-Bonsai-2-27B-gguf" };
 const hubUrl = (repo) => `https://huggingface.co/${repo}`;
@@ -81,7 +84,7 @@ const FEATURED_KING = "Ingot-XXXVIII-27B-Q2";
 // the featured king; else the round's best model by the external benchmarks (a full suite only), else
 // the reigning king
 function bestKing() {
-  const kings = (state?.kings ?? []).filter((k) => k.quant === ROUND && k.submission_id);
+  const kings = (state?.kings ?? []).filter((k) => roundOf(k) === ROUND && k.submission_id);
   const featured = kings.find((k) => k.name === FEATURED_KING);
   if (featured) {
     const row = runs ? rankKings(runs, BENCHMARKS, [featured], GENESIS.run)[0] : null;
@@ -99,7 +102,8 @@ function render() {
   if (!state) return;
   $("link-github").href = state.links.github;
   $("foot-netuid").textContent = `Ingot · subnet ${state.netuid}`;
-  $("m-teacher-short").textContent = state.teacher.split("/").pop();
+  $("m-teacher-short").textContent = teacherRepo().split("/").pop();
+  renderAlso();
   const best = bestKing();
   if (!best) return;
   const { king, benchmarked } = best;
@@ -121,7 +125,7 @@ function render() {
   renderKings(king);
   if (!runs) return;
   const models = [
-    { tone: "teacher", label: "Qwen BF16", name: TEACHER_RUN, repo: state.teacher, size: SIZES_GB.teacher },
+    { tone: "teacher", label: "Qwen BF16", name: TEACHER_RUN, repo: teacherRepo(), size: SIZES_GB.teacher },
     { tone: "genesis", label: GENESIS.label, name: GENESIS.run, repo: GENESIS.repo, size: SIZES_GB[ROUND] },
     { tone: "king latest", label: `King ${king.name.split("-")[1]}`, name: king.name, repo: king.hf_repo, size: SIZES_GB[ROUND] },
   ];
@@ -155,6 +159,25 @@ function render() {
   );
 }
 
+function renderAlso() {
+  const others = (state.competitions ?? []).filter((c) => c.open && c.id !== ROUND);
+  $("m-also").hidden = !others.length;
+  mount(
+    $("m-also"),
+    "Also open: ",
+    ...others.flatMap((c, i) => {
+      const king = c.king?.submission_id ? c.king : null;
+      const size = SIZES_GB[c.id] ? ` in ${SIZES_GB[c.id].toFixed(2)} GB` : "";
+      return [
+        i ? " · " : null,
+        link(`dashboard.html#${c.id}`, `${c.teacher.split("/").pop()}${size}`, { target: null, rel: null }),
+        king ? ", reigning king " : ", no king yet",
+        king ? link(hubUrl(king.hf_repo), king.name) : null,
+      ];
+    }),
+  );
+}
+
 // Every model as a point on one line out from the teacher. A king not measured yet shows the closest measured
 // king's KL, marked as an estimate.
 function renderDistance(king) {
@@ -165,7 +188,7 @@ function renderDistance(king) {
   const kl = ladder.kings[king.name] ?? measured?.[1];
   const numeral = king.name.split("-")[1];
   const marks = [
-    ...ladder.models.map((m) => ({ ...m, repo: m.repo ?? state.teacher })),
+    ...ladder.models.map((m) => ({ ...m, repo: m.repo ?? teacherRepo() })),
     ...(kl != null ? [{ label: `King ${numeral}`, repo: king.hf_repo, gb: SIZES_GB[ROUND], kl, king: true }] : []),
   ].sort((a, b) => a.kl - b.kl);
   const top = 1.06 * marks.at(-1).kl;
@@ -223,7 +246,7 @@ function renderChanges(king) {
 // horizontal bars of file size, ours last, with the line a 16 GB MacBook draws
 function renderSizes(king) {
   const rows = [
-    ...SIZES.map((r) => ({ ...r, repo: r.repo ?? state.teacher, tone: "other" })),
+    ...SIZES.map((r) => ({ ...r, repo: r.repo ?? teacherRepo(), tone: "other" })),
     { label: GENESIS.label, gb: SIZES_GB[ROUND], note: "Prism, 1.75-bit", repo: GENESIS.repo, tone: "other" },
     { label: king.name.replace(/-Q2$/, ""), gb: SIZES_GB[ROUND], note: "1.75 bits per weight", repo: king.hf_repo, tone: "king" },
   ];
@@ -258,7 +281,7 @@ function renderSizes(king) {
 
 // the newest kings as cards, the subnet's counts in the head
 function renderKings(best) {
-  const kings = (state.kings ?? []).filter((k) => k.quant === ROUND && k.submission_id);
+  const kings = (state.kings ?? []).filter((k) => roundOf(k) === ROUND && k.submission_id);
   const total = downloads ? Object.values(downloads).reduce((a, b) => a + b, 0) : null;
   mount(
     $("kings-meta"),

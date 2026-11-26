@@ -2,10 +2,9 @@
 
 [competition]
 # model_validation/families/<family> pins the architecture
-family = "qwen38_27b"
 # The one quantization open to miners. Activations for any other get no credentials; its kings
 # keep their reign until newer kings push them out of the paid slots.
-active_quant = "q2"
+open = ["qwen38_27b.q2", "qwen35_9b.q2"]
 
 # One competition per quantization a miner may declare. upload_limit is the largest upload
 # (bytes, all files); a crowned king is Ingot-<roman numeral>-<king_name>, numbered per quant.
@@ -37,10 +36,35 @@ publish_files = ["LICENSE", "NOTICE.txt"]
 vision_repo = "prism-ml/Ternary-Bonsai-2-27B-gguf@b072e1d3b35a0a630cece372c2127528e0994386"
 vision_files = ["Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf", "Ternary-Bonsai-2-27B-mmproj-BF16.gguf"]
 upstream = { repo = "prism-ml/Ternary-Bonsai-2-27B-gguf", author = "Prism ML", name = "Ternary Bonsai 2 27B", short = "Bonsai 2" }
+kl_margin = 0.015
+emission_share = 0.5
+slots = 2
 
-[teacher]
+[quants.qwen35_9b.q2]
+format = "gguf"
+genesis_repo = "dendriteholdings/Ingot-genesis-9B-Q2"
+genesis_revision = "d3e7f1e9d3bb23e8946cbacb723ae309326c6973"
+genesis_file = "Ingot-genesis-9B-Q2.gguf"
+upload_limit = 2_700_000_000
+weight_limit = 2_416_851_840
+king_name = "9B-Q2"
+king_packing = "PQ2_0"
+dedup = "hash"
+publish_files = ["LICENSE", "NOTICE.txt"]
+vision_repo = "prism-ml/Ternary-Bonsai-2-9B-gguf@82265ccc78ddaac4700286a35e9badcc32376dd9"
+vision_files = ["Ternary-Bonsai-2-9B-mmproj-Q8_0.gguf", "Ternary-Bonsai-2-9B-mmproj-BF16.gguf"]
+upstream = { repo = "prism-ml/Ternary-Bonsai-2-9B-gguf", author = "Prism ML", name = "Ternary Bonsai 2 9B", short = "Bonsai 2" }
+kl_margin = 0.04
+emission_share = 0.5
+slots = 2
+
+[teachers.qwen38_27b]
 repo = "Qwen/Qwen3.8-27B"
 revision = "main"
+
+[teachers.qwen35_9b]
+repo = "Qwen/Qwen3.5-9B"
+revision = "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
 
 [dataset]
 # Hugging Face Parquet dataset and split. Empty repo = the local JSONL at INGOT_DATASET_PATH.

@@ -25,14 +25,14 @@ def get(site: str, path: str) -> dict:
         return json.load(resp)
 
 
-def duels(site: str, king_name: str | None) -> tuple[str, list[tuple[dict, str]]]:
+def duels(site: str, king_name: str | None, pair: str) -> tuple[dict, list[tuple[dict, str]]]:
     """The king's name and (eval document, the role it played) for every finished duel."""
     state = get(site, "api/state.json")
     kings = {k["name"]: k for k in state["kings"]}
     king = (
         kings[king_name]
         if king_name
-        else next(k for k in kings.values() if k["id"] == state["king"]["id"])
+        else next(c["king"] for c in state["competitions"] if c["id"] == pair)
     )
     evals = [(king["eval_id"], "challenger")] if king.get("eval_id") else []
     evals += [
@@ -43,7 +43,7 @@ def duels(site: str, king_name: str | None) -> tuple[str, list[tuple[dict, str]]
         doc = get(site, f"api/evals/{eval_id}.json")
         if doc.get("samples"):
             docs.append((doc, role))
-    return king["name"], docs
+    return king, docs
 
 
 def weights(samples: list[dict]) -> list[float]:
@@ -73,14 +73,20 @@ def table(title: str, groups: dict, total: float, min_n: int, limit: int) -> Non
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument(
-        "--king", help="a king's name, e.g. Ingot-XXVII-27B-Q2; default: the current king"
+        "--king",
+        help="a king's name, e.g. Ingot-XXVII-27B-Q2; default: the king of --family --quant",
     )
+    p.add_argument("--family", help="with --quant, the competition whose current king to read")
+    p.add_argument("--quant")
     p.add_argument("--site", default=SITE)
     p.add_argument("--out", type=Path, help="write the worst samples, rebuilt from the corpus")
     p.add_argument("--n", type=int, default=400, help="how many entries --out writes")
     a = p.parse_args()
+    if not (a.king or (a.family and a.quant)):
+        p.error("--king, or --family and --quant, is required")
 
-    name, docs = duels(a.site, a.king)
+    king, docs = duels(a.site, a.king, f"{a.family}.{a.quant}")
+    name = king["name"]
     seen: dict[str, list[tuple[float, str]]] = defaultdict(list)  # entry -> [(KL, eval seed)]
     by_domain, by_source = defaultdict(list), defaultdict(list)
     for doc, role in docs:
@@ -106,10 +112,10 @@ def main() -> None:
             print(f"  {s[:70]:70} x{len(kls)}  mean KL {statistics.fmean(kls):.4f}")
 
     if a.out:
-        rebuild(worst[: a.n], seen, a.out)
+        rebuild(worst[: a.n], seen, a.out, king["family"])
 
 
-def rebuild(ids: list[str], seen: dict, out: Path) -> None:
+def rebuild(ids: list[str], seen: dict, out: Path, family: str) -> None:
     """The samples as an eval drew them: the corpus row, cut with the seed of its worst duel."""
     from transformers import AutoTokenizer
 
@@ -117,7 +123,8 @@ def rebuild(ids: list[str], seen: dict, out: Path) -> None:
     from eval_service import dataset, run
 
     spec = chain_spec()
-    tok = AutoTokenizer.from_pretrained(spec.teacher_repo, revision=spec.teacher_revision)
+    teacher = spec.teacher(family)
+    tok = AutoTokenizer.from_pretrained(teacher.repo, revision=teacher.revision)
     index = dataset.fetch(spec, Path("eval.jsonl")).index
     if index is None:
         raise SystemExit("the eval's corpus is not a parquet dataset")

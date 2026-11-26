@@ -47,21 +47,24 @@ def cos_rows(a: torch.Tensor, b: torch.Tensor) -> float:
     return float(torch.nn.functional.cosine_similarity(a.float(), b.float(), dim=1).mean())
 
 
-def teacher_snapshot() -> Path:
+def teacher_snapshot(family: str) -> Path:
     from common import models
     from common.config import chain_spec
 
-    spec = chain_spec()
-    return models.snapshot(spec.teacher_repo, spec.teacher_revision)
+    teacher = chain_spec().teacher(family)
+    return models.snapshot(teacher.repo, teacher.revision)
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--gguf", type=Path, required=True)
-    p.add_argument("--teacher-dir", type=Path, help="default: the teacher in chain.toml")
+    p.add_argument("--family", help="the family in chain.toml whose teacher the gguf is of")
+    p.add_argument("--teacher-dir", type=Path, help="default: the teacher of --family")
     p.add_argument("--rows", type=int, default=2048)
     a = p.parse_args()
-    teacher_dir = a.teacher_dir or teacher_snapshot()
+    if not (a.teacher_dir or a.family):
+        p.error("--family or --teacher-dir is required")
+    teacher_dir = a.teacher_dir or teacher_snapshot(a.family)
     g = read_header(a.gguf)
     dev = "cuda:0" if torch.cuda.is_available() else "cpu"
 
@@ -92,7 +95,13 @@ def main() -> None:
         "head order of the value-side rows: identity vs the tiled map "
         "(fraction of rows whose best match agrees)"
     )
-    n_k, n_v, hd = 16, 48, 128
+    cfg = json.loads((teacher_dir / "config.json").read_text())
+    text = cfg.get("text_config", cfg)
+    n_k, n_v, hd = (
+        text["linear_num_key_heads"],
+        text["linear_num_value_heads"],
+        text["linear_value_head_dim"],
+    )
     for gname, hname, start, per_head in (
         ("blk.0.attn_gate.weight", "model.layers.0.linear_attn.in_proj_z.weight", 0, hd),
         (

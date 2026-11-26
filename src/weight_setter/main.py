@@ -6,7 +6,7 @@ from typing import Protocol
 from loguru import logger as log
 
 from common import chain, db, reign
-from common.config import Settings, settings
+from common.config import ChainSpec, Settings, chain_spec, settings
 from common.loop import forever
 from weight_setter import config
 
@@ -20,7 +20,13 @@ class Chain(Protocol):
 
 
 def run_once(
-    conn: db.Conn, client: Chain, *, worker: str, s: Settings, now: datetime | None = None
+    conn: db.Conn,
+    client: Chain,
+    *,
+    worker: str,
+    s: Settings,
+    spec: ChainSpec,
+    now: datetime | None = None,
 ) -> bool:
     """Set weights if the rate limit allows. Returns whether a set_weights call was made."""
     db.heartbeat(conn, worker)
@@ -28,13 +34,16 @@ def run_once(
     last = db.one(conn, "SELECT max(block) AS block FROM weight_sets WHERE ok")["block"]
     if last is not None and block - last < config.SET_RATE_BLOCKS:
         return False
-    rows = conn.execute(
-        "SELECT id, uid, hotkey, crowned_at FROM kings WHERE submission_id IS NOT NULL"
-        " ORDER BY id DESC LIMIT %s",
-        (reign.SLOTS,),
-    )
-    rows = rows.fetchall()
-    kings = [reign.King(r["uid"], r["hotkey"], r["crowned_at"]) for r in rows]
+    rows = db.paid_kings(conn, spec)
+    kings = [
+        reign.King(
+            r["uid"],
+            r["hotkey"],
+            r["crowned_at"],
+            spec.pair(r["family"], r["quant"]).slot_share,
+        )
+        for r in rows
+    ]
     by_uid = reign.weights(kings, now or datetime.now(UTC), client.hotkey_by_uid(s.netuid))
     uids = sorted(by_uid)
     weights = [by_uid[uid] for uid in uids]
@@ -55,7 +64,7 @@ def run_once(
 
 
 def main() -> None:
-    s = settings()
+    s, spec = settings(), chain_spec()
     link = db.Link()
     client = chain.WeightClient(
         coldkey=s.wallet_coldkey,
@@ -67,7 +76,7 @@ def main() -> None:
     log.info("weight setter started — netuid={} every {} blocks", s.netuid, config.SET_RATE_BLOCKS)
     # always sleep: a set_weights call is followed by SET_RATE_BLOCKS of nothing to do
     forever(
-        lambda: run_once(link.conn(), client, worker=worker, s=s) and False,
+        lambda: run_once(link.conn(), client, worker=worker, s=s, spec=spec) and False,
         idle_s=config.POLL_S,
         on_stop=lambda: db.offline_quietly(link, worker),
     )

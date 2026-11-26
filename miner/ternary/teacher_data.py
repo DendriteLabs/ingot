@@ -21,6 +21,7 @@ from eval_service import dataset, run, servers
 
 def main() -> None:
     p = argparse.ArgumentParser()
+    p.add_argument("--family", required=True, help="the family in chain.toml whose teacher answers")
     p.add_argument(
         "--data", type=Path, nargs="*", default=[], help="JSONL draws in the duel format"
     )
@@ -39,7 +40,8 @@ def main() -> None:
     p.add_argument("--out", type=Path, help="the answers, as JSONL of token ids")
     a = p.parse_args()
     spec = chain_spec()
-    teacher = models.snapshot(spec.teacher_repo, spec.teacher_revision)
+    source = spec.teacher(a.family)
+    teacher = models.snapshot(source.repo, source.revision)
     tok = run.load_tokenizer(teacher)
     samples, seen = [], set()
     if a.draw:
@@ -79,7 +81,7 @@ def main() -> None:
         done = {json.loads(line)["id"] for line in a.out.read_text().splitlines()}
         keep = [i for i in keep if samples[i].id not in done]
         print(f"{len(done)} already answered, {len(keep)} to go", flush=True)
-    groups = servers.serve({"teacher": teacher})
+    groups = servers.serve({"teacher": teacher}, servers.final_layers(teacher))
     started = time.perf_counter()
     out = a.out.open("a")
     count = {"n": 0, "tokens": 0}

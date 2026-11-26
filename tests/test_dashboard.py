@@ -12,12 +12,11 @@ import pytest
 from common import db, states
 from dashboard import state
 from dashboard.main import Publisher, _json_default
-from eval_service import config as eval_config
 from model_validation import config as validation_config
 from model_validation import main as model_validation
 from promoter import main as promoter
-from tests.conftest import crown_genesis, submit
-from tests.test_pipeline import FAMILY, WORKER, dedup, duel, evaluate, fetch, valid
+from tests.conftest import crown_genesis, fp8_spec, submit
+from tests.test_pipeline import WORKER, dedup, duel, evaluate, fetch, valid
 from tests.test_private_upload import HOTKEY, FakeS3, make_deps, submit_through
 
 FILES = ["config.json", "model.safetensors.index.json", "model.safetensors"]
@@ -31,7 +30,6 @@ def test_state_after_a_coronation(conn, s, spec):
         conn,
         worker=WORKER,
         list_files=lambda _uri: FILES,
-        load=lambda _family: FAMILY,
         s=s,
         spec=spec,
         fetch=fetch,
@@ -45,7 +43,6 @@ def test_state_after_a_coronation(conn, s, spec):
         conn,
         worker=WORKER,
         list_files=lambda _uri: FILES,
-        load=lambda _family: FAMILY,
         s=s,
         spec=spec,
         fetch=fetch,
@@ -58,7 +55,6 @@ def test_state_after_a_coronation(conn, s, spec):
         conn,
         worker=WORKER,
         list_files=lambda _uri: FILES,
-        load=lambda _family: FAMILY,
         s=s,
         spec=spec,
         fetch=fetch,
@@ -66,7 +62,8 @@ def test_state_after_a_coronation(conn, s, spec):
     )
     conn.execute("INSERT INTO neurons (uid, hotkey) VALUES (7, 'hk-win'), (8, 'hk-lose')")
 
-    doc = state.build(conn, s=s, spec=spec)
+    fp8 = fp8_spec()
+    doc = state.build(conn, s=s, spec=fp8)
 
     king = doc["king"]
     assert doc["links"]["dataset"] == f"https://huggingface.co/datasets/{spec.dataset_repo}"
@@ -75,19 +72,25 @@ def test_state_after_a_coronation(conn, s, spec):
     assert king["eval_id"] == won and doc["kings"][0]["eval_id"] is None, "a king links its duel"
     assert [k["name"] for k in doc["kings"]] == ["GENESIS", "Ingot-I-27B-FP8"]
     assert doc["kings"][0]["score"] == 0.5, "genesis is scored by the first eval against it"
-    assert [(k["name"], k["weight"]) for k in doc["reign"]["kings"]] == [("Ingot-I-27B-FP8", 0.2)]
-    assert doc["reign"]["burn"] == {"uid": 0, "weight": 0.8}
+    assert [(k["name"], k["weight"]) for k in doc["reign"]["kings"]] == [("Ingot-I-27B-FP8", 0.5)]
+    assert doc["reign"]["burn"] == {"uid": 0, "weight": 0.5}
+    competitions = {c["id"]: c for c in doc["competitions"]}
+    assert [c for c in competitions if competitions[c]["open"]] == ["qwen38_27b.fp8"]
+    assert competitions["qwen38_27b.fp8"]["king"] == king
+    assert (competitions["qwen38_27b.fp8"]["margin"], competitions["qwen35_9b.q2"]["margin"]) == (
+        0.05,
+        0.04,
+    )
     assert doc["stats"] == {"evaluated": 2, "crowned": 1, "queued": 0}
     assert [(e["hotkey"], e["won"], e["king"], e["score_challenger"]) for e in doc["history"]] == [
         ("hk-lose", False, "Ingot-I-27B-FP8", 0.9),
         ("hk-win", True, "GENESIS", 0.1),
     ]
     assert all(
-        e["margin"] == pytest.approx(eval_config.KL_MARGIN * e["score_king"])
-        and e["dist_margin"] is None
+        e["margin"] == pytest.approx(0.05 * e["score_king"]) and e["dist_margin"] is None
         for e in doc["history"]
     )
-    assert doc["margins"] == {"kl": eval_config.KL_MARGIN}
+    assert doc["margins"] == {"kl": 0.05}
     assert [(e["uid"], e["king"], e["score_challenger"]) for e in doc["losers"]] == [
         (8, "Ingot-I-27B-FP8", 0.9)
     ]
@@ -101,7 +104,7 @@ def test_state_after_a_coronation(conn, s, spec):
     json.dumps(doc, default=_json_default)
 
     conn.execute("UPDATE neurons SET hotkey = 'hk-new' WHERE uid = 7")
-    doc = state.build(conn, s=s, spec=spec)
+    doc = state.build(conn, s=s, spec=fp8)
     assert doc["reign"]["kings"] == [], "a king whose uid changed hands holds no weight"
     assert doc["reign"]["burn"] == {"uid": 0, "weight": 1.0}
 
@@ -166,7 +169,8 @@ def _eval(conn, sid, king_id, *, won, minutes_ago=5):
     )["id"]
 
 
-def test_publisher_keeps_the_site_current(conn, s, spec, tmp_path):
+def test_publisher_keeps_the_site_current(conn, s, tmp_path):
+    spec = fp8_spec()
     crown_genesis(conn)
     genesis = db.one(conn, "SELECT id FROM kings")["id"]
     with_artifacts = _eval(conn, submit(conn, hotkey="hk-a", uid=1), genesis, won=False)
@@ -254,7 +258,6 @@ def test_fails_show_tries_left_and_the_ban(conn, s, spec):
             conn,
             worker=WORKER,
             list_files=lambda _uri: FILES,
-            load=lambda _family: FAMILY,
             s=s,
             spec=spec,
             fetch=fetch,

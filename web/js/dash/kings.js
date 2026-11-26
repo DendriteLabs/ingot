@@ -3,10 +3,9 @@
 import { el, mount, link } from "../dom.js";
 import { fmtRelative } from "../format.js";
 import { $, placeTip, svgEl } from "../page.js";
-import { ROUNDS, duelScores, gradient, hubUrl, kingSteps, numeralOf, store, vsKing } from "./store.js";
+import { ROUNDS, duelScores, gradient, hubUrl, kingSteps, numeralOf, store, teacherRepo, vsKing } from "./store.js";
 
 export function renderLineage() {
-  const { state } = store;
   const { genesis } = ROUNDS[store.round];
   const kings = kingSteps().filter((k) => k.submission_id);
   const current = kings.at(-1);
@@ -29,7 +28,7 @@ export function renderLineage() {
           "span",
           {
             class: "gain",
-            title: `${k.gain.toFixed(2)}% closer to the original ${state.teacher} than ${genesis.versus} on eval's samples`,
+            title: `${k.gain.toFixed(2)}% closer to the original ${teacherRepo()} than ${genesis.versus} on eval's samples`,
           },
           `${k.gain.toFixed(1)}%`,
         ),
@@ -62,7 +61,7 @@ export function renderKingsChart() {
   mount(
     $("kings-meta"),
     "closer to the original ",
-    link(hubUrl(state.teacher), state.teacher.split("/").pop()),
+    link(hubUrl(teacherRepo()), teacherRepo().split("/").pop()),
     " than ",
     link(hubUrl(genesis.repo), genesis.versus),
     " on eval's samples",

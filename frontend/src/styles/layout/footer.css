@@ -1,0 +1,26 @@
+/* The footer. */
+.foot {
+  max-width: var(--page-w);
+  margin: 0 auto;
+  padding: 28px 32px 32px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--muted);
+}
+.foot nav {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.foot a:hover {
+  color: var(--fg);
+}
+@media (max-width: 960px) {
+  .foot {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}

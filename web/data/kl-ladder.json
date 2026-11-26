@@ -7,8 +7,8 @@
     { "label": "IQ3_XXS", "repo": "unsloth/Qwen3.8-27B-GGUF", "gb": 10.9, "kl": 0.033 },
     { "label": "Q2_K_XL", "repo": "unsloth/Qwen3.8-27B-GGUF", "gb": 9.95, "kl": 0.0385 },
     { "label": "IQ2_S", "repo": "unsloth/Qwen3.8-27B-GGUF", "gb": 8.4, "kl": 0.0864 },
-    { "label": "IQ2_XXS", "repo": "unsloth/Qwen3.8-27B-GGUF", "gb": 7.21, "kl": 0.089 },
-    { "label": "Bonsai 2", "repo": "prism-ml/Ternary-Bonsai-2-27B-gguf", "gb": 5.95, "kl": 0.1101 }
+    { "label": "Bonsai 2", "repo": "prism-ml/Ternary-Bonsai-2-27B-gguf", "gb": 5.95, "kl": 0.1101 },
+    { "label": "Bonsai 2.5", "repo": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF", "gb": 5.93, "kl": 0.0781 }
   ],
-  "kings": { "Ingot-XXVII-27B-Q2": 0.0828, "Ingot-XXXVIII-27B-Q2": 0.0749 }
+  "kings": { "Ingot-XXVII-27B-Q2": 0.0828, "Ingot-XXXVIII-27B-Q2": 0.0749, "Ingot-XLII-27B-Q2": 0.074 }
 }

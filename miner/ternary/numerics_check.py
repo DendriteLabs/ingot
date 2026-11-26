@@ -26,6 +26,9 @@ from miner.ternary.model import layer_device_map, load_model
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--gguf-dir", type=Path, required=True)
+    p.add_argument(
+        "--family", required=True, help="the family in chain.toml whose teacher the gguf is of"
+    )
     p.add_argument("--prompts", type=Path, required=True)
     p.add_argument("--n", type=int, default=12)
     p.add_argument(
@@ -38,16 +41,15 @@ def main() -> None:
     p.add_argument("--first-gpu", type=int, default=0)
     p.add_argument(
         "--layers",
-        default="64",
-        help="blocks whose outputs to compare, 1-based as config.LAYERS (64 = last)",
+        help="blocks whose outputs to compare, 1-based, comma-separated; default: the last",
     )
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
-    from eval_service import config
-
-    setattr(config, "LAYERS", tuple(int(x) for x in a.layers.split(",")))  # noqa: B010
-    spec = chain_spec()
-    teacher = models.snapshot(spec.teacher_repo, spec.teacher_revision)
+    source = chain_spec().teacher(a.family)
+    teacher = models.snapshot(source.repo, source.revision)
+    layers = servers.final_layers(teacher)
+    if a.layers:
+        layers = tuple(int(x) for x in a.layers.split(","))
     tok = run.load_tokenizer(teacher)
     rows = [json.loads(line) for line in a.prompts.read_text().splitlines()][: a.n]
     seqs = []
@@ -62,7 +64,7 @@ def main() -> None:
 
     # phase 1: the fork
     t0 = time.perf_counter()
-    groups = servers.serve({"king": a.gguf_dir})
+    groups = servers.serve({"king": a.gguf_dir}, layers)
     device = f"cuda:{a.first_gpu + a.gpus - 1}"
     head = metrics.heads({"teacher": teacher, "model": a.gguf_dir}, [device])[device]["model"]
     fork = []
@@ -71,7 +73,7 @@ def main() -> None:
             read, path = groups["king"].complete(prompt, len(ans), i, prompt + ans)
             if read != ans:
                 raise RuntimeError(f"sequence {i}: the fork left the forced answer")
-            states = metrics.load_states(path, prompt + ans[:-1], len(prompt) - 1)
+            states = metrics.load_states(path, prompt + ans[:-1], len(prompt) - 1, len(layers))
             servers.discard(path)
             fork.append(
                 (
@@ -100,7 +102,7 @@ def main() -> None:
     tot_kl = tot_rkl = tot_agree = tot_n = 0.0
     captured = {}
     for li, layer in enumerate(model.model.layers):
-        if li + 1 in config.LAYERS:
+        if li + 1 in layers:
             layer.register_forward_hook(
                 lambda m, inp, out, li=li: captured.__setitem__(
                     li + 1, (out[0] if isinstance(out, tuple) else out)
@@ -115,7 +117,7 @@ def main() -> None:
                 .logits[0, len(prompt) - 1 : len(prompt) + len(ans) - 1]
                 .float()
             )
-            for k, lyr in enumerate(config.LAYERS):
+            for k, lyr in enumerate(layers):
                 theirs_h = fork[i][1][:, k]
                 ours_h = (
                     captured[lyr][0, len(prompt) - 1 : len(prompt) + len(ans) - 1].float().cpu()

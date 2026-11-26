@@ -1,0 +1,197 @@
+/* The round in the header: one button with the live round and an arrow that opens the menu of rounds,
+   in a dashed outline like the mould under the hero's bar. */
+.round-menu {
+  position: relative;
+  display: flex;
+  flex: none;
+  height: 32px;
+  border: 1px dashed var(--line-strong);
+}
+.round-menu:hover,
+.round-menu:focus-within {
+  border-color: var(--muted);
+}
+.ingot-mark {
+  flex: none;
+  display: inline-grid;
+  gap: 1.5px;
+  width: 12px;
+}
+.ingot-mark i {
+  height: 2.5px;
+  background: var(--accent);
+}
+.ingot-mark i:nth-child(2) {
+  margin: 0 1.5px;
+}
+.ingot-mark i:nth-child(3) {
+  margin: 0 3px;
+}
+.ingot-mark.silver i {
+  background: var(--silver);
+}
+.ingot-mark.stale i {
+  background: var(--bad);
+}
+.round-toggle {
+  display: flex;
+  height: 100%;
+}
+.round-live,
+.round-more {
+  height: 100%;
+}
+.round-live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.round-more {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 28px;
+}
+.round-more::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.4px solid var(--muted);
+  border-bottom: 1.4px solid var(--muted);
+  transform: rotate(45deg);
+}
+.round-toggle[aria-expanded="true"] .round-more::after {
+  top: 13px;
+  transform: rotate(-135deg);
+}
+.round-toggle:hover .round-live {
+  color: var(--fg);
+}
+.round-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 25;
+  width: 380px;
+  max-width: calc(100vw - 40px);
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.round-pop-head {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.round-pop ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.round-pop li + li {
+  border-top: 1px solid var(--line);
+}
+.round-pop a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 14px 16px;
+}
+.round-pop a:hover,
+.round-pop a[aria-current="page"] {
+  background: var(--panel);
+}
+/* the round on screen: its name in the highlight colour, as the king list marks the king on show */
+.round-pop a[aria-current="page"] .round-pop-name {
+  color: var(--ink);
+  font-weight: 500;
+}
+.round-pop-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  color: var(--fg);
+}
+.round-pop-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.round-pop-tag.on {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.round-pop-head + ul + .round-pop-head {
+  border-top: 1px solid var(--line);
+}
+.round-pop-line {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  color: var(--muted);
+}
+.round-more-king {
+  display: none;
+}
+/* a phone gets one button, the king's numeral and the arrow; the list spans the screen under the header */
+@media (max-width: 600px) {
+  .round-live {
+    display: none;
+  }
+  .round-more {
+    width: auto;
+    padding: 0 28px 0 8px;
+  }
+  .round-more::after {
+    left: auto;
+    right: 12px;
+  }
+  .round-more-king {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .round-pop {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: calc(var(--header-h) + 4px);
+    width: auto;
+    max-width: none;
+  }
+  .round-live .round-label {
+    display: none;
+  }
+}
+/* the narrowest phones: the numeral alone, and the arrow */
+@media (max-width: 380px) {
+  .round-more {
+    padding: 0 24px 0 6px;
+  }
+  .round-more::after {
+    right: 10px;
+  }
+  .round-more-king .ingot-mark {
+    display: none;
+  }
+}

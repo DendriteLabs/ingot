@@ -29,8 +29,20 @@ def _pair_args(parser: argparse.ArgumentParser) -> None:
     from common.config import chain_spec
 
     spec = chain_spec()
-    parser.add_argument("--family", default=spec.family, help="model family you quantized")
-    parser.add_argument("--quant", default=spec.quant, help="quantization you declare, e.g. fp8")
+    family, quant = spec.open_pairs[0] if len(spec.open_pairs) == 1 else (None, None)
+    open_ = ", ".join(spec.open_names)
+    parser.add_argument(
+        "--family",
+        default=family,
+        required=family is None,
+        help=f"model family you quantized (open: {open_})",
+    )
+    parser.add_argument(
+        "--quant",
+        default=quant,
+        required=quant is None,
+        help="quantization you declare, e.g. q2",
+    )
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -81,7 +93,7 @@ def check_model(path: str, family: str, quant: str) -> str | None:
     if size > limit:
         return f"{size} bytes exceeds the {limit}-byte upload limit for {family}.{quant}"
     pair = spec.pair(family, quant)
-    return pipeline.validate(root, spec=spec, family=pipeline.load(family), pair=pair)
+    return pipeline.validate(root, spec=spec, pair=pair)
 
 
 def _require_valid(path: str, *, family: str, quant: str, skip: bool) -> bool:

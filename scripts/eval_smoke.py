@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 from common import models
-from common.config import chain_spec
+from common.config import chain_spec, settings
 from eval_service import dataset, run, servers
 from eval_service.dataset import Sample
 
@@ -32,6 +32,8 @@ PROMPTS = [
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--family", required=True)
+    parser.add_argument("--quant", required=True)
     parser.add_argument("--samples", type=int, default=len(PROMPTS))
     parser.add_argument("--dataset", type=Path, help="JSONL of {id, messages}; default: built in")
     parser.add_argument("--seed", default="smoke", help="seed of the draw from --dataset")
@@ -41,11 +43,12 @@ def main() -> None:
     args = parser.parse_args()
 
     spec = chain_spec()
-    fp8 = spec.pair(spec.family, "fp8")  # vLLM serves the safetensors genesis
-    teacher = args.teacher or models.snapshot(spec.teacher_repo, spec.teacher_revision)
+    pair = spec.pair(args.family, args.quant)
+    source = spec.teacher(args.family)
+    teacher = args.teacher or models.snapshot(source.repo, source.revision)
     king, challenger = args.king, args.challenger
     if king is None or challenger is None:
-        genesis = models.snapshot(fp8.genesis_repo, fp8.genesis_revision)
+        genesis = models.fetch(models.genesis_uri(pair), settings().model_cache_dir)
         king, challenger = king or genesis, challenger or genesis
     if args.dataset:
         samples = dataset.draw(dataset.load(args.dataset).samples, args.seed, args.samples)
@@ -57,13 +60,15 @@ def main() -> None:
 
     started = time.perf_counter()
     try:
-        duel = run.duel(teacher, challenger, king, samples)
+        duel = run.duel(teacher, challenger, king, samples, family=args.family)
     finally:
         servers.stop_all()
     for name, d in (("challenger", duel.challenger), ("king", duel.king)):
         print(f"{name:10s} KL {d.kl:.5f}")
+    margin = pair.kl_margin
+    won = "no margin" if margin is None else run.won(duel.challenger, duel.king, margin)
     print(
-        f"won: {duel.won}; {len(samples)} samples in {time.perf_counter() - started:.0f}s"
+        f"won: {won}; {len(samples)} samples in {time.perf_counter() - started:.0f}s"
         " including server start-up"
     )
     out = Path("eval_smoke.jsonl")

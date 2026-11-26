@@ -18,7 +18,9 @@ shares one fp16 scale. Three kinds of values are yours to set:
 | the scales | 210 million | how strongly each group of 128 weights acts |
 | the unquantized tensors | 26 million | norms and a few small tensors in the linear-attention layers |
 
-All three load as parameters you can train, and the packer writes any subset back.
+All three load as parameters you can train, and the packer writes any subset back. The counts are
+the 27B's; a 9B file has about a third of the codes and scales. Every tool here takes `--family`
+(`qwen38_27b` or `qwen35_9b`) and uses that family's teacher from `chain.toml`.
 
 ## What's in it
 
@@ -44,16 +46,18 @@ tensors load as ordinary parameters. The format details are in `llms.txt` ("The 
 bash scripts/setup_eval_box.sh && bash scripts/build_llama.sh
 
 # where the king reads the teacher worst; this part needs no GPU
-uv run python -m miner.ternary.weak_spots
+uv run python -m miner.ternary.weak_spots --family qwen35_9b --quant q2
 
 # data: the king's worst samples, fresh draws, and a draw you keep for scoring
-.venv/bin/python -m miner.ternary.weak_spots --out worst.jsonl --n 400
-.venv/bin/python -m miner.ternary.teacher_data --data worst.jsonl --draw s1 s2 --out teacher-data.jsonl
-.venv/bin/python -m miner.ternary.teacher_data --draw holdout --write-draw holdout.jsonl
+.venv/bin/python -m miner.ternary.weak_spots --family qwen35_9b --quant q2 --out worst.jsonl --n 400
+.venv/bin/python -m miner.ternary.teacher_data --family qwen35_9b --data worst.jsonl \
+    --draw s1 s2 --out teacher-data.jsonl
+.venv/bin/python -m miner.ternary.teacher_data --family qwen35_9b --draw holdout \
+    --write-draw holdout.jsonl
 
 # check that the PyTorch model matches the runtime on your box
-.venv/bin/python -m miner.ternary.numerics_check --gguf-dir <dir with the king's gguf> \
-    --prompts holdout.jsonl --n 8 --out numerics.json
+.venv/bin/python -m miner.ternary.numerics_check --family qwen35_9b \
+    --gguf-dir <dir with the king's gguf> --prompts holdout.jsonl --n 8 --out numerics.json
 ```
 
 ## Train
@@ -63,11 +67,11 @@ FSDP2, minimizes KL(teacher ‖ student) over the answer tokens, prints the KL o
 sequences and the number of codes that moved as it goes, and exports a delta for `pack`.
 
 ```bash
-.venv/bin/torchrun --nproc_per_node 8 -m miner.ternary.train --gguf <king>.gguf \
-    --data teacher-data.jsonl --train attention --train-small --steps 200 --lr 0.02 \
-    --max-seq 6144 --tight-memory --out run-attn
-.venv/bin/python -m miner.ternary.pack --base <king>.gguf --delta run-attn/final.safetensors \
-    --out mine/model.gguf
+.venv/bin/torchrun --nproc_per_node 8 -m miner.ternary.train --family qwen35_9b \
+    --gguf <king>.gguf --data teacher-data.jsonl --train attention --train-small --steps 200 \
+    --lr 0.02 --max-seq 6144 --tight-memory --out run-attn
+.venv/bin/python -m miner.ternary.pack --family qwen35_9b --base <king>.gguf \
+    --delta run-attn/final.safetensors --out mine/model.gguf
 ```
 
 What it does out of the box is a starting point, not a recipe. In our own run from King XXVII
@@ -108,12 +112,12 @@ scales first, or save a delta file as `train` does.
 
 ```bash
 # free, and catches anything the validator would reject
-.venv/bin/ingot check-model --path mine/model.gguf
+.venv/bin/ingot check-model --family qwen35_9b --quant q2 --path mine/model.gguf
 
 # optional: duel it against the king, worth it when a registration costs more than
 # half an hour of your box
-.venv/bin/python scripts/eval_smoke.py --dataset holdout.jsonl --samples 800 \
-    --king <king dir> --challenger mine
+.venv/bin/python scripts/eval_smoke.py --family qwen35_9b --quant q2 --dataset holdout.jsonl \
+    --samples 800 --king <king dir> --challenger mine
 ```
 
 ## Tips

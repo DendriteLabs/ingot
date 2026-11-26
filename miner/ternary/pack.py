@@ -143,25 +143,28 @@ def check(out: Path, delta: dict[str, torch.Tensor], text) -> None:
             raise ValueError(f"the small tensors read back {worst:.2e} off")
 
 
-def teacher_snapshot() -> Path:
+def teacher_snapshot(family: str) -> Path:
     from common import models
     from common.config import chain_spec
 
-    spec = chain_spec()
-    return models.snapshot(spec.teacher_repo, spec.teacher_revision)
+    teacher = chain_spec().teacher(family)
+    return models.snapshot(teacher.repo, teacher.revision)
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--base", type=Path, required=True)
     p.add_argument("--delta", type=Path, required=True)
-    p.add_argument("--teacher-dir", type=Path, help="default: the teacher in chain.toml")
+    p.add_argument("--family", help="the family in chain.toml whose teacher the base is of")
+    p.add_argument("--teacher-dir", type=Path, help="default: the teacher of --family")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
+    if not (a.teacher_dir or a.family):
+        p.error("--family or --teacher-dir is required")
     from safetensors.torch import load_file
     from transformers import AutoConfig
 
-    config = AutoConfig.from_pretrained(a.teacher_dir or teacher_snapshot())
+    config = AutoConfig.from_pretrained(a.teacher_dir or teacher_snapshot(a.family))
     text = getattr(config, "text_config", config)
     n = pack(a.base, load_file(str(a.delta)), a.out, text)
     print(f"{n} tensors written into a copy of {a.base.name} -> {a.out}, read back ok")

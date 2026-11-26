@@ -1,0 +1,116 @@
+/* The header: logo, pages, the round on now with its king, theme switch. */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--line);
+}
+/* a blur behind the header is repainted on every scroll step: only where the screen has a mouse, and so a GPU to
+   spare; a phone gets a ground that hides what passes under it */
+@media (hover: hover) and (pointer: fine) {
+  .header {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}
+@media not ((hover: hover) and (pointer: fine)) {
+  .header {
+    background: var(--header-solid);
+  }
+}
+.header-row {
+  max-width: var(--page-w);
+  height: var(--header-h);
+  margin: 0 auto;
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+.logo {
+  display: block;
+  height: 18px;
+  width: auto;
+}
+:root[data-theme="dark"] .on-light,
+:root:not([data-theme="dark"]) .on-dark {
+  display: none;
+}
+/* the round menu and the theme switch, at the right */
+.header-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.elsewhere {
+  display: flex;
+  margin-left: 8px;
+}
+.icon-btn:hover {
+  color: var(--fg);
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+@media (max-width: 960px) {
+  .header-row {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .header-row {
+    gap: 20px;
+  }
+}
+.pages {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  margin-left: -16px;
+  font-size: 14px;
+}
+.pages a {
+  padding: 6px 10px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.pages a:hover {
+  color: var(--fg);
+}
+.pages a[aria-current="page"] {
+  color: var(--fg);
+  border-bottom-color: var(--accent);
+}
+@media (max-width: 600px) {
+  .elsewhere {
+    display: none;
+  }
+  .header-row {
+    gap: 10px;
+    padding-left: 16px;
+    padding-right: 12px;
+  }
+  .logo {
+    height: 15px;
+  }
+  .header-end {
+    gap: 0;
+  }
+  .pages {
+    margin-left: -6px;
+    font-size: 13px;
+  }
+  .pages a {
+    padding: 6px 4px;
+  }
+}
+@media (max-width: 380px) {
+  .header-row {
+    padding-left: 12px;
+  }
+}

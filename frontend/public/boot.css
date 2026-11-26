@@ -1,0 +1,17 @@
+/* Before the app and its styles load (a page opened from outside): the page's colour, and the text for agents kept
+   off screen, so a visit never starts on a white page of plain text. A file, so the CSP needs no inline style. */
+html[data-theme="dark"] {
+  background: #1b1917;
+  color-scheme: dark;
+}
+html[data-theme="light"] {
+  background: #f3f2ee;
+}
+#root > .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

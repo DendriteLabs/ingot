@@ -5,6 +5,7 @@ king has the same layout and sizes, so the figures hold for all of them."""
 from __future__ import annotations
 
 FORK = "https://github.com/DendriteLabs/llama.cpp"
+FAMILY = "qwen38_27b"
 GPU = "NVIDIA RTX PRO 6000 Blackwell (server edition, 96 GB)"
 MAC = "Mac Studio M3 Ultra (80-core GPU, 512 GB)"
 

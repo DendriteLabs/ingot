@@ -1,0 +1,21 @@
+// The one-line live status: the king, its KL and how far it has come.
+
+import type { FeedState, King, Quant } from "../types/feed";
+import { kl, pct } from "./format";
+import { genesisTag, numeral, roundOf, withGains } from "./kings";
+
+// a round's reigning king when a round is named, else the feed's king (the start page's round)
+export function statusParts(feed: FeedState, round?: Quant) {
+  const own = round ? feed.kings.filter((k) => roundOf(k) === round) : [];
+  const current: King | null = round ? (own.filter((k) => k.submission_id).at(-1) ?? own.at(-1) ?? null) : feed.king;
+  const q = current ? roundOf(current) : round;
+  // the reigning king's KL below its round's starting point, chained duel by duel
+  const ranked = current && q ? withGains(feed.kings, q).find((k) => k.name === current.name) : undefined;
+  return {
+    king: current ? numeral(current.name, q) : "—",
+    crowned: current?.submission_id != null,
+    kl: kl(current?.score),
+    gain: ranked ? pct(ranked.gain) : null,
+    genesis: genesisTag(q),
+  };
+}

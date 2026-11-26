@@ -193,9 +193,20 @@ def current_king(conn: Conn, family: str, quant: str) -> Row:
     ).fetchone()
     if row is None:
         raise RuntimeError(
-            f"no {family}.{quant} king; run scripts/create_genesis.py --quant {quant}"
+            f"no {family}.{quant} king;"
+            f" run scripts/create_genesis.py --family {family} --quant {quant}"
         )
     return row
+
+
+def paid_kings(conn: Conn, spec: ChainSpec) -> list[Row]:
+    rows = conn.execute(
+        "SELECT *, row_number() OVER (PARTITION BY family, quant ORDER BY id DESC) AS slot"
+        " FROM kings WHERE submission_id IS NOT NULL"
+        " AND family || '.' || quant = ANY(%s::text[]) ORDER BY id DESC",
+        (spec.open_names,),
+    ).fetchall()
+    return [r for r in rows if r["slot"] <= spec.pair(r["family"], r["quant"]).slots]
 
 
 # the queued states of the stages a closed pair may not go through, and their running states,
@@ -214,8 +225,8 @@ def release_closed(conn: Conn, spec: ChainSpec) -> int:
             "UPDATE submissions SET state = %s, error = 'closed', lease_until = NULL,"
             " updated_at = now(), attempts = 0"
             " WHERE (state = ANY(%s) OR (state = ANY(%s) AND lease_until < now()))"
-            " AND (family, quant) <> (%s, %s) RETURNING id",
-            (states.FAILED, list(_QUEUED), list(_RUNNING), spec.family, spec.quant),
+            " AND NOT (family || '.' || quant = ANY(%s::text[])) RETURNING id",
+            (states.FAILED, list(_QUEUED), list(_RUNNING), spec.open_names),
         ).fetchall()
         ids = [r["id"] for r in rows]
         if ids:

@@ -185,22 +185,29 @@ def main() -> None:
     gpus = s.gpus("teacher")
     if not gpus:
         raise SystemExit("INGOT_TEACHER_GPUS is empty: the GPUs this box serves the teacher on")
+    if s.teacher_family not in spec.teachers:
+        raise SystemExit(
+            f"INGOT_TEACHER_FAMILY must be one of {', '.join(spec.teachers)}:"
+            " the family whose teacher this box serves"
+        )
+    teacher = spec.teacher(s.teacher_family)
     # registered before the servers load, as every service is: a start takes minutes
     worker = db.register_worker(link.conn(), "teacher_server")
     threading.Thread(target=_heartbeat, args=(link, worker), daemon=True).start()
     group = None
     try:
         log.info("{} orphaned state files swept", servers.sweep())
-        teacher_dir = models.snapshot(spec.teacher_repo, spec.teacher_revision)
-        group = servers.Group(teacher_dir, gpus, config.MEMORY_SHARE["teacher"])
+        teacher_dir = models.snapshot(teacher.repo, teacher.revision)
+        layers = servers.final_layers(teacher_dir)
+        group = servers.Group(teacher_dir, gpus, config.MEMORY_SHARE["teacher"], layers)
         group.wait_ready(time.monotonic() + config.SERVER_START_S)
         Handler.teacher = group
         ThreadingHTTPServer.request_queue_size = 1024
         server = ThreadingHTTPServer(("127.0.0.1", s.teacher_port), Handler)
         log.info(
             "teacher {}@{} on GPUs {} at http://127.0.0.1:{} ({} free in /dev/shm)",
-            spec.teacher_repo,
-            spec.teacher_revision,
+            teacher.repo,
+            teacher.revision,
             gpus,
             s.teacher_port,
             shutil.disk_usage("/dev/shm").free,

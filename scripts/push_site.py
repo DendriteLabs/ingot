@@ -1,35 +1,87 @@
-"""Upload the website to the R2 bucket named by R2_SITE_BUCKET_NAME.
+"""Build frontend/ and upload it, with web/data/ and llms.txt, to the R2 site bucket.
 
-    uv run scripts/push_site.py
+    uv run scripts/push_site.py            # build and push
+    uv run scripts/push_site.py --dry-run  # build and list what would go up; upload nothing
 
-Pushes web/ to the bucket root and the repo's llms.txt beside it. Only uploads: other objects in
-the bucket are never touched. api/state.json is not part of this push; the backend writes it.
-A dotfile under web/ is tooling rather than site: left out of the upload and of the version.
+Only uploads: api/ (the backend writes it) and older files stay, so an open page keeps finding the
+bundles it was built with. index.html and the other pages are never stored, the hashed bundles in
+assets/ are kept for good, and boot.css, theme.js and version.js, loaded by fixed names, go out as
+`<path>?v=<version>`. version.json goes up just before the pages: an open page polls it and reloads
+when it moves on (frontend/public/version.js).
 
-A push shows up on a browser's next load, plain reload included. The HTML is never stored, and
-every script and stylesheet it loads, and every module those import, is referenced as
-`<path>?v=<version>`, the version a hash of the whole site: a changed site is all new URLs, which
-no cache has, while an unchanged one keeps its URLs and its cache. Images and the rest are cached
-for a minute. The pages go up last, so none references a script before it is there, and
-version.json just before them: an open page polls it and reloads (or offers to) when it changes.
+The app is one page for every address. / already serves index.html; /eval/<id> and /archive/<round>
+need a Cloudflare URL rewrite to /index.html on the zone, e.g. for
+    http.request.uri.path eq "/dashboard" or starts_with(http.request.uri.path, "/archive")
+    or starts_with(http.request.uri.path, "/eval/")
+Until it is in place, index.html also goes up as the objects `dashboard` and `archive`.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import mimetypes
 import re
-from pathlib import PurePosixPath
+import shutil
+import subprocess
+from pathlib import Path, PurePosixPath
 
 from common.config import REPO_ROOT, r2_settings
 from common.models import r2_client
 
-WEB = REPO_ROOT / "web"
+FRONTEND = REPO_ROOT / "frontend"
+DATA = REPO_ROOT / "web" / "data"
+NODE_IMAGE = "docker.io/library/node:22-alpine"
 TYPES = {".js": "text/javascript", ".svg": "image/svg+xml", ".txt": "text/plain"}
-# a local script or stylesheet in an HTML attribute; a relative module import in JS
-HTML_REF = re.compile(r'((?:src|href)=")([^"#:?]+\.(?:js|css))(")')
-JS_IMPORT = re.compile(r'((?:from|import)\s*\(?\s*")(\.{1,2}/[^"?]+\.js)(")')
+# a script or stylesheet index.html loads by a fixed name; the bundles in /assets/ carry a hash
+HTML_REF = re.compile(r'((?:src|href)=")(/(?!assets/)[^"#:?]+\.(?:js|css))(")')
+VERSION_META = '<meta name="site-version" content="" />'
+# index.html under these keys answers /dashboard and /archive without the zone's rewrite
+APP_KEYS = ("dashboard", "archive")
+# the old site's dashboard.html and eval.html?id=<id> send a visitor on to the new addresses
+LEGACY_PAGE = (
+    '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Ingot</title>'
+    '<meta http-equiv="refresh" content="1; url=/dashboard"><script src="/legacy.js"></script>'
+    '</head><body><a href="/dashboard">Ingot dashboard</a></body></html>\n'
+)
+LEGACY_JS = """const id = new URLSearchParams(location.search).get("id");
+const evalPage = location.pathname.endsWith("eval.html") && /^\\d+$/.test(id ?? "");
+location.replace(evalPage ? `/eval/${id}` : `/dashboard${location.hash}`);
+"""
+
+
+def build() -> Path:
+    """frontend/dist, built with npm, or in a Node container where npm is not installed."""
+    steps = "npm ci --no-audit --no-fund && npm run build"
+    if shutil.which("npm"):
+        subprocess.run(["sh", "-c", steps], cwd=FRONTEND, check=True)
+        return FRONTEND / "dist"
+    runtime = shutil.which("podman") or shutil.which("docker")
+    if runtime is None:
+        raise SystemExit("building frontend/ needs npm, podman or docker")
+    # an SELinux host needs the mount relabelled; node_modules stay in a volume, out of the tree
+    mount = f"{FRONTEND}:/app" + (":Z" if runtime.endswith("podman") else "")
+    volume = "ingot-frontend-build-modules:/app/node_modules"
+    subprocess.run(
+        [
+            runtime,
+            "run",
+            "--rm",
+            "-v",
+            mount,
+            "-v",
+            volume,
+            "-w",
+            "/app",
+            NODE_IMAGE,
+            "sh",
+            "-c",
+            steps,
+        ],
+        check=True,
+    )
+    return FRONTEND / "dist"
 
 
 def version(files: dict[str, bytes]) -> str:
@@ -39,56 +91,83 @@ def version(files: dict[str, bytes]) -> str:
     return digest.hexdigest()[:10]
 
 
+def is_page(key: str) -> bool:
+    return key.endswith(".html") or key in APP_KEYS
+
+
 def stamp(key: str, body: bytes, v: str) -> bytes:
-    """`body` with its local script, stylesheet and module references at version `v`."""
-    pattern = HTML_REF if key.endswith(".html") else JS_IMPORT if key.endswith(".js") else None
-    if pattern is None:
+    """A page with its version written in and its fixed-name scripts and stylesheets at `v`."""
+    if not is_page(key):
         return body
-    return pattern.sub(lambda m: f"{m[1]}{m[2]}?v={v}{m[3]}", body.decode()).encode()
+    text = body.decode().replace(VERSION_META, f'<meta name="site-version" content="{v}" />')
+    return HTML_REF.sub(lambda m: f"{m[1]}{m[2]}?v={v}{m[3]}", text).encode()
 
 
 def cache_control(key: str) -> str:
-    if key.endswith((".html", "version.json")):
+    if is_page(key) or key == "version.json":
         return "no-store"
+    if key.startswith("assets/"):
+        return "public, max-age=31536000, immutable"
     if key.endswith((".css", ".js")):
         return "no-cache"
+    if key.startswith("fonts/"):
+        return "public, max-age=2592000"
     return "public, max-age=60"
 
 
-def site() -> dict[str, bytes]:
-    files = {
-        p.relative_to(WEB).as_posix(): p.read_bytes()
-        for p in sorted(WEB.rglob("*"))
-        if p.is_file() and not any(part.startswith(".") for part in p.relative_to(WEB).parts)
-    }
+def site(dist: Path) -> dict[str, bytes]:
+    files = {p.relative_to(dist).as_posix(): p.read_bytes() for p in dist.rglob("*") if p.is_file()}
+    if VERSION_META.encode() not in files.get("index.html", b""):
+        raise SystemExit(f"{dist}/index.html lacks {VERSION_META}: not a build of frontend/")
+    for p in DATA.rglob("*"):
+        rel = p.relative_to(DATA)
+        # a dotfile is tooling, not site
+        if p.is_file() and not any(part.startswith(".") for part in rel.parts):
+            files[f"data/{rel.as_posix()}"] = p.read_bytes()
     files["llms.txt"] = (REPO_ROOT / "llms.txt").read_bytes()
+    files["legacy.js"] = LEGACY_JS.encode()
+    files["dashboard.html"] = files["eval.html"] = LEGACY_PAGE.encode()
+    for key in APP_KEYS:
+        files[key] = files["index.html"]
     return files
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dry-run", action="store_true", help="list what would go up only")
+    args = parser.parse_args()
     bucket = r2_settings().site_bucket_name
-    if not bucket:
+    if not bucket and not args.dry_run:
         raise SystemExit("R2_SITE_BUCKET_NAME is not set")
-    files = site()
+    files = site(build())
     v = version(files)
     files["version.json"] = json.dumps({"version": v}).encode()
-    s3 = r2_client()
-    pages = [k for k in files if k.endswith(".html")]
-    assets = [k for k in files if k not in pages and k != "version.json"]
-    for key in [*assets, "version.json", *pages]:
-        body = files[key]
+    s3 = None if args.dry_run else r2_client()
+    pages = [k for k in files if is_page(k)]
+    # the hashed bundles first: nothing that loads one goes up before it
+    rest = sorted(
+        (k for k in files if k not in pages and k != "version.json"),
+        key=lambda k: not k.startswith("assets/"),
+    )
+    for key in [*rest, "version.json", *pages]:
         suffix = PurePosixPath(key).suffix
-        kind = TYPES.get(suffix) or mimetypes.guess_type(key)[0] or "application/octet-stream"
-        text = kind.startswith("text/") or kind in ("image/svg+xml", "application/json")
-        s3.put_object(
-            Bucket=bucket,
-            Key=key,
-            Body=stamp(key, body, v),
-            ContentType=f"{kind}; charset=utf-8" if text else kind,
-            CacheControl=cache_control(key),
+        kind = (
+            "text/html"
+            if key in APP_KEYS
+            else TYPES.get(suffix) or mimetypes.guess_type(key)[0] or "application/octet-stream"
         )
-        print(f"{key:<24} {kind}")
-    print(f"pushed {len(files)} files to {bucket}, version {v}")
+        text = kind.startswith("text/") or kind in ("image/svg+xml", "application/json")
+        if s3 is not None:
+            s3.put_object(
+                Bucket=bucket,
+                Key=key,
+                Body=stamp(key, files[key], v),
+                ContentType=f"{kind}; charset=utf-8" if text else kind,
+                CacheControl=cache_control(key),
+            )
+        print(f"{key:<40} {kind:<24} {cache_control(key)}")
+    done = "would push" if s3 is None else "pushed"
+    print(f"{done} {len(files)} files to {bucket or '(no bucket set)'}, version {v}")
 
 
 if __name__ == "__main__":

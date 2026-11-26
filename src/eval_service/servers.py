@@ -49,13 +49,13 @@ class ServerExited(RuntimeError):
 class Server:
     """One `vllm serve` on one GPU, in its own process group so stopping it stops its workers."""
 
-    def __init__(self, model_dir: Path, gpu: int, share: float) -> None:
+    def __init__(self, model_dir: Path, gpu: int, share: float, layers: tuple[int, ...]) -> None:
         self.gpu, self.url = gpu, f"http://127.0.0.1:{config.BASE_PORT + gpu}"
         self.log = settings().eval_work_dir / "vllm" / f"gpu{gpu}.log"
         self.log.parent.mkdir(parents=True, exist_ok=True)
         states_dir = HIDDEN_STATES_DIR / f"gpu{gpu}"
         states_dir.mkdir(parents=True, exist_ok=True)
-        self.command, self.cache_tokens = _command(model_dir, gpu, share, states_dir), 0
+        self.command, self.cache_tokens = _command(model_dir, gpu, share, states_dir, layers), 0
         # the last run's log stays beside the new one: a server that died is often looked at only
         # after the next eval started its own
         if self.log.exists():
@@ -271,10 +271,15 @@ class Group:
     prefill rows."""
 
     def __init__(
-        self, model_dir: Path, gpus: Sequence[int], share: float, role: str = "model"
+        self,
+        model_dir: Path,
+        gpus: Sequence[int],
+        share: float,
+        layers: tuple[int, ...],
+        role: str = "model",
     ) -> None:
         self.model_dir, self.role = model_dir, role
-        self.servers = [Server(model_dir, gpu, share) for gpu in gpus]
+        self.servers = [Server(model_dir, gpu, share, layers) for gpu in gpus]
         self.admission = Admission(len(self.servers))
 
     def wait_ready(self, deadline: float) -> None:
@@ -408,7 +413,7 @@ class LlamaServer:
     """One llama-states process on one GPU: the gguf model reads forced tokens and writes the
     hidden states of LAYERS as a vLLM server's states file. It takes one request at a time."""
 
-    def __init__(self, model_dir: Path, gpu: int, index: int = 0) -> None:
+    def __init__(self, model_dir: Path, gpu: int, layers: tuple[int, ...], index: int = 0) -> None:
         (self.model,) = model_dir.glob("*.gguf")
         self.gpu, self.lock = gpu, threading.Lock()
         self.dir = HIDDEN_STATES_DIR / f"gpu{gpu}"
@@ -418,14 +423,14 @@ class LlamaServer:
         self.log.parent.mkdir(parents=True, exist_ok=True)
         if self.log.exists():
             self.log.replace(self.log.with_suffix(".prev.log"))
-        layers = ",".join(str(layer - 1) for layer in config.LAYERS)  # block il is layer il + 1
+        blocks = ",".join(str(layer - 1) for layer in layers)  # block il is layer il + 1
         self.process = subprocess.Popen(
             [
                 str(REPO_ROOT / config.LLAMA_STATES),
                 "-m",
                 str(self.model),
                 "--layers",
-                layers,
+                blocks,
                 "-c",
                 str(config.MAX_MODEL_LEN),
                 "-b",
@@ -512,10 +517,12 @@ class LlamaGroup:
     """A gguf model on several GPUs, LLAMA_PER_GPU llama-states each. It only reads: the answer is
     always the teacher's, so a request is a forced read and returns exactly the forced answer."""
 
-    def __init__(self, model_dir: Path, gpus: Sequence[int], role: str = "model") -> None:
+    def __init__(
+        self, model_dir: Path, gpus: Sequence[int], layers: tuple[int, ...], role: str = "model"
+    ) -> None:
         self.model_dir, self.role = model_dir, role
         self.servers = [
-            LlamaServer(model_dir, gpu, k)
+            LlamaServer(model_dir, gpu, layers, k)
             for gpu in gpus
             for k in range(settings().llama_per_gpu or config.LLAMA_PER_GPU)
         ]
@@ -753,52 +760,59 @@ class SplitTeacher:
 
 Groups = Group | LlamaGroup | RemoteGroup | SplitTeacher
 _groups: dict[str, Groups] = {}
+_serving = threading.Lock()
 
 
-def serve(models: dict[str, Path]) -> dict[str, Groups]:
+def final_layers(teacher_dir: Path) -> tuple[int, ...]:
+    cfg = json.loads((teacher_dir / "config.json").read_text())
+    return (cfg.get("text_config", cfg)["num_hidden_layers"],)
+
+
+def serve(models: dict[str, Path], layers: tuple[int, ...]) -> dict[str, Groups]:
     """Groups serving `models` (role → model dir), healthy. A role whose model changed or whose
     server died is restarted; the others keep running. With INGOT_TEACHER_URL set the teacher is
     another box's and takes no GPU here."""
     remote_teacher = settings().teacher_url
     started = time.monotonic()
-    for role, model_dir in models.items():
-        group = _groups.get(role)
-        if group and group.model_dir == model_dir and group.alive():
-            log.info("the {} keeps its servers: {}", role, model_dir)
-            continue
-        if group:
-            group.stop()
-        if role == "teacher" and remote_teacher and settings().gpus("teacher"):
-            gpus = settings().gpus("teacher")
+    with _serving:
+        for role, model_dir in models.items():
+            group = _groups.get(role)
+            if group and group.model_dir == model_dir and group.alive():
+                log.info("the {} keeps its servers: {}", role, model_dir)
+                continue
+            if group:
+                group.stop()
+            if role == "teacher" and remote_teacher and settings().gpus("teacher"):
+                gpus = settings().gpus("teacher")
+                clear(gpus)
+                log.info("teacher split: GPUs {} here and {}: {}", gpus, remote_teacher, model_dir)
+                local = Group(model_dir, gpus, config.MEMORY_SHARE[role], layers, role)
+                _groups[role] = SplitTeacher(
+                    local, RemoteGroup(remote_teacher, model_dir), settings().remote_teacher_gpus
+                )
+                continue
+            if role == "teacher" and remote_teacher:
+                log.info("using the teacher at {}: {}", remote_teacher, model_dir)
+                _groups[role] = RemoteGroup(remote_teacher, model_dir)
+                continue
+            gpus = settings().gpus(role)
+            if not gpus:
+                raise RuntimeError(
+                    f"no GPUs for the {role}: set INGOT_{role.upper()}_GPUS"
+                    + (" or INGOT_TEACHER_URL" if role == "teacher" else "")
+                )
             clear(gpus)
-            log.info("teacher split: GPUs {} here and {}: {}", gpus, remote_teacher, model_dir)
-            local = Group(model_dir, gpus, config.MEMORY_SHARE[role], role)
-            _groups[role] = SplitTeacher(
-                local, RemoteGroup(remote_teacher, model_dir), settings().remote_teacher_gpus
-            )
-            continue
-        if role == "teacher" and remote_teacher:
-            log.info("using the teacher at {}: {}", remote_teacher, model_dir)
-            _groups[role] = RemoteGroup(remote_teacher, model_dir)
-            continue
-        gpus = settings().gpus(role)
-        if not gpus:
-            raise RuntimeError(
-                f"no GPUs for the {role}: set INGOT_{role.upper()}_GPUS"
-                + (" or INGOT_TEACHER_URL" if role == "teacher" else "")
-            )
-        clear(gpus)
-        log.info("starting the {} on GPUs {}: {}", role, gpus, model_dir)
-        if any(model_dir.glob("*.gguf")) and not GGUF_VLLM:
-            _groups[role] = LlamaGroup(model_dir, gpus, role)
-        else:
-            _groups[role] = Group(model_dir, gpus, config.MEMORY_SHARE[role], role)
-    deadline = time.monotonic() + config.SERVER_START_S
-    # waited in turn: a role's time is when it was found ready, at most later than it became so
-    for role in models:
-        _groups[role].wait_ready(deadline)
-        log.info("the {} is ready, {:.0f}s into serve", role, time.monotonic() - started)
-    return {role: _groups[role] for role in models}
+            log.info("starting the {} on GPUs {}: {}", role, gpus, model_dir)
+            if any(model_dir.glob("*.gguf")) and not GGUF_VLLM:
+                _groups[role] = LlamaGroup(model_dir, gpus, layers, role)
+            else:
+                _groups[role] = Group(model_dir, gpus, config.MEMORY_SHARE[role], layers, role)
+        deadline = time.monotonic() + config.SERVER_START_S
+        # waited in turn: a role's time is when it was found ready, at most later than it became so
+        for role in models:
+            _groups[role].wait_ready(deadline)
+            log.info("the {} is ready, {:.0f}s into serve", role, time.monotonic() - started)
+        return {role: _groups[role] for role in models}
 
 
 def clear(gpus: Sequence[int]) -> None:
@@ -863,11 +877,13 @@ def stop_all() -> None:
     _groups.clear()
 
 
-def _command(model_dir: Path, gpu: int, share: float, states_dir: Path) -> list[str]:
+def _command(
+    model_dir: Path, gpu: int, share: float, states_dir: Path, layers: tuple[int, ...]
+) -> list[str]:
     extract = {
         "method": "extract_hidden_states",
         "num_speculative_tokens": 1,
-        "draft_model_config": {"hf_config": {"eagle_aux_hidden_state_layer_ids": config.LAYERS}},
+        "draft_model_config": {"hf_config": {"eagle_aux_hidden_state_layer_ids": layers}},
     }
     connector = {
         "kv_connector": "ExampleHiddenStatesConnector",

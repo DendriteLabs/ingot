@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from common import states
-from common.cache import POLICY, doomed
+from common import db, states
+from common.cache import POLICY, doomed, sweep
+from tests.conftest import submit
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -52,3 +53,25 @@ def test_finished_models_go_and_the_newest_rejected_duplicates_and_kings_stay():
 def test_only_files_on_disk_count_towards_the_newest():
     rows = _rows(*((f"d{i}", states.DUPLICATE, i) for i in range(5)))
     assert doomed(["d0", "d3", "d4"], rows, POLICY, set(), NOW) == set()
+
+
+def test_each_pair_keeps_its_own_newest_kings(conn, tmp_path):
+    crowned = []
+    for i, family in enumerate(["qwen35_9b", "qwen38_27b", "qwen38_27b", "qwen38_27b"]):
+        sid = submit(conn, hotkey=f"hk-{i}", uid=i)
+        conn.execute(
+            "UPDATE submissions SET state = 'CROWNED', family = %s, quant = 'q2' WHERE id = %s",
+            (family, sid),
+        )
+        conn.execute(
+            "INSERT INTO kings (submission_id, hotkey, uid, model_uri, family, quant)"
+            " VALUES (%s, %s, %s, 'm', %s, 'q2')",
+            (sid, f"hk-{i}", i, family),
+        )
+        row = db.one(conn, "SELECT model_hash FROM submissions WHERE id = %s", (sid,))
+        (tmp_path / row["model_hash"]).mkdir()
+        (tmp_path / f"{row['model_hash']}.verified").write_text("")
+        crowned.append(row["model_hash"])
+    sweep(conn, tmp_path)
+    kept = {p.name for p in tmp_path.iterdir() if p.is_dir()}
+    assert kept == {crowned[0], crowned[2], crowned[3]}, "the 9B's only king outlives 27B kings"

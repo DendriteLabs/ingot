@@ -9,14 +9,15 @@ from eval_service.run import DIVERGED, Score, won
 
 KING = Score(kl=0.10)
 WORSE = Score(kl=0.20)
+MARGIN = 0.015
 
 
 def test_a_diverged_challenger_loses():
-    assert not won(DIVERGED, KING)
-    assert not won(Score(kl=math.nan), KING)
+    assert not won(DIVERGED, KING, MARGIN)
+    assert not won(Score(kl=math.nan), KING, MARGIN)
 
 
 def test_a_diverged_king_loses_to_any_challenger_that_did_not():
-    assert won(WORSE, DIVERGED)
-    assert won(WORSE, Score(kl=math.nan))
-    assert not won(DIVERGED, DIVERGED)
+    assert won(WORSE, DIVERGED, MARGIN)
+    assert won(WORSE, Score(kl=math.nan), MARGIN)
+    assert not won(DIVERGED, DIVERGED, MARGIN)

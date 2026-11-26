@@ -42,17 +42,13 @@ class Duel:
     king: Score
     samples: list[dict[str, Any]] = field(default_factory=list)
 
-    @property
-    def won(self) -> bool:
-        return won(self.challenger, self.king)
 
-
-def needed(king: Score) -> Score:
+def needed(king: Score, margin: float) -> Score:
     """How much closer on KL a challenger must be than this king."""
-    return Score(kl=config.KL_MARGIN * king.kl)
+    return Score(kl=margin * king.kl)
 
 
-def won(challenger: Score, king: Score) -> bool:
+def won(challenger: Score, king: Score, margin: float) -> bool:
     """The challenger must be closer to the teacher on KL by the margin. A model whose score is not
     finite diverged (inf, NaN, or it left the teacher's answer): a diverged challenger loses, and a
     diverged king loses to any challenger that did not. NaN compares False, so without this a king
@@ -61,7 +57,7 @@ def won(challenger: Score, king: Score) -> bool:
         return False
     if not _finite(king):
         return True
-    return king.kl - challenger.kl >= needed(king).kl
+    return king.kl - challenger.kl >= needed(king, margin).kl
 
 
 def _finite(s: Score) -> bool:
@@ -92,12 +88,13 @@ def duel(
     king_dir: Path,
     samples: Sequence[Sample],
     *,
+    family: str,
     on_progress: Progress | None = None,
     prefetched: Prefetched | None = None,
 ) -> Duel:
     """`prefetched` answers (a Prefetch's) are taken instead of asking the teacher."""
     models = {"teacher": teacher_dir, "king": king_dir, "challenger": challenger_dir}
-    evaluation = _Evaluation(models, len(samples), on_progress, prefetched)
+    evaluation = _Evaluation(models, len(samples), family, on_progress, prefetched)
     try:
         results = evaluation.run(samples)
     finally:
@@ -126,16 +123,18 @@ class _Evaluation:
         self,
         models: dict[str, Path],
         total: int,
+        family: str,
         on_progress: Progress | None = None,
         prefetched: Prefetched | None = None,
     ) -> None:
         from eval_service import metrics
 
         started = time.monotonic()
-        self.groups = servers.serve(models)
+        self.family = family
+        self.groups = servers.serve(models, servers.final_layers(models["teacher"]))
         serving = time.monotonic()
         self.tokenizer = load_tokenizer(models["teacher"])
-        self.eos = _eos(models["teacher"])
+        self.eos = _eos(models["teacher"], self.tokenizer)
         self.state_bytes = state_bytes_per_token(models["teacher"])
         # both readers' GPUs: a gguf reader leaves most of its GPU free
         readers = (*settings().gpus("king"), *settings().gpus("challenger"))
@@ -255,7 +254,7 @@ class _Evaluation:
                         i,
                         sample.id,
                         answer_budget(sample),
-                        booked_answer(sample),
+                        booked_answer(sample, self.family),
                     )
             stack.enter_context(ROOM.reserve(self._reader_room(answer), wait=False))
             with timing.stages.timed("read"):
@@ -366,9 +365,11 @@ def answer_budget(sample: Sample) -> int:
     return config.DOMAIN_MAX_TOKENS.get(sample.domain, config.MAX_TOKENS)
 
 
-def booked_answer(sample: Sample) -> int:
+def booked_answer(sample: Sample, family: str) -> int:
     """The answer tokens a teacher request books in its server's cache."""
-    expected = config.EXPECTED_ANSWER_TOKENS.get(sample.domain, config.MAX_TOKENS)
+    expected = config.EXPECTED_ANSWER_TOKENS.get(family, {}).get(sample.domain)
+    if expected is None:
+        return answer_budget(sample)
     return min(answer_budget(sample), math.ceil(expected * config.BOOKED_MARGIN))
 
 
@@ -398,9 +399,10 @@ class Prefetch:
     `result` is the `prefetched` of that eval's duel: the answers as futures, the duel waits for
     each as it needs it."""
 
-    def __init__(self, teacher_dir: Path, samples: Sequence[Sample]) -> None:
-        self.teacher = servers.serve({"teacher": teacher_dir})["teacher"]  # the running one
-        self.tokenizer, self.samples = load_tokenizer(teacher_dir), samples
+    def __init__(self, teacher_dir: Path, samples: Sequence[Sample], family: str) -> None:
+        layers = servers.final_layers(teacher_dir)
+        self.teacher = servers.serve({"teacher": teacher_dir}, layers)["teacher"]  # the running one
+        self.tokenizer, self.samples, self.family = load_tokenizer(teacher_dir), samples, family
         self.state_bytes = state_bytes_per_token(teacher_dir)
         self.pool = ThreadPoolExecutor(config.WORKERS)
         ahead = sorted(range(len(samples)), key=lambda i: _order(samples[i]))
@@ -419,7 +421,7 @@ class Prefetch:
                 i,
                 sample.id,
                 answer_budget(sample),
-                booked_answer(sample),
+                booked_answer(sample, self.family),
                 prefetch=True,
             )
 
@@ -463,8 +465,11 @@ def fits(tokenizer: Any) -> Callable[[Sample], bool]:
     return check
 
 
-def _eos(model_dir: Path) -> set[int]:
-    eos = json.loads((model_dir / "generation_config.json").read_text())["eos_token_id"]
+def _eos(model_dir: Path, tokenizer: Any) -> set[int]:
+    generation = model_dir / "generation_config.json"
+    if not generation.exists():
+        return {tokenizer.eos_token_id}
+    eos = json.loads(generation.read_text())["eos_token_id"]
     return set(eos if isinstance(eos, list) else [eos])
 
 
@@ -504,7 +509,7 @@ def state_bytes(
 def state_bytes_per_token(model_dir: Path) -> int:
     """The size of one token's row in a states file: LAYERS hidden states in bf16."""
     cfg = json.loads((model_dir / "config.json").read_text())
-    return len(config.LAYERS) * cfg.get("text_config", cfg)["hidden_size"] * 2
+    return cfg.get("text_config", cfg)["hidden_size"] * 2
 
 
 class _Room:

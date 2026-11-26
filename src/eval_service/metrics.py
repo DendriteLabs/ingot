@@ -15,8 +15,6 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import load_file
 
-from eval_service import config
-
 # rows per GPU step: the comparison shares its GPU with a server and has only a few GiB
 CHUNK = 64
 
@@ -149,7 +147,7 @@ def release() -> None:
     torch.cuda.empty_cache()
 
 
-def load_states(path: str, read: list[int], first: int) -> torch.Tensor:
+def load_states(path: str, read: list[int], first: int, layers: int = 1) -> torch.Tensor:
     """[rows from `first`, layers, hidden] a server wrote for one request, checked against the
     tokens it read. vLLM writes every row; llama-states only those from its `first_row`."""
     with open(path + ".lock") as lock:
@@ -162,11 +160,11 @@ def load_states(path: str, read: list[int], first: int) -> torch.Tensor:
         data["token_ids"].tolist() != read
         or states.shape[0] != len(read) - offset
         or not 0 <= offset <= first
-        or states.shape[1] != len(config.LAYERS)
+        or states.shape[1] != layers
     ):
         raise ValueError(
             f"{path}: states {tuple(states.shape)} from row {offset} do not match {len(read)}"
-            f" tokens from row {first} x {len(config.LAYERS)} layers"
+            f" tokens from row {first} x {layers} layers"
         )
     return states[first - offset :]
 

@@ -1,0 +1,109 @@
+/* Chart legends and keys, with their swatches. */
+/* the reading and its hidden widest copies share one cell, so the box is as tall as the tallest */
+.legend-box {
+  display: grid;
+}
+.legend-box > .legend {
+  grid-area: 1 / 1;
+}
+.legend.sizer {
+  visibility: hidden;
+}
+.legend {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  min-height: 27px;
+  padding-bottom: 6px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.legend .when {
+  color: var(--muted);
+}
+.legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg);
+}
+.legend button[aria-pressed="false"] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend b {
+  font-weight: 500;
+}
+.swatch-line {
+  width: 14px;
+  height: 2px;
+  background: var(--accent);
+}
+.swatch-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.swatch-king {
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+}
+.swatch-line.plain {
+  background: var(--fg-2);
+}
+.swatch-rule {
+  width: 14px;
+  border-top: 1px dashed var(--fg-2);
+}
+.key {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.key .kt {
+  width: 2px;
+  height: 14px;
+  background: var(--fg-2);
+}
+.key .kg {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+}
+.key .kk {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.key.spaced {
+  margin-bottom: 16px;
+}
+.key .sq {
+  width: 10px;
+  height: 10px;
+  background: var(--dot);
+}
+.key .sq.won {
+  background: var(--accent);
+}
+.key .sq.lost {
+  background: var(--fg-2);
+}

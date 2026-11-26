@@ -23,12 +23,14 @@ SAMPLES = [
 @pytest.mark.network
 def test_genesis_is_close_and_cannot_beat_itself():
     spec = chain_spec()
-    fp8 = spec.pair(spec.family, "fp8")  # vLLM serves the safetensors genesis
-    teacher = models.snapshot(spec.teacher_repo, spec.teacher_revision)
+    fp8 = spec.pair("qwen38_27b", "fp8")  # vLLM serves the safetensors genesis
+    source = spec.teacher("qwen38_27b")
+    teacher = models.snapshot(source.repo, source.revision)
     genesis = models.snapshot(fp8.genesis_repo, fp8.genesis_revision)
     try:
-        duel = run.duel(teacher, genesis, genesis, SAMPLES)
+        duel = run.duel(teacher, genesis, genesis, SAMPLES, family="qwen38_27b")
     finally:
         servers.stop_all()
     assert 0 < duel.challenger.kl < 0.05, duel
-    assert not duel.won, "a model cannot beat itself by the margin"
+    margin = spec.kl_margin("qwen38_27b", "q2")
+    assert not run.won(duel.challenger, duel.king, margin), "a model cannot beat itself"

@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,19 +16,26 @@ from typing import Any
 from loguru import logger as log
 
 from common import cache, db, guard, models, states
-from common.config import Settings, chain_spec, settings
+from common.config import ChainSpec, Settings, chain_spec, settings
 from common.loop import forever
 from eval_service import config, dataset, run, servers
 from eval_service.dataset import Dataset, Sample
 
 Fetch = Callable[[str, Path], Path]
 Upload = Callable[[str, bytes], str | None]
-Prefetcher = Callable[[Path, list[Sample]], Any]  # run.Prefetch: result() is a run.Prefetched
+Prefetcher = Callable[[Path, list[Sample], str], Any]  # run.Prefetch: result() is a run.Prefetched
 _CROWNING = "EXISTS (SELECT 1 FROM submissions WHERE state IN ('WON', 'CROWNING'))"
 _ONE_AT_A_TIME = (
     f"{_CROWNING} OR EXISTS"
     " (SELECT 1 FROM submissions WHERE state = 'EVALUATING' AND lease_until > now())"
 )
+
+
+@dataclass(frozen=True)
+class Teacher:
+    uri: str
+    dir: Path
+    fits: dataset.Fits | None = None
 
 
 @dataclass
@@ -50,14 +57,13 @@ def run_once(
     link: db.Link,
     *,
     worker: str,
-    teacher: str,
-    teacher_dir: Path,
+    teachers: Mapping[str, Teacher],
     data: Dataset,
     s: Settings,
+    spec: ChainSpec,
     fetch: Fetch = models.fetch,
     scorer: run.Scorer = run.duel,
     upload: Upload = models.upload_artifact,
-    fits: dataset.Fits | None = None,
     prefetcher: Prefetcher = run.Prefetch,
 ) -> bool:
     global _pending, _claiming
@@ -80,25 +86,29 @@ def run_once(
         if row is None:
             return False
         started = time.monotonic()
-        drawn = data.draw(_seed(row), config.SAMPLES_PER_DOMAIN, fits)
+        drawn = data.draw(_seed(row), config.SAMPLES_PER_DOMAIN, teachers[row["family"]].fits)
         drew = f"drawn in {time.monotonic() - started:.0f}s"
     else:
         pending, _pending = _pending, None
         row, drawn = pending.row, pending.drawn
         # the eval before this one may have won: its coronation makes the king this one faces
         _wait_for_crowning(conn)
-        prefetched = pending.prefetch.result()
+        if pending.prefetch is not None:
+            prefetched = pending.prefetch.result()
         drew = f"drawn ahead, {sum(f.done() for f in prefetched.values())} answered ahead"
-    king = db.current_king(conn, row["family"], row["quant"])
+    family = row["family"]
+    teacher = teachers[family]
+    margin = spec.kl_margin(family, row["quant"])
+    king = db.current_king(conn, family, row["quant"])
     eval_id = db.one(
         conn,
         "INSERT INTO evals (submission_id, king_id, teacher, dataset_hash, seed, sample_count)"
         " VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-        (row["id"], king["id"], teacher, data.sha256, _seed(row), len(drawn)),
+        (row["id"], king["id"], teacher.uri, data.sha256, _seed(row), len(drawn)),
     )["id"]
     log.info("eval {} of {}: {} samples {}", eval_id, row["hotkey"], len(drawn), drew)
     # the next eval is claimed now: its teacher answers fill each server this eval leaves
-    _claim_ahead(worker, data, fits, teacher_dir, s, prefetcher, fetch)
+    _claim_ahead(worker, data, teachers, family, s, prefetcher, fetch)
     try:
         started = time.monotonic()
         challenger_dir = fetch(row["model_uri"], s.model_cache_dir)
@@ -112,10 +122,11 @@ def run_once(
             fetched - between,
         )
         duel = scorer(
-            teacher_dir,
+            teacher.dir,
             challenger_dir,
             king_dir,
             drawn,
+            family=family,
             on_progress=_progress(link, eval_id, worker),
             prefetched=prefetched,
         )
@@ -156,6 +167,7 @@ def run_once(
         # the teacher stays loaded; the king and challenger free their GPUs until the next eval
         servers.release("king", "challenger")
     scored = time.monotonic()
+    won = run.won(duel.challenger, duel.king, margin)
     conn = link.conn(check=True)
     results = s.eval_work_dir / "results" / f"{eval_id}.jsonl"
     results.parent.mkdir(parents=True, exist_ok=True)
@@ -174,16 +186,16 @@ def run_once(
                 None,
                 None,
                 None,
-                duel.won,
+                won,
                 len(duel.samples),  # the ones scored: a failed sample is left out
                 # the lead this eval needed, a share of this king's score
-                run.needed(duel.king).kl,
+                run.needed(duel.king, margin).kl,
                 None,
                 eval_id,
             ),
         )
         guard.mark_used(conn, row["hotkey"], "eval", {"submission_id": str(row["id"])})
-        db.finish(conn, row["id"], states.WON if duel.won else states.LOST)
+        db.finish(conn, row["id"], states.WON if won else states.LOST)
     _upload_summary(conn, upload, row["hotkey"], eval_id)
     log.info("eval {}: results stored and uploaded in {:.0f}s", eval_id, time.monotonic() - scored)
     log.info(
@@ -193,7 +205,7 @@ def run_once(
         len(drawn),
         duel.challenger.kl,
         duel.king.kl,
-        "WON" if duel.won else "LOST",
+        "WON" if won else "LOST",
     )
     return True
 
@@ -212,8 +224,8 @@ def _wait_for_crowning(conn: db.Conn) -> None:
 def _claim_ahead(
     worker: str,
     data: Dataset,
-    fits: dataset.Fits | None,
-    teacher_dir: Path,
+    teachers: Mapping[str, Teacher],
+    running_family: str,
     s: Settings,
     prefetcher: Prefetcher,
     fetch: Fetch,
@@ -242,14 +254,26 @@ def _claim_ahead(
             if row is None:
                 log.info("nothing to claim ahead")
                 return
-            drawn = data.draw(_seed(row), config.SAMPLES_PER_DOMAIN, fits)
-            _pending = _Pending(row, drawn, prefetcher(teacher_dir, drawn))
-            log.info(
-                "eval of {} claimed ahead: {} samples drawn, the teacher answers them as its"
-                " servers free up",
-                row["hotkey"],
-                len(drawn),
-            )
+            family = row["family"]
+            teacher = teachers[family]
+            drawn = data.draw(_seed(row), config.SAMPLES_PER_DOMAIN, teacher.fits)
+            if family == running_family:
+                _pending = _Pending(row, drawn, prefetcher(teacher.dir, drawn, family))
+                log.info(
+                    "eval of {} claimed ahead: {} samples drawn, the teacher answers them as its"
+                    " servers free up",
+                    row["hotkey"],
+                    len(drawn),
+                )
+            else:
+                _pending = _Pending(row, drawn, None)
+                log.info(
+                    "eval of {} claimed ahead: {} samples drawn, its teacher {} loads when the"
+                    " running eval is done",
+                    row["hotkey"],
+                    len(drawn),
+                    teacher.uri,
+                )
         except Exception:
             log.exception("claiming the next eval ahead failed")
             if row is not None:
@@ -306,18 +330,26 @@ def _upload_summary(conn: db.Conn, upload: Upload, hotkey: str, eval_id: int) ->
 def main() -> None:
     s, spec = settings(), chain_spec()
     link = db.Link(db.connect())  # first, so a database that is down fails before the slow setup
-    teacher = f"{spec.teacher_repo}@{spec.teacher_revision}"
-    teacher_dir = models.snapshot(spec.teacher_repo, spec.teacher_revision)
+    families = list(dict.fromkeys(family for family, _ in spec.open_pairs))
+    if s.teacher_url and len(families) > 1:
+        raise SystemExit(
+            f"INGOT_TEACHER_URL serves one teacher and the open pairs need {len(families)}"
+        )
     started = time.monotonic()
     data = dataset.fetch(spec, s.dataset_path)  # the whole corpus into memory, once
     log.info("dataset {} read in {:.0f}s", data.sha256[:12], time.monotonic() - started)
-    fits = run.fits(run.load_tokenizer(teacher_dir))  # the draw sizes prompts with it
+    teachers: dict[str, Teacher] = {}
+    for family in families:
+        teacher = spec.teacher(family)
+        teacher_dir = models.snapshot(teacher.repo, teacher.revision)
+        fits = run.fits(run.load_tokenizer(teacher_dir))  # the draw sizes prompts with it
+        teachers[family] = Teacher(teacher.uri, teacher_dir, fits)
     # The teacher loads with the first eval, not now: the GPUs are this service's only while a
     # submission is in the pipeline, and a restart must not take them from a guest for nothing.
     worker = db.register_worker(link.conn(), "eval_service")
     log.info(
         "eval service started — teacher {} dataset {} ({} samples); {} orphaned state files swept",
-        teacher,
+        ", ".join(teacher.uri for teacher in teachers.values()),
         data.sha256[:12],
         data.row_count,
         servers.sweep(),
@@ -326,15 +358,7 @@ def main() -> None:
 
     def tick() -> bool:
         db.release_closed(link.conn(), spec)
-        return run_once(
-            link,
-            worker=worker,
-            teacher=teacher,
-            teacher_dir=teacher_dir,
-            data=data,
-            s=s,
-            fits=fits,
-        )
+        return run_once(link, worker=worker, teachers=teachers, data=data, s=s, spec=spec)
 
     forever(
         tick,

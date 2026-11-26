@@ -26,7 +26,7 @@ def bank() -> Iterator[Bank]:
         opensearch_index=f"ingot_test_{uuid.uuid4().hex[:8]}",
     )
     try:
-        bank = Bank.connect(s, "q2")
+        bank = Bank.connect(s, "qwen38_27b", "q2")
     except Exception as exc:
         pytest.skip(f"no OpenSearch at {s.opensearch_url} ({exc}); run `docker compose up -d`")
     bank.put(GENESIS, fingerprint(quantization_error(0)), status=BANK, model_uri="org/genesis")

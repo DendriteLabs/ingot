@@ -52,9 +52,9 @@ def summary_vector(fp: dict) -> np.ndarray:
     return v / norm if norm > 0 else v
 
 
-def index_name(s: Settings, quant: str, mode: str = "full") -> str:
+def index_name(s: Settings, family: str, quant: str, mode: str = "full") -> str:
     """One index per quant and dedup mode: hash fingerprints never meet full ones."""
-    return f"{s.opensearch_index}-{quant}" + ("-hash" if mode == "hash" else "")
+    return f"{s.opensearch_index}-{family}-{quant}" + ("-hash" if mode == "hash" else "")
 
 
 class Bank:
@@ -64,13 +64,13 @@ class Bank:
             client.indices.create(index=index, body=_MAPPING)
 
     @classmethod
-    def connect(cls, s: Settings, quant: str, mode: str = "full") -> Bank:
+    def connect(cls, s: Settings, family: str, quant: str, mode: str = "full") -> Bank:
         """The bank of one quant: fingerprints of different quants have different teachers and
         layouts and are never compared."""
         from opensearchpy import OpenSearch
 
         client = OpenSearch(hosts=[s.opensearch_url], timeout=60)
-        return cls(client, index_name(s, quant, mode), mode)
+        return cls(client, index_name(s, family, quant, mode), mode)
 
     def genesis_scope(self) -> tuple[str, str] | None:
         """(version, key_id) of the seeded genesis fingerprint, or None before seeding."""

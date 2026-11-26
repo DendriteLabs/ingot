@@ -33,7 +33,7 @@ def load(family: str) -> Family:
     return families.load(family)
 
 
-def validate(model_dir: Path, *, spec: ChainSpec, family: Family, pair: Quant) -> str | None:
+def validate(model_dir: Path, *, spec: ChainSpec, pair: Quant) -> str | None:
     """`model_dir` may be the .gguf file itself for the gguf format."""
     if pair.format == "gguf":
         files = (
@@ -45,7 +45,8 @@ def validate(model_dir: Path, *, spec: ChainSpec, family: Family, pair: Quant) -
             return reason
         from model_validation.gguf_checks import validate_gguf
 
-        return validate_gguf(model_dir, pair, family.name)
+        return validate_gguf(model_dir, pair, pair.family)
+    family = load(pair.family)
     files = [p.relative_to(model_dir).as_posix() for p in model_dir.rglob("*") if p.is_file()]
     if reason := (
         check_files(files, spec, pair.format) or check_json(model_dir) or check_index(model_dir)

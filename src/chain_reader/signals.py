@@ -55,7 +55,8 @@ def _apply_activate(conn: Conn, signal: PrivateSignal) -> int:
     spec = chain_spec()
     spec.pair(activation.family, activation.quant)
     if spec.closed(activation.family, activation.quant):
-        raise ValueError(f"quant {activation.quant} is closed; open is {spec.quant}")
+        closed = f"{activation.family}.{activation.quant}"
+        raise ValueError(f"{closed} is closed; open: {', '.join(spec.open_names)}")
     pubkey = activation.pubkey.hex()
     rid = _rid(signal)
     inserted = conn.execute(

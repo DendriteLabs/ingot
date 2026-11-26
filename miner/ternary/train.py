@@ -119,7 +119,8 @@ def chunked_kl(
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--gguf", type=Path, required=True)
-    p.add_argument("--teacher-dir", type=Path, help="teacher snapshot; default: chain.toml's")
+    p.add_argument("--family", help="the family in chain.toml whose teacher the gguf is of")
+    p.add_argument("--teacher-dir", type=Path, help="teacher snapshot; default: --family's")
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--train", default="attention", choices=sorted(TRAIN_SETS))
     p.add_argument(
@@ -165,6 +166,8 @@ def main() -> None:
     p.add_argument("--save-every", type=int, default=0)
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
+    if not (a.teacher_dir or a.family):
+        p.error("--family or --teacher-dir is required")
 
     # long sequences fragment the default allocator; this must be set before CUDA starts
     os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
@@ -179,9 +182,10 @@ def main() -> None:
     from common import models
     from common.config import chain_spec
 
-    teacher_dir = a.teacher_dir or models.snapshot(
-        chain_spec().teacher_repo, chain_spec().teacher_revision
-    )
+    teacher_dir = a.teacher_dir
+    if teacher_dir is None:
+        source = chain_spec().teacher(a.family)
+        teacher_dir = models.snapshot(source.repo, source.revision)
     from transformers import Qwen3_5ForCausalLM
 
     # student: rank 0 reads the gguf, the others build the skeleton on the meta device; the full

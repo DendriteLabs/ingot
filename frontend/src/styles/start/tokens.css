@@ -1,0 +1,322 @@
+/* 03 Token by token: the original's answer shaded by a model's KL, and what each expected at the picked token. */
+.tok-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+}
+.tok-ctx {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.tok-last {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.tok-last summary {
+  cursor: pointer;
+  color: var(--fg-2);
+}
+.tok-last summary:hover {
+  color: var(--fg);
+}
+.tok-last pre {
+  max-height: 180px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg-2);
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.tok-last-code,
+.tok-last-note {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.tok-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 14px;
+}
+
+/* the answer: monospace text, each token on a brass ground as deep as its KL */
+.tok-stream {
+  max-height: 340px;
+  overflow: auto;
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.tok-stream:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+/* four steps of KL: two brass tints under the usual text, then solid brass under dark text */
+.tok.h1 {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.tok.h2 {
+  background: color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.tok.h3 {
+  color: var(--graphite);
+  background: var(--accent);
+}
+.tok.at {
+  outline: 1.5px solid var(--fg);
+}
+.tok.mark {
+  margin: 0 2px;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+}
+
+/* the picked token: how likely each found it, then each one's five likeliest next tokens */
+.tok-inspect {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.tok-head {
+  font-size: 15px;
+}
+.tok-head code,
+.tok-row code {
+  font-family: var(--mono);
+  padding: 0 5px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.tok-reads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  font-size: 13px;
+}
+.tok-reads div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.tok-reads dt {
+  color: var(--fg-2);
+}
+.tok-reads dt::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  background: var(--dot);
+}
+.tok-reads .king dt::before {
+  background: var(--accent);
+}
+.tok-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.tok-col .label {
+  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tok-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 6px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.tok-row code {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  color: var(--fg-2);
+}
+.tok-row.actual code {
+  color: var(--fg);
+  border-color: var(--fg);
+}
+.tok-row .num {
+  color: var(--muted);
+}
+.tok-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  background: var(--grid);
+}
+.tok-bar i {
+  display: block;
+  height: 100%;
+  background: var(--fg-2);
+}
+.tok-col.king .tok-bar i {
+  background: var(--accent);
+}
+.tok-col.other .tok-bar i {
+  background: var(--dot);
+}
+.tok-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.tok-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tok-key i {
+  width: 14px;
+  height: 10px;
+  border: 1px solid var(--line);
+}
+@media (max-width: 960px) {
+  .tok-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tok-stream {
+    max-height: 260px;
+  }
+}
+
+/* the summary: per benchmark, each model's mean KL per token as a bar */
+.tok-sum {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tok-sum-box {
+  padding: 16px 20px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.tok-sum-box h3 {
+  font-size: 17px;
+  font-weight: 500;
+}
+.tok-sum-note {
+  margin: 2px 0 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.tok-sum-row {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.tok-sum-row .bar {
+  height: 6px;
+  min-width: 0;
+}
+.tok-sum-row.best .tok-sum-name {
+  color: var(--ink);
+}
+.tok-sum-name small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.tok-sum-row .num {
+  text-align: right;
+}
+.tok-sum-row.best .num {
+  font-weight: 500;
+}
+
+/* the token viewer, closed until asked for */
+.tok-more {
+  margin-top: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.tok-more > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 14px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.tok-more > summary::-webkit-details-marker {
+  display: none;
+}
+.tok-more > summary::before {
+  content: "+";
+  width: 1ch;
+  font-family: var(--mono);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--accent);
+}
+.tok-more[open] > summary::before {
+  content: "−";
+}
+.tok-more-title {
+  font-size: 17px;
+  font-weight: 500;
+}
+.tok-more > summary:hover .tok-more-title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.tok-more-note {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.tok-more > .fig {
+  margin: 0;
+  padding: 0 20px 20px;
+}
+/* the expander is the panel already: no second one inside it */
+.tok-more .fig-body {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+@media (max-width: 760px) {
+  .tok-sum {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tok-sum-row {
+    grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 48px;
+    gap: 10px;
+  }
+}

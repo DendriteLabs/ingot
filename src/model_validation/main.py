@@ -9,14 +9,12 @@ from loguru import logger as log
 from common import cache, db, guard, models, states
 from common.config import ChainSpec, Settings, chain_spec, settings
 from common.loop import forever
-from model_validation import config, pipeline
+from model_validation import config, gguf_checks, pipeline
 from model_validation.checks import check_files
-from model_validation.families import Family
 
 Fetch = Callable[[str, Path], Path]
 ListFiles = Callable[[str], list[str]]
 Check = Callable[..., str | None]
-Load = Callable[[str], Family]
 Upload = Callable[[str, bytes], str | None]
 
 
@@ -29,7 +27,6 @@ def run_once(
     fetch: Fetch = models.fetch,
     list_files: ListFiles = models.list_files,
     check: Check = pipeline.validate,
-    load: Load = pipeline.load,
     upload: Upload = models.upload_artifact,
 ) -> bool:
     db.heartbeat(conn, worker, queued=states.SUBMITTED)
@@ -44,10 +41,9 @@ def run_once(
     if row is None:
         return False
     try:
-        family = load(row["family"])
         pair = spec.pair(row["family"], row["quant"])
         reason = check_files(list_files(row["model_uri"]), spec, pair.format) or check(
-            fetch(row["model_uri"], s.model_cache_dir), spec=spec, family=family, pair=pair
+            fetch(row["model_uri"], s.model_cache_dir), spec=spec, pair=pair
         )
     except Exception as exc:
         log.exception("validation of {} crashed", row["id"])
@@ -96,8 +92,11 @@ def _upload_fails(upload: Upload, row: db.Row, state: str, reason: str, barred: 
 def main() -> None:
     s, spec = settings(), chain_spec()
     link = db.Link()
-    for family, _quant in spec.quants:
-        pipeline.load(family)
+    for (family, quant), pair in spec.quants.items():
+        if pair.format == "gguf":
+            gguf_checks.genesis(family, quant)
+        else:
+            pipeline.load(family)
     worker = db.register_worker(link.conn(), "model_validation")
     log.info("model validation started — pairs {}", sorted(spec.quants))
 

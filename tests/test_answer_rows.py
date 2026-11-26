@@ -10,10 +10,10 @@ import pytest
 torch = pytest.importorskip("torch")
 from safetensors.torch import save_file  # noqa: E402
 
-from eval_service import config, metrics  # noqa: E402
+from eval_service import metrics  # noqa: E402
 from eval_service.metrics import Sums  # noqa: E402
 
-LAYERS, HIDDEN, VOCAB = len(config.LAYERS), 16, 50
+LAYERS, HIDDEN, VOCAB = 1, 16, 50
 
 
 class Head:

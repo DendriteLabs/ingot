@@ -41,9 +41,23 @@ def repr_(value: object) -> str:
 
 def test_the_real_chain_toml_opens_q2():
     spec = chain_spec()
-    assert (spec.family, spec.quant) == ("qwen38_27b", "q2")
-    assert spec.open == spec.pair("qwen38_27b", "q2")
-    assert spec.open.format == "gguf" and spec.open.weight_limit == 7_206_168_928
+    assert spec.open_pairs == (("qwen38_27b", "q2"), ("qwen35_9b", "q2"))
+    big, small = spec.open_quants
+    assert big == spec.pair("qwen38_27b", "q2") and small == spec.pair("qwen35_9b", "q2")
+    assert big.format == "gguf" and big.weight_limit == 7_206_168_928
+    assert (small.format, small.weight_limit, small.upload_limit) == (
+        "gguf",
+        2_416_851_840,
+        2_700_000_000,
+    )
+    assert (big.kl_margin, small.kl_margin) == (0.015, 0.04)
+    assert (big.emission_share, small.emission_share) == (0.5, 0.5)
+    assert (big.slots, small.slots, big.slot_share, small.slot_share) == (2, 2, 0.25, 0.25)
+    assert spec.teacher("qwen38_27b").repo == "Qwen/Qwen3.8-27B"
+    assert spec.teacher("qwen35_9b").uri == (
+        "Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+    )
+    assert spec.king_name("qwen35_9b", "q2") == "9B-Q2"
     fp8 = spec.pair("qwen38_27b", "fp8")
     assert (fp8.format, fp8.weight_limit, fp8.genesis_file) == ("safetensors", None, None)
     assert spec.closed("qwen38_27b", "fp8") and not spec.closed("qwen38_27b", "q2")
@@ -72,7 +86,13 @@ def test_a_copy_of_the_real_chain_toml_loads(tmp_path: Path):
         (lambda r: r["quants"]["qwen38_27b"]["q2"].update(format="exl2"), "format"),
         (lambda r: r["quants"]["qwen38_27b"]["q2"].update(upload_limit=0), "upload_limit"),
         (lambda r: r["quants"]["qwen38_27b"]["q2"].update(king_name="27B/Q2"), "king_name"),
-        (lambda r: r["competition"].update(active_quant="q3"), "does not list"),
+        (lambda r: r["competition"].update(open=["qwen38_27b.q3"]), "does not list"),
+        (lambda r: r["competition"].update(open=[]), "lists no pair"),
+        (lambda r: r["competition"].update(open=["qwen38_27b.fp8"]), "needs a kl_margin"),
+        (lambda r: r["teachers"].pop("qwen35_9b"), "without \\[teachers.qwen35_9b\\]"),
+        (lambda r: r["quants"]["qwen38_27b"]["q2"].update(kl_margin=1.5), "kl_margin"),
+        (lambda r: r["quants"]["qwen38_27b"]["q2"].update(emission_share=0.6), "exceeds 1"),
+        (lambda r: r["quants"]["qwen38_27b"]["q2"].update(slots=0), "slots"),
     ],
 )
 def test_a_bad_quant_entry_raises(tmp_path: Path, change, error: str):

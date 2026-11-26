@@ -127,7 +127,7 @@ def test_a_teacher_url_takes_the_teacher_off_this_box(remote, tmp_path, monkeypa
     monkeypatch.setenv("INGOT_TEACHER_GPUS", "")
     settings.cache_clear()
     try:
-        groups = servers.serve({"teacher": tmp_path})
+        groups = servers.serve({"teacher": tmp_path}, (64,))
         assert isinstance(groups["teacher"], servers.RemoteGroup)
     finally:
         servers._groups.clear()
@@ -163,7 +163,7 @@ def test_a_local_teacher_needs_gpus(tmp_path, monkeypatch):
     settings.cache_clear()
     try:
         with pytest.raises(RuntimeError, match="INGOT_TEACHER_GPUS or INGOT_TEACHER_URL"):
-            servers.serve({"teacher": tmp_path})
+            servers.serve({"teacher": tmp_path}, (64,))
     finally:
         servers._groups.clear()
         settings.cache_clear()

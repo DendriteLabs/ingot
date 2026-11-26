@@ -296,9 +296,8 @@ def _close_pair(conn: Conn, row: Row, deps: Deps) -> None:
         " extra_attempts = extra_attempts + 1, updated_at = now() WHERE id = %s",
         (row["id"],),
     )
-    reason = (
-        f"{row['family']}.{row['quant']} is closed; activate {deps.spec.family}.{deps.spec.quant}"
-    )
+    open_ = " or ".join(deps.spec.open_names)
+    reason = f"{row['family']}.{row['quant']} is closed; activate {open_}"
     log.warning("registration {} closed — {}", row["registration_id"], reason)
     row = {**row, "extra_attempts": row["extra_attempts"] + 1}  # the status counts it
     _publish_status(deps, row, step="failed — quant closed", reason=reason, retryable=True)

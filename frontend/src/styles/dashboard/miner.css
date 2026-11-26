@@ -1,0 +1,93 @@
+/* Miner lookup and timeline. */
+.lookup {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 36px;
+}
+.lookup label {
+  flex: 1 1 420px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  background: var(--input);
+}
+.lookup label:focus-within {
+  border-color: var(--fg-2);
+}
+.lookup input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: 15px;
+}
+.lookup .btn {
+  height: 52px;
+}
+.miner-sum {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 32px;
+}
+.miner-sum .v {
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 22px;
+}
+.timeline {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0 0 0 24px;
+  border-left: 1px solid var(--line-strong);
+}
+.timeline li {
+  position: relative;
+  padding-bottom: 24px;
+}
+.timeline li::before {
+  content: "";
+  position: absolute;
+  left: -28px;
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+}
+.timeline li.crowned::before,
+.timeline li.now::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.timeline li.failed::before {
+  border-color: var(--bad);
+}
+.timeline .what {
+  margin-top: 2px;
+  font-size: 16px;
+}
+.timeline .why {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .miner-sum {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+.miner-sum .v.good {
+  color: var(--good);
+}
+.miner-sum .sub {
+  margin-top: 2px;
+  font-size: 13px;
+}

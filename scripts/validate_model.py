@@ -25,8 +25,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run the model validation checks on a local model")
     spec = chain_spec()
     parser.add_argument("--path", required=True, type=Path)
-    parser.add_argument("--family", default=spec.family)
-    parser.add_argument("--quant", default=spec.quant)
+    family, quant = spec.open_pairs[0] if len(spec.open_pairs) == 1 else (None, None)
+    parser.add_argument("--family", default=family, required=family is None)
+    parser.add_argument("--quant", default=quant, required=quant is None)
     args = parser.parse_args()
     model_dir = args.path
     pair = spec.pair(args.family, args.quant)

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ingot · Open models, cast small</title>
+    <meta
+      name="description"
+      content="Ingot, Bittensor subnet 97: an open competition that improves ternary models, bringing small, quantized models as close to their full versions as possible."
+    />
+    <!-- the pushed site's version (scripts/push_site.py writes it); an open page reloads when /version.json moves on -->
+    <meta name="site-version" content="" />
+    <!-- for agents: the whole subnet in one file, and the live feed the page is drawn from -->
+    <link rel="alternate" type="text/markdown" href="/llms.txt" title="Ingot for agents" />
+    <link rel="alternate" type="application/json" href="/api/state.json" title="Live validator state" />
+    <link rel="alternate" type="application/json" href="/api/benchmarks.json" title="Benchmark runs" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/favicon-512.png" />
+    <link rel="preload" href="/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/boot.css" />
+    <!-- theme before paint: a saved choice, else the system's (a file, so the CSP needs no inline script) -->
+    <script src="/theme.js"></script>
+    <!-- takes a newer push into an open page; apart from the app, so it works when the app does not -->
+    <script src="/version.js" defer></script>
+  </head>
+  <body>
+    <div id="root">
+      <!-- for readers that run no JavaScript (AI agents, crawlers); the app replaces it once it starts -->
+      <section class="sr-only">
+        <h1>Ingot, Bittensor subnet 97</h1>
+        <p>
+          Miners compete to compress an open model to ternary weights while staying closest to the full-precision original. The validator
+          reads every submission against the original token by token; the closest beats the king by a margin, is crowned and is published on
+          Hugging Face. The model of the live round is named in /api/state.json.
+        </p>
+        <p>This page is drawn in the browser. The same data, live, as plain files:</p>
+        <ul>
+          <li><a href="/llms.txt">/llms.txt</a>: the subnet in one file: how it works, how kings are crowned and paid.</li>
+          <li>
+            <a href="/api/state.json">/api/state.json</a>: the live state: the reigning king and every king, the KL margin to beat, the
+            queue, finished duels and failures, emission slots, registration cost.
+          </li>
+          <li><a href="/api/benchmarks.json">/api/benchmarks.json</a>: benchmark runs of the kings, genesis and the original.</li>
+          <li><a href="/api/noise.json">/api/noise.json</a>: the noise of each benchmark, in points.</li>
+          <li>/api/evals/&lt;id&gt;.json: one finished eval: every sample, the king against the challenger.</li>
+          <li>
+            <a href="/data/kl-ladder.json">/data/kl-ladder.json</a>: KL to the original of common quantizations and measured kings, on the
+            same held-out steps.
+          </li>
+        </ul>
+        <p>
+          Pages: <a href="/">overview</a>, <a href="/dashboard">dashboard</a> of the live round (kings, duels, a miner by hotkey or uid with
+          ?miner=), <a href="/archive">archive</a> of closed rounds (/archive/&lt;round&gt;, e.g. /archive/fp8), and /eval/&lt;id&gt; for
+          one eval.
+        </p>
+      </section>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

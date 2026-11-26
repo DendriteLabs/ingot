@@ -186,14 +186,19 @@ def test_the_mlx_card_and_the_link_from_the_gguf_card(spec):
     text = card_mlx(
         row, "Ingot-I-27B-Q2", q2, [], 8_595_478_424, gguf_repo="ns/Ingot-I-27B-Q2", base_model="t"
     )
-    assert text.startswith(f"---\nbase_model: {mlx.TEMPLATE_REPO}\nbase_model_relation: finetune\n")
+    template = mlx.TEMPLATES["qwen38_27b"][0]
+    assert text.startswith(f"---\nbase_model: {template}\nbase_model_relation: finetune\n")
     assert "library_name: mlx" in text and "Credit belongs to the miner, and to Prism ML" in text
     assert "# Ingot-I-27B-MLX-2bit" in text
     assert (
         "| `model.safetensors` | 2.25 (2-bit codes, fp16 scale and bias per 128 weights) |" in text
     )
     assert "| 8.60 GB |" in text
-    assert f"[{mlx.TEMPLATE_REPO}](https://huggingface.co/{mlx.TEMPLATE_REPO})" in text
+    assert f"[{template}](https://huggingface.co/{template})" in text
+    nine = card_mlx(
+        row, "Ingot-I-9B-Q2", spec.pair("qwen35_9b", "q2"), [], 1, gguf_repo="ns/Ingot-I-9B-Q2"
+    )
+    assert nine.startswith("---\nbase_model: prism-ml/Ternary-Bonsai-2-9B-mlx-2bit\n")
 
     gguf = card(row, "Ingot-I-27B-Q2", q2, [], mlx_repo="ns/Ingot-I-27B-MLX-2bit")
     assert "[ns/Ingot-I-27B-MLX-2bit](https://huggingface.co/ns/Ingot-I-27B-MLX-2bit)" in gguf
@@ -259,3 +264,7 @@ def test_both_cards_carry_the_speed_tables(spec, tmp_path: Path):
     for engine, mode, decode in speed.MLX_ROWS:
         assert f"| {engine} | {mode} | {decode} |" in mlx_text
     assert "see [its card](https://huggingface.co/ns/Ingot-I-27B-Q2)" in mlx_text
+
+    nine = spec.pair("qwen35_9b", "q2")
+    assert "## Speed" not in card(row, "Ingot-I-9B-Q2", nine, []), "measured on a 27B king"
+    assert "## Speed" not in card_mlx(row, "Ingot-I-9B-Q2", nine, [], 1, gguf_repo="ns/k")

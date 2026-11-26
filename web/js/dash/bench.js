@@ -15,7 +15,7 @@ import {
   rankKings as rank,
   roundRuns,
 } from "../benchmarks.js";
-import { ROUNDS, hubUrl, kingGains, numeralOf, store, suite } from "./store.js";
+import { ROUNDS, hubUrl, kingGains, numeralOf, store, suite, teacherRepo } from "./store.js";
 
 let benchmarksLoading = false;
 let benchmarkDocument = null;
@@ -83,10 +83,10 @@ const chosenKing = {};
 
 // the chosen king's name in the section head; it opens the benchmarked kings, by numeral, as a listbox
 function renderKingPicker(ranked, pick, redraw, runs) {
-  const { benchmarks, teacher } = suite();
+  const { benchmarks, teacher, aa: estimated } = suite();
   const total = benchmarks.length;
   const listed = ranked.slice().sort((a, b) => kingNumber(a.king.name) - kingNumber(b.king.name));
-  const aaOf = (row) => (row.done === total ? aaEstimate(runs, row.king.name, teacher) : null);
+  const aaOf = (row) => (estimated && row.done === total ? aaEstimate(runs, row.king.name, teacher) : null);
   const options = listed.map((row, i) => {
     const aa = aaOf(row);
     return el(
@@ -109,7 +109,7 @@ function renderKingPicker(ranked, pick, redraw, runs) {
   const pop = el(
     "div",
     { class: "kp-pop", hidden: true },
-    el("div", { class: "kp-head" }, "benchmarks · AA index, est."),
+    el("div", { class: "kp-head" }, estimated ? "benchmarks · AA index, est." : "benchmarks"),
     el("ul", { class: "kp-list", role: "listbox", id: "king-list", "aria-label": "The benchmarked kings by numeral" }, ...options),
   );
   const button = el(
@@ -166,16 +166,22 @@ document.addEventListener("click", (ev) => {
 });
 
 function renderBenchmarkCharts(results, benchmarks) {
-  const { state } = store;
   const runs = roundRuns(results, store.round);
   const { genesis } = ROUNDS[store.round];
   const { teacher, genesis: genesisRun } = suite();
+  if (!runs.some((r) => r.model === teacher || r.model === genesisRun)) {
+    mount($("bench-picker"));
+    mount($("benchmark-charts"), el("div", { class: "empty" }, "No benchmark runs for this competition yet."));
+    $("benchmark-charts").classList.remove("cols");
+    mount($("benchmarks-protocol"));
+    return;
+  }
   const ranked = rankKings(runs, benchmarks);
   const pick = ranked.find((row) => row.king.name === chosenKing[store.round]) ?? ranked[0];
   if (pick) renderKingPicker(ranked, pick, () => renderBenchmarkCharts(results, benchmarks), runs);
   else mount($("bench-picker"));
   const models = [
-    { tone: "teacher", label: "Qwen BF16", repo: state?.teacher, is: (r) => r.model === teacher },
+    { tone: "teacher", label: "Qwen BF16", repo: teacherRepo(), is: (r) => r.model === teacher },
     { tone: "genesis", label: genesis.label, repo: genesis.repo, is: (r) => r.model === genesisRun },
     ...(pick
       ? [{ tone: "king latest", label: `King ${numeralOf(pick.king)}`, repo: pick.king.hf_repo, is: (r) => r.model === pick.king.name }]

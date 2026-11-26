@@ -319,7 +319,7 @@ def test_index_must_name_exactly_the_shards(tmp_path: Path):
 
 
 def test_pinned_qwen38_family_accepts_its_own_genesis():
-    family = families.load(chain_spec().family)
+    family = families.load("qwen38_27b")
     assert check_architecture(family.genesis_config, family) is None
     assert len(family.genesis_layout) == 1606
     assert check_layout(family.genesis_layout, family, family.genesis_config) is None

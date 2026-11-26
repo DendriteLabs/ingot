@@ -24,14 +24,20 @@ from eval_service.run import Duel, Score, Scorer
 from model_dedup import config as dedup_config
 from model_dedup import main as model_dedup
 from model_dedup.bank import AUDIT, BANK, GENESIS
-from model_dedup.main import Fingerprint
+from model_dedup.main import Deduper, Fingerprint
 from model_dedup.verdict import Verdict
 from model_validation import config as validation_config
 from model_validation import main as model_validation
-from model_validation.families.base import Family
 from private_store.contracts import activation_signal_payload
 from promoter import main as promoter
-from tests.conftest import crown_genesis, fingerprint, quantization_error, state, submit
+from tests.conftest import (
+    crown_genesis,
+    fingerprint,
+    fp8_spec,
+    quantization_error,
+    state,
+    submit,
+)
 from tests.test_db_reconnect import drop_others
 from weight_setter import main as weight_setter
 
@@ -39,22 +45,14 @@ DATA = Dataset(
     samples=[Sample(f"s{i}", [{"role": "user", "content": f"sample {i}"}]) for i in range(10)],
     sha256="d1",
 )
-FAMILY = Family(
-    name="x",
-    genesis_config={},
-    arch_keys=(),
-    genesis_layout={},
-    frozen_dtype_prefixes=(),
-    genesis_weight_bytes=1,
-)
 TEACHER = Path("/teacher")
+TEACHERS = {"qwen38_27b": eval_service.Teacher("org/teacher@main", TEACHER)}
 WORKER = "test"
 
 
 @pytest.fixture(autouse=True)
 def rules(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(eval_config, "SAMPLES_PER_DOMAIN", 4)
-    monkeypatch.setattr(eval_config, "KL_MARGIN", 0.05)
     monkeypatch.setattr(validation_config, "MAX_ATTEMPTS", 2)
     # an eval claimed ahead by one test must not reach the next
     monkeypatch.setattr(eval_service, "_pending", None)
@@ -115,7 +113,6 @@ def validate(conn, s, spec, **kwargs) -> bool:
         fetch=fetch,
         list_files=listing,
         check=kwargs.get("check", valid),
-        load=lambda _family: FAMILY,
         upload=kwargs.get("upload", no_upload),
     )
 
@@ -154,12 +151,12 @@ def own_error(model_dir: Path) -> dict:
 def dedup(
     conn, s, bank: FakeBank | None = None, fp: Fingerprint = own_error, upload=no_upload
 ) -> bool:
+    deduper = Deduper(bank or FakeBank(), fp)
     return model_dedup.run_once(
         conn,
         worker=WORKER,
         s=s,
-        bank=bank or FakeBank(),
-        fingerprint=fp,
+        dedupers=lambda _family, _quant: deduper,
         fetch=fetch,
         upload=upload,
     )
@@ -169,10 +166,10 @@ def evaluate(conn, s, scorer: Scorer, upload=no_upload, prefetcher=None) -> bool
     return eval_service.run_once(
         db.Link(conn),
         worker=WORKER,
-        teacher="org/teacher@main",
-        teacher_dir=TEACHER,
+        teachers=TEACHERS,
         data=DATA,
         s=s,
+        spec=fp8_spec(),
         fetch=fetch,
         scorer=scorer,
         upload=upload,
@@ -238,12 +235,12 @@ def test_challenger_beats_king_and_gets_paid(conn, s, spec):
     assert published == [king["hf_repo"]] == ["ingot-test/Ingot-I-27B-FP8"]
 
     chain = FakeChain(block=1000, hotkeys={7: "hk-1"})
-    assert weight_setter.run_once(conn, chain, worker=WORKER, s=s)
-    assert chain.calls == [([0, 7], [0.8, 0.2])]
+    assert weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=fp8_spec())
+    assert chain.calls == [([0, 7], [0.5, 0.5])]
     ws = db.one(conn, "SELECT ok, kings FROM weight_sets")
     assert ws["ok"] and ws["kings"] == [king["id"]], "crowned kings only, never genesis"
     chain.current = 1050
-    assert not weight_setter.run_once(conn, chain, worker=WORKER, s=s), (
+    assert not weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=fp8_spec()), (
         "rate limited for SET_RATE_BLOCKS"
     )
 
@@ -262,7 +259,7 @@ def test_losing_challenger_leaves_the_king(conn, s, spec):
     )
 
     chain = FakeChain(block=1000, hotkeys={8: "hk-2"})
-    weight_setter.run_once(conn, chain, worker=WORKER, s=s)
+    weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=fp8_spec())
     assert chain.calls == [([0], [1.0])], "genesis has no uid, so everything burns"
 
 
@@ -389,7 +386,7 @@ def test_the_next_eval_is_claimed_and_answered_ahead(conn, s, spec):
     seen: list[dict] = []
 
     class FakePrefetch:
-        def __init__(self, _teacher_dir: Path, drawn: Sequence[Sample]) -> None:
+        def __init__(self, _teacher_dir: Path, drawn: Sequence[Sample], _family: str) -> None:
             self.drawn = drawn
 
         def result(self) -> dict:
@@ -570,7 +567,6 @@ def test_events_keep_every_error(conn, s, spec):
             fetch=boom,
             list_files=listing,
             check=valid,
-            load=lambda *_: FAMILY,
         )
     errors = conn.execute(
         "SELECT error FROM events WHERE submission_id = %s AND error IS NOT NULL ORDER BY id",
@@ -876,10 +872,10 @@ def test_an_eval_is_stored_after_its_connection_drops_mid_duel(conn, s, spec):
     assert eval_service.run_once(
         db.Link(url=s.database_url),
         worker=WORKER,
-        teacher="org/teacher@main",
-        teacher_dir=TEACHER,
+        teachers=TEACHERS,
         data=DATA,
         s=s,
+        spec=fp8_spec(),
         fetch=fetch,
         scorer=score,
         upload=no_upload,
@@ -949,5 +945,108 @@ def test_a_challenger_duels_the_king_of_its_own_quant(conn, s):
     assert evaluate(conn, s, duel(0.5, 0.1))
     king = db.one(conn, "SELECT k.quant FROM evals e JOIN kings k ON k.id = e.king_id")
     assert king["quant"] == "fp8"
-    with pytest.raises(RuntimeError, match="create_genesis.py --quant q3"):
+    with pytest.raises(RuntimeError, match="create_genesis.py --family qwen38_27b --quant q3"):
         db.current_king(conn, "qwen38_27b", "q3")
+
+
+def test_a_mixed_queue_runs_in_order_each_with_its_own_teacher_and_margin(conn, s, spec):
+    pairs = [("qwen38_27b", "q2"), ("qwen35_9b", "q2"), ("qwen38_27b", "q2")]
+    teachers = {
+        "qwen38_27b": eval_service.Teacher("org/t27@main", Path("/t27")),
+        "qwen35_9b": eval_service.Teacher("org/t9@main", Path("/t9")),
+    }
+    for family, quant in dict.fromkeys(pairs):
+        conn.execute(
+            "INSERT INTO kings (model_uri, hf_repo, family, quant) VALUES (%s, %s, %s, %s)",
+            (f"org/{family}@main", f"org/{family}", family, quant),
+        )
+    sids = []
+    for i, (family, quant) in enumerate(pairs):
+        sid = submit(conn, hotkey=f"hk-{i}", uid=i + 1)
+        conn.execute(
+            "UPDATE submissions SET state = 'UNIQUE', family = %s, quant = %s WHERE id = %s",
+            (family, quant, sid),
+        )
+        sids.append(sid)
+    scored: list[tuple[Path, str]] = []
+    answered_ahead: list[str] = []
+
+    class RecordingPrefetch:
+        def __init__(self, _teacher_dir: Path, _drawn: Sequence[Sample], family: str) -> None:
+            answered_ahead.append(family)
+
+        def result(self) -> dict:
+            return {}
+
+    def score(
+        teacher: Path, _c: Path, _k: Path, samples: Sequence[Sample], *, family: str, **_: object
+    ) -> Duel:
+        scored.append((teacher, family))
+        thread = eval_service._claiming
+        assert thread is not None
+        thread.join()
+        return duel(0.97, 1.0)(teacher, _c, _k, samples)
+
+    def run() -> bool:
+        return eval_service.run_once(
+            db.Link(conn),
+            worker=WORKER,
+            teachers=teachers,
+            data=DATA,
+            s=s,
+            spec=spec,
+            fetch=fetch,
+            scorer=score,
+            upload=no_upload,
+            prefetcher=RecordingPrefetch,
+        )
+
+    assert run() and state(conn, sids[0]) == states.WON, "3% closer beats the 27B's 1.5% margin"
+    assert promoter.run_once(
+        conn, worker=WORKER, s=s, spec=spec, fetch=fetch, publish=lambda *_: "url"
+    )
+    assert run() and state(conn, sids[1]) == states.LOST, "3% closer is inside the 9B's 4% margin"
+    assert run() and state(conn, sids[2]) == states.WON
+    t27, t9 = (Path("/t27"), "qwen38_27b"), (Path("/t9"), "qwen35_9b")
+    assert scored == [t27, t9, t27]
+    assert answered_ahead == [], "the next eval's teacher is not the running one's"
+    evals = conn.execute(
+        "SELECT e.submission_id, e.teacher, e.margin, k.family, k.submission_id AS king_sid"
+        " FROM evals e JOIN kings k ON k.id = e.king_id ORDER BY e.id"
+    ).fetchall()
+    assert [e["submission_id"] for e in evals] == sids, "in the order they were queued"
+    assert [e["teacher"] for e in evals] == ["org/t27@main", "org/t9@main", "org/t27@main"]
+    assert [e["margin"] for e in evals] == pytest.approx([0.015, 0.04, 0.015])
+    assert [e["family"] for e in evals] == ["qwen38_27b", "qwen35_9b", "qwen38_27b"]
+    assert [e["king_sid"] for e in evals] == [None, None, sids[0]], "each faces its own king"
+
+
+def test_the_newest_two_kings_of_each_competition_earn_a_quarter_each(conn, s, spec):
+    for family in ("qwen38_27b", "qwen35_9b"):
+        conn.execute(
+            "INSERT INTO kings (model_uri, family, quant) VALUES ('g', %s, 'q2')", (family,)
+        )
+    crowned = []
+    for i, family in enumerate(
+        ["qwen38_27b", "qwen38_27b", "qwen38_27b", "qwen35_9b", "qwen35_9b"]
+    ):
+        sid = submit(conn, hotkey=f"hk-{i}", uid=i + 1)
+        conn.execute(
+            "UPDATE submissions SET family = %s, quant = 'q2' WHERE id = %s", (family, sid)
+        )
+        conn.execute(
+            "INSERT INTO kings (submission_id, hotkey, uid, model_uri, family, quant)"
+            " VALUES (%s, %s, %s, 'm', %s, 'q2')",
+            (sid, f"hk-{i}", i + 1, family),
+        )
+        crowned.append(i + 1)
+    chain = FakeChain(block=1000, hotkeys={uid: f"hk-{uid - 1}" for uid in crowned})
+    assert weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=spec)
+    assert chain.calls == [([2, 3, 4, 5], [0.25, 0.25, 0.25, 0.25])], "the oldest 27B king is out"
+    paid = [(r["family"], r["uid"]) for r in db.paid_kings(conn, spec)]
+    assert sorted(paid) == [
+        ("qwen35_9b", 4),
+        ("qwen35_9b", 5),
+        ("qwen38_27b", 2),
+        ("qwen38_27b", 3),
+    ]

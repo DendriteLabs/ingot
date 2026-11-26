@@ -1,0 +1,132 @@
+/* Duels: the queue, the history of finished duels, then the figures. */
+/* the queue every competition shares, one strip over the history: the eval running now, then who waits behind it */
+.queue-strip {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 17px;
+}
+.q-now,
+.q-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 13px 18px;
+}
+.q-now {
+  flex: 1 1 440px;
+}
+.q-next {
+  flex: 0 1 auto;
+  border-left: 1px solid var(--line);
+}
+.q-now .q-progress {
+  flex: 1 1 160px;
+  max-width: 320px;
+  font-size: 14px;
+}
+.q-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--mono);
+  font-size: 14px;
+}
+.q-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* a submission's competition */
+.q-tag {
+  padding: 1px 5px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+}
+.queue-duel .q-tag {
+  margin-right: 4px;
+  vertical-align: 2px;
+}
+.queue-duel {
+  font-weight: 300;
+}
+.queue-duel .miner-link {
+  font-weight: 400;
+}
+.q-progress {
+  display: grid;
+  grid-template-columns: minmax(40px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.q-progress .num {
+  text-align: right;
+}
+.q-progress .bar {
+  min-width: 0;
+}
+/* Table 2, the history: like the other tables; the margin column takes the free width, a crowned row shaded brass */
+.tbl.history .margin {
+  width: 100%;
+}
+.tbl.history tr.crowned td {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.tbl.history tr.crowned .margin {
+  font-weight: 500;
+  color: var(--ink);
+}
+.result {
+  color: var(--muted);
+}
+.result.failed {
+  color: var(--bad);
+}
+.duel-figs {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 40px;
+}
+/* the two panels side by side end level */
+.duel-figs .fig {
+  display: flex;
+  flex-direction: column;
+  margin-top: 40px;
+}
+/* the legends take what height is left, so both plots sit on the same line */
+.duel-figs .fig-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.duel-figs .legend-box {
+  flex: 1 0 auto;
+  align-content: start;
+}
+@media (max-width: 1100px) {
+  .duel-figs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+@media (max-width: 760px) {
+  .q-next {
+    flex-basis: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .tbl.history .col-hotkey {
+    display: none;
+  }
+}
+#queue {
+  margin-top: 32px;
+}

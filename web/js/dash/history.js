@@ -3,15 +3,28 @@
 import { el, mount, link } from "../dom.js";
 import { fmtDateTime, fmtRelative } from "../format.js";
 import { $ } from "../page.js";
-import { ROUNDS, hotkeyCell, hubUrl, inRound, kingGains, store, uidCell } from "./store.js";
+import { ROUNDS, competition, hotkeyCell, hubUrl, inRound, roundOf, store, uidCell } from "./store.js";
 
 const FAIL_CODE = { INVALID: "invalid", DUPLICATE: "duplicate", FAILED: "crashed", UPLOAD: "upload" };
 
 export function renderHistory() {
   const { state } = store;
+  const roundId = store.historyRound ?? store.round;
+  const controls = $("history-switch");
+  controls.hidden = !roundId.endsWith(".q2");
+  for (const button of controls.querySelectorAll("button")) {
+    const id = button.dataset.historyRound;
+    button.setAttribute("aria-pressed", String(id === roundId));
+    button.onclick = () => {
+      if (id === roundId) return;
+      store.historyRound = id;
+      $("history-wrap").scrollTop = 0;
+      renderHistory();
+    };
+  }
   // finished duels of the round only: a running eval is in the queue, a crashed one is in fails.
   // An eval's round is its king's.
-  const kings = kingGains();
+  const kings = state.kings.filter((k) => roundOf(k) === roundId);
   const ids = new Set(kings.map((k) => k.id));
   const rows = state.history.filter((e) => e.won != null && ids.has(e.king_id));
   $("history-meta").textContent = `${rows.length} shown`;
@@ -41,7 +54,9 @@ export function renderHistory() {
   };
   const share = (current, row, king) => (current != null ? current : row != null && king ? row / king : null);
   const needed = (m) => (m == null ? "" : m < 0 ? ` ≥ −${+(-100 * m).toFixed(2)}%` : ` ≥ ${+(100 * m).toFixed(2)}%`);
-  const repos = new Map(state.kings.map((k) => [k.id, k.hf_repo]));
+  const round = competition(roundId);
+  const margin = round ? round.margin : state.margins?.kl;
+  const repos = new Map(kings.map((k) => [k.id, k.hf_repo]));
   const kingCell = (e) => {
     const repo = repos.get(e.king_id);
     return el("span", { class: "model-cell" }, repo ? link(hubUrl(repo), e.king, { title: repo }) : e.king);
@@ -88,7 +103,7 @@ export function renderHistory() {
           el(
             "th",
             { class: "center", title: "(king KL − challenger KL) / king KL; a win needs at least this" },
-            `KL margin${needed(share(state.margins?.kl, rows[0].margin, rows[0].score_king))}`,
+            `KL margin${needed(share(margin, rows[0].margin, rows[0].score_king))}`,
           ),
           el("th", { class: "r" }, "result"),
         ),

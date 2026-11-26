@@ -7,7 +7,7 @@ import { renderFails, renderHistory } from "./js/dash/history.js";
 import { renderKingsChart, renderLineage } from "./js/dash/kings.js";
 import { renderPipeline } from "./js/dash/queue.js";
 import { renderRegistration, renderReign } from "./js/dash/reign.js";
-import { ROUNDS, store } from "./js/dash/store.js";
+import { isOpen, store } from "./js/dash/store.js";
 
 const POLL_MS = 5000;
 // an unchanged feed still redraws this often, so "2m ago" keeps up
@@ -35,6 +35,7 @@ async function tick() {
 
 // a round tab redraws the page and the benchmark cards at once
 function switchRound() {
+  store.historyRound = null;
   render();
   drawBenchmarks();
   loadBenchmarks();
@@ -50,7 +51,7 @@ function render() {
   renderReign();
   renderRegistration();
   // a closed round queues nothing
-  $("queue").hidden = !ROUNDS[store.round].open;
+  $("queue").hidden = !isOpen();
   renderPipeline();
   renderHistory();
   renderFails();

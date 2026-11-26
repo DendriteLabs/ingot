@@ -1,0 +1,21 @@
+/* Key–value lists. */
+.spec {
+  display: grid;
+  gap: 14px;
+  font-size: 15px;
+}
+.spec > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+.spec dt {
+  color: var(--muted);
+}
+.spec dd {
+  text-align: right;
+}
+.spec dd.num {
+  font-size: 14px;
+}

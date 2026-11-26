@@ -66,8 +66,11 @@ def sweep(
         (present,),
     ).fetchall()
     kings = conn.execute(
-        "SELECT s.model_hash FROM kings k JOIN submissions s ON s.id = k.submission_id"
-        " ORDER BY k.id DESC LIMIT %s",
+        "SELECT model_hash FROM ("
+        " SELECT s.model_hash,"
+        " row_number() OVER (PARTITION BY k.family, k.quant ORDER BY k.id DESC) AS rank"
+        " FROM kings k JOIN submissions s ON s.id = k.submission_id"
+        ") newest WHERE rank <= %s",
         (keep_kings,),
     ).fetchall()
     keep = {k["model_hash"] for k in kings}

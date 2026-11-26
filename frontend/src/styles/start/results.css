@@ -1,0 +1,95 @@
+/* 01 Results: three equal tiles; each number counts up as it comes into view and a line under it fills.
+   The live round is marked in brass, the closed one in silver, like the ingot's slices. */
+.results {
+  margin-top: 36px;
+}
+.results-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-bottom: 16px;
+}
+.results-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.results-key span::before,
+.results .stats.trio > div::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+}
+.results-key .closed::before,
+.results .stats.trio > div.closed::after {
+  background: var(--zinc);
+}
+.results-source {
+  margin-top: 20px;
+  max-width: 760px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.results .stats.trio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.results .stats.trio > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+  padding: 20px 22px 22px;
+  overflow: hidden;
+}
+.results .stats.trio > div::after {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+}
+.results .stats.trio dt {
+  padding-right: 16px;
+}
+.results .stats.trio dd:not(.stat-note) {
+  margin-top: auto;
+  padding-top: 24px;
+  font-size: clamp(52px, 5vw, 80px);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.results .stats.trio .stat-note {
+  /* two lines kept for every note, so the three numbers sit on one line */
+  min-height: 2.8em;
+  margin-top: 14px;
+  font-size: 14px;
+}
+/* the line that fills along the tile's foot as its number counts */
+.count-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+}
+.closed .count-fill {
+  background: var(--zinc);
+}
+@media (max-width: 960px) {
+  .results .stats.trio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .results .stats.trio > div {
+    min-height: 0;
+  }
+  .results .stats.trio .stat-note {
+    min-height: 0;
+  }
+}
+@media (max-width: 600px) {
+  .results .stats.trio > div {
+    padding: 22px 20px 24px;
+  }
+}

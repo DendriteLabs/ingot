@@ -24,8 +24,16 @@ from common.gguf.types import PQ2_0
 
 # genesis's MLX twin: it supplies the config, tokenizer, hadamard.json and vision tower a gguf
 # lacks; the language-model weights are the king's
-TEMPLATE_REPO = "prism-ml/Ternary-Bonsai-2-27B-mlx-2bit"
-TEMPLATE_REVISION = "fcba37d2117a7077eac6b613b2668d14d9779edd"
+TEMPLATES = {
+    "qwen38_27b": (
+        "prism-ml/Ternary-Bonsai-2-27B-mlx-2bit",
+        "fcba37d2117a7077eac6b613b2668d14d9779edd",
+    ),
+    "qwen35_9b": (
+        "prism-ml/Ternary-Bonsai-2-9B-mlx-2bit",
+        "f4e28a59531731c41b6dfac88cf271bd58f0a287",
+    ),
+}
 PREFIX = "language_model."
 WEIGHTS = "model.safetensors"
 INDEX = "model.safetensors.index.json"

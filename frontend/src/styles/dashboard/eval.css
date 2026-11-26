@@ -1,0 +1,107 @@
+/* The eval page: back link, setup and files, KL by domain. */
+.domain-n {
+  margin-left: 8px;
+  font-size: 12px;
+}
+.domains {
+  display: grid;
+  gap: 14px;
+}
+.domain {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) 160px 64px;
+  gap: 20px;
+  align-items: center;
+}
+.domain-name {
+  font-size: 15px;
+}
+.domain-bars {
+  display: grid;
+  gap: 4px;
+}
+.domain-bars i {
+  display: block;
+  height: 6px;
+}
+.domain-bars .g {
+  background: var(--dot);
+}
+.domain-bars .k {
+  background: var(--accent);
+}
+.domain-bars .c {
+  background: var(--fg-2);
+}
+.domain-gain.bad {
+  color: var(--bad);
+}
+.domain-v {
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+}
+.domain-v b {
+  font-weight: 500;
+  color: var(--fg);
+}
+.domain-gain {
+  font-size: 13px;
+  text-align: right;
+}
+@media (max-width: 600px) {
+  .domain {
+    grid-template-columns: 112px minmax(0, 1fr) 52px;
+  }
+  .domain-v {
+    display: none;
+  }
+}
+.back {
+  display: inline-block;
+  margin-bottom: 20px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.back:hover {
+  color: var(--fg);
+}
+/* setup: how the eval was run, each value in its own box, smaller than a section's headline values, then its files */
+.setup-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 28px;
+}
+.setup-stats dd {
+  font-family: var(--mono);
+  font-size: 17px;
+}
+.setup-stats .stat-note {
+  font-family: var(--sans);
+}
+.setup-files {
+  margin-top: 40px;
+}
+.setup-holds {
+  color: var(--muted);
+  white-space: normal;
+}
+.setup-foot .num {
+  font-size: 13px;
+}
+.setup-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+@media (max-width: 960px) {
+  .setup-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 960px) {
+  .index .back {
+    display: none;
+  }
+}

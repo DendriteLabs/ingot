@@ -6,11 +6,11 @@ import { minerLink, svgEl } from "../page.js";
 import { ROUND_BENCH } from "../benchmarks.js";
 
 // `state` is the last /api/state.json read, `round` the round tab picked
-export const store = { state: null, round: "q2" };
+export const store = { state: null, round: "qwen38_27b.q2", historyRound: null };
 
 export const ROUNDS = {
-  q2: {
-    label: "1.75-bit",
+  "qwen38_27b.q2": {
+    label: "27B 1.75-bit",
     open: true,
     genesis: {
       label: "Bonsai 2 Q2",
@@ -20,8 +20,19 @@ export const ROUNDS = {
       repo: "dendriteholdings/Ingot-genesis-27B-Q2",
     },
   },
-  fp8: {
-    label: "8-bit",
+  "qwen35_9b.q2": {
+    label: "9B 1.75-bit",
+    open: true,
+    genesis: {
+      label: "Bonsai 2 9B",
+      name: "Bonsai-2-9B-Q2",
+      versus: "Bonsai-2-9B-Q2",
+      about: "Prism's ternary quantization (1.75 bpw)",
+      repo: "dendriteholdings/Ingot-genesis-9B-Q2",
+    },
+  },
+  "qwen38_27b.fp8": {
+    label: "27B 8-bit",
     open: false,
     genesis: {
       label: "Qwen FP8",
@@ -32,9 +43,15 @@ export const ROUNDS = {
     },
   },
 };
+const linked = decodeURIComponent(location.hash.slice(1));
+if (ROUNDS[linked]) store.round = linked;
 export const suite = () => ROUND_BENCH[store.round];
 // a backend from before the 2-bit round sends no quant: everything it knows is 8-bit
-export const inRound = (row) => (row.quant ?? "fp8") === store.round;
+export const roundOf = (row) => `${row.family ?? "qwen38_27b"}.${row.quant ?? "fp8"}`;
+export const inRound = (row) => roundOf(row) === store.round;
+export const competition = (id = store.round) => store.state?.competitions?.find((c) => c.id === id);
+export const isOpen = (id = store.round) => competition(id)?.open ?? ROUNDS[id].open;
+export const teacherRepo = () => competition()?.teacher ?? store.state.teacher;
 
 // a duel's [challenger, king] KL: under the current scoring rule when the dashboard has scored
 // its records again (every eval's samples are public), else as the duel stored them

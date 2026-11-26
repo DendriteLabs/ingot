@@ -3,12 +3,17 @@
 import { el, mount, link } from "../dom.js";
 import { fmtDateTime, fmtDuration, fmtRelative } from "../format.js";
 import { $, placeTip, svgEl } from "../page.js";
-import { gradient, hotkeyCell, hubUrl, store, uidCell } from "./store.js";
+import { competition, gradient, hotkeyCell, hubUrl, roundOf, store, uidCell } from "./store.js";
 
 export function renderReign() {
   const { state } = store;
   const { reign } = state;
-  $("reign-meta").textContent = `${reign.slots} slots · ${Math.round(reign.share * 100)}% each · ${reign.reign_days} days`;
+  const open = (state.competitions ?? []).filter((c) => c.open);
+  const percent = (share) => `${Math.round(share * 100)}%`;
+  $("reign-meta").textContent = open.length
+    ? `${open.map((c) => `${c.slots ?? 1} ${c.label}`).join(" + ")} slots · ${percent(reign.share)} each · ${reign.reign_days} days`
+    : `${reign.slots} slots · ${percent(reign.share)} each · ${reign.reign_days} days`;
+  const current = (competition()?.king ?? state.king)?.name;
   const now = Date.now();
   // the emission as five squares of one share each, a king's shares lit from the left
   const shares = (lit) =>
@@ -20,9 +25,11 @@ export function renderReign() {
   const rows = reign.kings.map((k) => {
     const url = k.hf_repo ? hubUrl(k.hf_repo) : null;
     const slots = shares(Math.round(k.weight / reign.share));
+    const kept = competition(roundOf(k))?.slots ?? reign.slots;
+    const until = open.length ? `${kept} newer kings of its competition are crowned` : `${reign.slots} newer kings are crowned`;
     return el(
       "tr",
-      { class: k.name === state.king?.name ? "reign-current" : "" },
+      { class: k.name === current ? "reign-current" : "" },
       el("td", { class: "rc-model" }, url ? link(url, k.name, { title: k.hf_repo }) : k.name),
       uidCell(k.uid, k.hotkey),
       hotkeyCell(k.hotkey, "rc-hotkey"),
@@ -31,29 +38,35 @@ export function renderReign() {
         "td",
         {
           class: "when",
-          title: `earns ${Math.round(k.weight * 100)}% until ${fmtDateTime(k.ends_at)}, or until ${reign.slots} newer kings are crowned`,
+          title: `earns ${percent(k.weight)} until ${fmtDateTime(k.ends_at)}, or until ${until}`,
         },
         `in ${fmtDuration(new Date(k.ends_at).getTime() - now)}`,
       ),
-      el("td", { class: "r rc-weight" }, slots, el("span", {}, `${Math.round(k.weight * 100)}%`)),
+      el("td", { class: "r rc-weight" }, slots, el("span", {}, percent(k.weight))),
     );
   });
   // one row per slot: a slot no king holds stays as an empty row; its share burns
   const dash = () => el("span", { class: "muted-dash" }, "—");
-  for (let i = rows.length; i < reign.slots; i++) {
-    rows.push(
-      el(
-        "tr",
-        { title: "open slot: its share burns" },
-        el("td", {}, dash()),
-        el("td", {}, dash()),
-        el("td", {}, dash()),
-        el("td", {}, dash()),
-        el("td", {}, dash()),
-        el("td", { class: "r rc-weight" }, shares(0), dash()),
-      ),
+  const empty = (title, model = dash()) =>
+    el(
+      "tr",
+      { title },
+      el("td", { class: "rc-model" }, model),
+      el("td", {}, dash()),
+      el("td", {}, dash()),
+      el("td", {}, dash()),
+      el("td", {}, dash()),
+      el("td", { class: "r rc-weight" }, shares(0), dash()),
     );
+  for (const c of open) {
+    const held = reign.kings.filter((k) => roundOf(k) === c.id).length;
+    const each = c.share / (c.slots ?? 1);
+    for (let i = held; i < (c.slots ?? 1); i++) {
+      const label = el("span", { class: "q-status" }, `${c.label} · open slot`);
+      rows.push(empty(`a ${c.label} slot no king holds: its ${percent(each)} burns`, label));
+    }
   }
+  for (let i = rows.length; i < reign.slots; i++) rows.push(empty("open slot: its share burns"));
   mount(
     $("reign-wrap"),
     el(

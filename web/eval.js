@@ -70,6 +70,7 @@ async function load() {
 
 function renderHead(doc) {
   const e = doc.eval;
+  if (doc.family && doc.quant) $("ev-back").hash = `${doc.family}.${doc.quant}`;
   $("ev-eyebrow").textContent = `eval ${e.id}${e.finished_at ? ` · finished ${fmtDateTime(e.finished_at)} UTC` : ""}`;
   $("ev-title").textContent = e.error
     ? "Crashed"
@@ -85,7 +86,7 @@ function renderHead(doc) {
     doc.uid == null ? "—" : minerLink(doc.netuid, doc.hotkey, String(doc.uid)),
     " · ",
     minerLink(doc.netuid, doc.hotkey, shortHotkey(doc.hotkey)),
-    ` · against ${doc.king} · ${e.sample_count} samples · teacher ${doc.teacher}`,
+    ` · ${doc.competition ? `${doc.competition} · ` : ""}against ${doc.king} · ${e.sample_count} samples · teacher ${doc.teacher}`,
   );
 }
 

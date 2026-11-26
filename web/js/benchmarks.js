@@ -7,11 +7,13 @@ import { el } from "./dom.js";
 // round's teacher shows the 2-bit round's teacher runs (`teacherFrom`), so both rounds show one teacher; its own
 // 8-bit run only where the 2-bit round has none (AutomationBench). MMMU is no longer in the suite.
 export const ROUND_BENCH = {
-  q2: {
+  "qwen38_27b.q2": {
     protocol: "t1-minp05-32k-150",
     teacher: "Qwen3.8-27B-BF16-t1minp05-32k",
     genesis: "Ingot-genesis-27B-Q2-t1minp05-32k",
+    kingSuffix: "-27B-Q2",
     topK: 20,
+    aa: true,
     benchmarks: [
       ["Terminal-Bench 2.1", "terminal"],
       ["SWE-bench Multilingual", "coding"],
@@ -21,12 +23,30 @@ export const ROUND_BENCH = {
       ["BBEH Mini", "reasoning"],
     ],
   },
-  fp8: {
+  "qwen35_9b.q2": {
+    protocol: "t1-minp05-32k-150",
+    teacher: "Qwen3.5-9B-BF16-t1minp05-32k",
+    genesis: "Ingot-genesis-9B-Q2-t1minp05-32k",
+    kingSuffix: "-9B-Q2",
+    topK: 20,
+    aa: false,
+    benchmarks: [
+      ["Terminal-Bench 2.1", "terminal"],
+      ["SWE-bench Multilingual", "coding"],
+      ["GPQA Diamond", "science"],
+      ["τ³-bench Banking", "tool use"],
+      ["MATH-500", "math"],
+      ["BBEH Mini", "reasoning"],
+    ],
+  },
+  "qwen38_27b.fp8": {
     protocol: "sampled-16k-150",
     ids: ["sampled-16k-150-v1"],
     teacher: "Qwen3.8-27B-BF16",
     genesis: "Ingot-genesis-27B-FP8",
-    teacherFrom: "q2",
+    kingSuffix: "-27B-FP8",
+    teacherFrom: "qwen38_27b.q2",
+    aa: true,
     benchmarks: [
       ["Terminal-Bench 2.1", "terminal"],
       ["SWE-bench Multilingual", "coding"],
@@ -43,9 +63,12 @@ export const complete = (r) => r.status === "complete" && typeof r.score === "nu
 // other round's teacher runs stand in for this round's teacher (named as it, `borrowed` set) on every benchmark
 // that round has one for.
 export function roundRuns(results, round) {
-  const { protocol, ids, teacher, teacherFrom } = ROUND_BENCH[round];
+  const { protocol, ids, teacher, genesis, kingSuffix, teacherFrom } = ROUND_BENCH[round];
   const ours = (id) => (ids ? ids.includes(id) : id?.startsWith(`${protocol}-`));
-  const runs = results.filter((r) => ours(r.protocol?.id) && r.status !== "stopped");
+  const isKing = (model) => model?.startsWith("Ingot-") && model.endsWith(kingSuffix);
+  const runs = results.filter(
+    (r) => ours(r.protocol?.id) && r.status !== "stopped" && (r.model === teacher || r.model === genesis || isKing(r.model)),
+  );
   if (!teacherFrom) return runs;
   const borrowed = roundRuns(results, teacherFrom)
     .filter((r) => r.model === ROUND_BENCH[teacherFrom].teacher)
@@ -128,7 +151,7 @@ export function protocolNote(all, round) {
       : "",
   );
 }
-const ROUND_LABEL = { q2: "1.75-bit", fp8: "8-bit" };
+const ROUND_LABEL = { "qwen38_27b.q2": "1.75-bit", "qwen35_9b.q2": "9B 1.75-bit", "qwen38_27b.fp8": "8-bit" };
 
 // run-to-run noise per benchmark in percent points, from /api/noise.json; {} while it is missing
 export async function loadNoise() {
@@ -211,7 +234,7 @@ export const aaPendingNote = (est) =>
   est?.pending?.length ? ` (${est.pending.join(" and ")} left out until the teacher's run finishes)` : "";
 
 // the files people download, in decimal GB
-export const SIZES_GB = { q2: 5.95, fp8: 28.6, teacher: 54.4 };
+export const SIZES_GB = { "qwen38_27b.q2": 5.95, "qwen35_9b.q2": 2.42, "qwen38_27b.fp8": 28.6, teacher: 54.4 };
 
 // the round's kings, best first by the sum of their points over genesis: the +/- figures on the cards,
 // added up. Each benchmark counts the points it moves, so MATH-500, where every model sits near 96,

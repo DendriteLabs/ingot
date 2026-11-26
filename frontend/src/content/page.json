@@ -1,0 +1,319 @@
+{
+  "titles": {
+    "dashboard": "Ingot · Dashboard",
+    "archive": "Ingot · Archive"
+  },
+  "nav": [
+    {
+      "page": "start",
+      "href": "/",
+      "label": "Overview"
+    },
+    {
+      "page": "dashboard",
+      "href": "/dashboard",
+      "label": "Dashboard"
+    }
+  ],
+  "roundMenu": {
+    "connecting": "Connecting to the validator…",
+    "noKing": "no king yet",
+    "unreachable": "Feed unreachable",
+    "more": "The live round's numbers and past rounds",
+    "live": "Open rounds",
+    "liveTag": "Live",
+    "liveLine": "KL {kl} · {gain} below genesis{genesis} · {n} kings",
+    "liveFresh": "Opened {from} · no king yet",
+    "past": "Past rounds",
+    "round": "{label} round",
+    "ended": "Ended {date}",
+    "line": "{n} kings · final king {king}"
+  },
+  "sections": [
+    {
+      "id": "kings",
+      "n": "01",
+      "title": "Kings",
+      "subs": [
+        {
+          "id": "lineage",
+          "title": "Lineage"
+        },
+        {
+          "id": "earning",
+          "title": "Earning now"
+        }
+      ]
+    },
+    {
+      "id": "duels",
+      "n": "02",
+      "title": "Duels",
+      "subs": [
+        {
+          "id": "queue",
+          "title": "Queue and duels"
+        },
+        {
+          "id": "lead",
+          "title": "Lead per duel"
+        },
+        {
+          "id": "latest-eval",
+          "title": "Latest eval"
+        }
+      ]
+    },
+    {
+      "id": "miner",
+      "n": "03",
+      "title": "Miner"
+    },
+    {
+      "id": "method",
+      "n": "",
+      "title": "Method"
+    }
+  ],
+  "links": {
+    "github": "https://github.com/DendriteLabs/ingot",
+    "huggingface": "https://huggingface.co/dendriteholdings",
+    "llms": "/llms.txt",
+    "discord": "https://discord.com/invite/bittensor",
+    "x": "https://x.com/IngotSubnet/",
+    "taomarketcap": "https://taomarketcap.com/subnets/97",
+    "evalPage": "/eval/",
+    "dashboard": "/dashboard"
+  },
+  "kings": {
+    "fig": "Lineage",
+    "caption": "Each step is a coronation; the line is the bar a challenger had to clear. Dots are challengers that lost.",
+    "captionKl": "Each king's KL in the duel that crowned it, and each challenger's KL in its own duel. Every eval scores its own samples, so these only compare within a duel.",
+    "hint": "Click a point to open its eval; drag to zoom, double-click to reset.",
+    "challengers": "Lost challengers",
+    "earning": "Earning now",
+    "earningNote": "{slots} newest kings · {share}% each · {days} days",
+    "table": "All kings",
+    "search": "Search name, uid or hotkey",
+    "empty": "No king matches.",
+    "figDomains": "Where it got closer",
+    "captionDomains": "Mean KL to the original per prompt domain, in the duel that crowned {king}: the king it beat against it. Longer bars are further from the original.",
+    "figDistance": "Distance to the original",
+    "captionDistance": "KL to {teacher} on 236 agent steps held out from the eval (150 SWE-bench Multilingual, 86 Terminal-Bench 2.1). A king joins the line once it is measured; the genesis stands in until then.",
+    "earningRounds": "{n} newest kings per competition · {share}% each · {days} days",
+    "burns": "no king: its share burns",
+    "beat": {
+      "label": "King to beat",
+      "meta": "{repo} · uid {uid} · crowned {ago}",
+      "genesis": "No king yet: the genesis holds the round",
+      "win": "To take the crown",
+      "need": "{margin}% lower KL",
+      "needNote": "than {king}, both read on the same samples in your eval",
+      "foot": "{gain} below genesis{genesis} · {n} kings in {days} days"
+    }
+  },
+  "duels": {
+    "figLead": "Lead per duel",
+    "captionLead": "How close each challenger came, as a share of the king's KL. At or above the line takes the crown.",
+    "figReg": "Registration cost, 24 h",
+    "regNow": "current",
+    "table": "History",
+    "search": "Search uid, hotkey or king",
+    "empty": "Nothing matches.",
+    "stages": {
+      "SUBMITTED": "validation, queued",
+      "VALIDATING": "validating",
+      "VALID": "dedup, queued",
+      "DEDUPING": "deduplicating",
+      "UNIQUE": "eval, queued",
+      "EVALUATING": "evaluating",
+      "WON": "coronation, queued",
+      "CROWNING": "being crowned"
+    },
+    "failStages": {
+      "INVALID": "invalid",
+      "DUPLICATE": "duplicate",
+      "FAILED": "crashed",
+      "UPLOAD": "upload"
+    },
+    "queue": {
+      "now": "Evaluating now",
+      "next": "Up next",
+      "nobody": "No one waiting",
+      "loading": "loading the models",
+      "samples": "samples",
+      "idle": "Queue idle"
+    },
+    "leadHead": "KL margin ≥ {margin}%"
+  },
+  "miner": {
+    "label": "Hotkey or uid",
+    "placeholder": "5FHneW… or 41",
+    "button": "Look up",
+    "prompt": "Paste a hotkey or a uid to see what happened to its submissions.",
+    "none": "Nothing for {q} in the recent duels, failures or the queue.",
+    "window": "From the last {duels} duels, the failure log and the queue."
+  },
+  "method": {
+    "title": "Method",
+    "steps": [
+      {
+        "n": "1",
+        "title": "Submission",
+        "text": "You submit a GGUF file that needs to be the same format as the genesis and is checked by our validation."
+      },
+      {
+        "n": "2",
+        "title": "Evaluation",
+        "text": "Your model is run alongside the unquantized original and we measure its outputs' KL divergence on our {dataset}."
+      },
+      {
+        "n": "3",
+        "title": "Crowning",
+        "text": "If your KL divergence is lower than the king's by the margin (currently {margin}%), your model becomes the new king and gets {share}% of the emission for {days} days."
+      }
+    ],
+    "dataset": "dataset",
+    "repo": "Subnet repo:",
+    "agents": "Version for agents:"
+  },
+  "footer": "Open models, cast small.",
+  "domains": {
+    "swe": "Coding",
+    "terminal": "Terminal",
+    "math": "Math",
+    "reasoning": "Reasoning",
+    "science": "Science"
+  },
+  "evalPage": {
+    "setup": {
+      "original": "Original",
+      "samples": "Samples",
+      "time": "Ran",
+      "dataset": "Dataset",
+      "seed": "Seed",
+      "submission": "Submission",
+      "noise": "Noise floor",
+      "noiseTitle": "KL of the original against its own rerun: the smallest difference the eval can see",
+      "samplesAll": "all scored",
+      "samplesOf": "scored of {n}",
+      "validatorNote": "the code that ran this eval",
+      "datasetNote": "hash of the prompt set",
+      "seedNote": "fixes the sampling",
+      "submissionNote": "the challenger's submission",
+      "validator": "Validator code",
+      "file": "File",
+      "holdsHead": "Holds",
+      "download": "download",
+      "zip": "Download all · zip",
+      "zipping": "Zipping…",
+      "holds": {
+        "summary.json": "the eval's row: both scores, the margin, seed and timings (older evals also hold the noise floor)",
+        "samples.jsonl": "one record per sample: KL and top-1 agreement for each model (older evals also hold the distance by layer)"
+      }
+    },
+    "sections": [
+      {
+        "id": "result",
+        "n": "01",
+        "title": "Result"
+      },
+      {
+        "id": "spread",
+        "n": "02",
+        "title": "Per sample"
+      },
+      {
+        "id": "domains",
+        "n": "03",
+        "title": "Domains"
+      },
+      {
+        "id": "layers",
+        "n": "04",
+        "title": "Layers"
+      },
+      {
+        "id": "samples",
+        "n": "05",
+        "title": "Samples"
+      },
+      {
+        "id": "setup",
+        "n": "06",
+        "title": "Setup"
+      }
+    ],
+    "back": "All duels",
+    "figSpread": "Lead per sample, sorted",
+    "captionSpread": "Every sample's lead over the king, from worst to best. Where the curve crosses zero is the share of samples on which the challenger was closer; the dashed line is the margin the whole eval had to clear.",
+    "figDomains": "KL by domain",
+    "captionDomains": "Mean KL to the original per prompt domain, weighted by answer tokens like the eval's score. Longer bars are further from the original.",
+    "table": "Samples",
+    "search": "Search sample id",
+    "running": "This eval is still running. Its samples appear here when it finishes.",
+    "missing": "No eval {id}.",
+    "noSamples": "The validator has not published this eval's samples.",
+    "figLayers": "1 − cos to the original, by layer",
+    "figDistLayers": "Distance to the original, by layer",
+    "captionLayers": "How far each layer's hidden states sit from the original's, averaged over answer tokens. Only older evals recorded hidden states."
+  },
+  "archive": {
+    "round": "{label} round",
+    "none": "No round has closed yet. The live round is on the dashboard.",
+    "note": "closed",
+    "closed": "Closed",
+    "closedNote": "Submissions ended {date}. Everything below stays as it was when the round closed.",
+    "toLive": "See the live round →",
+    "final": "final",
+    "stats": {
+      "king": "Final king",
+      "kingNote": "uid {uid} · crowned {date} UTC",
+      "lasted": "Lasted",
+      "lastedValue": "{days} days",
+      "lastedNote": "{from} to {to}",
+      "count": "Kings",
+      "countNote": "of {n} models evaluated",
+      "gain": "Below genesis{genesis}"
+    },
+    "sections": [
+      {
+        "id": "round",
+        "n": "01",
+        "title": "Round"
+      },
+      {
+        "id": "bar",
+        "n": "02",
+        "title": "Bar"
+      },
+      {
+        "id": "lineage-sec",
+        "n": "03",
+        "title": "Lineage"
+      },
+      {
+        "id": "kings-sec",
+        "n": "04",
+        "title": "Kings"
+      }
+    ]
+  },
+  "info": "What you see",
+  "gain": {
+    "label": "Below genesis{genesis}",
+    "short": "Below genesis{genesis}",
+    "note": "KL on eval samples",
+    "title": "How far below its round's starting point, genesis{genesis}, a king's KL is on the eval samples, chained through the duels that crowned each king",
+    "status": "below genesis{genesis} on eval samples"
+  },
+  "roundTabs": {
+    "label": "Competitions",
+    "king": "King {king}",
+    "noKing": "No king yet",
+    "gain": "{gain} below genesis{genesis}",
+    "fresh": "starts from genesis{genesis}",
+    "teacher": "vs {teacher}",
+    "rules": "{margin}% margin · {n} kings × {share}%"
+  }
+}

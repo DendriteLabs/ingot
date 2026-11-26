@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Protocol
@@ -13,7 +14,7 @@ from typing import Protocol
 from loguru import logger as log
 
 from common import cache, db, guard, models, states
-from common.config import Settings, chain_spec, settings
+from common.config import ChainSpec, Quant, Settings, chain_spec, settings
 from common.loop import forever
 from model_dedup import config, files
 from model_dedup.bank import AUDIT, BANK, Bank
@@ -42,16 +43,24 @@ class FingerprintBank(Protocol):
     ) -> None: ...
 
 
+@dataclass(frozen=True)
+class Deduper:
+    bank: FingerprintBank
+    fingerprint: Fingerprint
+    judge: Judge = decide
+
+
+Dedupers = Callable[[str, str], Deduper]
+
+
 def run_once(
     conn: db.Conn,
     *,
     worker: str,
     s: Settings,
-    bank: FingerprintBank,
-    fingerprint: Fingerprint,
+    dedupers: Dedupers,
     fetch: Fetch = models.fetch,
     upload: Upload = models.upload_artifact,
-    judge: Judge = decide,
 ) -> bool:
     db.heartbeat(conn, worker, queued=states.VALID)
     cache.sweep(conn, s.model_cache_dir)
@@ -65,9 +74,11 @@ def run_once(
     )["id"]
     t0 = time.perf_counter()
     try:
-        fp = fingerprint(fetch(row["model_uri"], s.model_cache_dir))
+        deduper = dedupers(row["family"], row["quant"])
+        bank = deduper.bank
+        fp = deduper.fingerprint(fetch(row["model_uri"], s.model_cache_dir))
         shortlist = bank.shortlist(fp, hotkey=row["hotkey"], coldkey=row["coldkey"])
-        verdict = judge(fp, shortlist)
+        verdict = deduper.judge(fp, shortlist)
         bank.put(
             str(row["id"]),
             fp,
@@ -156,13 +167,10 @@ def _put_dedup_fail(upload: Upload, row: db.Row, doc: dict) -> None:
     upload(f"dedup/{row['hotkey']}/{row['id']}/dedup_fail.json", json.dumps(doc, indent=2).encode())
 
 
-def main() -> None:
-    s, spec = settings(), chain_spec()
-    mode = spec.open.dedup
-    bank = Bank.connect(s, spec.quant, mode)
-    judge: Judge
-    if mode == "hash":
-        scope, fingerprint, judge = (files.VERSION, ""), file_fingerprint, identical
+def _deduper(s: Settings, spec: ChainSpec, pair: Quant) -> Deduper:
+    bank = Bank.connect(s, pair.family, pair.name, pair.dedup)
+    if pair.dedup == "hash":
+        scope, deduper = (files.VERSION, ""), Deduper(bank, file_fingerprint, identical)
     else:
         from model_dedup.fingerprint import (  # torch: the dedup extra
             VERSION,
@@ -172,24 +180,33 @@ def main() -> None:
         )
 
         secret = load_secret(s)
-        scope, judge = (VERSION, key_id(secret)), decide
-        teacher_dir = models.snapshot(spec.teacher_repo, spec.teacher_revision)
+        scope = (VERSION, key_id(secret))
+        teacher = spec.teacher(pair.family)
+        teacher_dir = models.snapshot(teacher.repo, teacher.revision)
         fingerprint = partial(
             fingerprint_dir, teacher_dir=teacher_dir, secret=secret, device=s.dedup_device
         )
+        deduper = Deduper(bank, fingerprint)
     if bank.genesis_scope() != scope:
         raise SystemExit(
-            f"the {mode} dedup bank has no genesis fingerprint under this secret and version;"
-            " run scripts/seed_dedup_bank.py"
+            f"the {pair.dedup} dedup bank {bank.index} has no genesis fingerprint under this"
+            " secret and version; run scripts/seed_dedup_bank.py"
         )
+    log.info("{}.{}: {} dedup, bank {}", pair.family, pair.name, pair.dedup, bank.index)
+    return deduper
+
+
+def main() -> None:
+    s, spec = settings(), chain_spec()
+    built = {(pair.family, pair.name): _deduper(s, spec, pair) for pair in spec.open_quants}
     link = db.Link()
     worker = db.register_worker(link.conn(), "model_dedup")
-    log.info("model dedup started ({}) — bank {} on {}", mode, bank.index, s.dedup_device)
+    log.info("model dedup started — pairs {} on {}", spec.open_names, s.dedup_device)
 
     def tick() -> bool:
         db.release_closed(link.conn(), spec)
         return run_once(
-            link.conn(), worker=worker, s=s, bank=bank, fingerprint=fingerprint, judge=judge
+            link.conn(), worker=worker, s=s, dedupers=lambda family, quant: built[(family, quant)]
         )
 
     forever(

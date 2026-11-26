@@ -1,0 +1,104 @@
+/* The king picker: a button and, under it, every king with its estimated AA index as a bar. */
+.picker {
+  position: relative;
+}
+.picker-btn {
+  height: 32px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--line);
+  background: var(--input);
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.picker-btn::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.4px solid var(--muted);
+  border-bottom: 1.4px solid var(--muted);
+  transform: rotate(45deg);
+}
+.picker-btn[aria-expanded="true"]::after {
+  top: 15px;
+  transform: rotate(-135deg);
+}
+.picker-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 15;
+  width: 380px;
+  max-width: calc(100vw - 40px);
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.picker-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+}
+.picker-pop ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
+  outline: none;
+}
+.picker-pop li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 36px;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  cursor: pointer;
+}
+.picker-pop li.on {
+  background: var(--panel);
+}
+/* the king on show: its name in the highlight colour, like the button that opened the list */
+.picker-pop li[aria-selected="true"] .picker-name {
+  color: var(--ink);
+  font-weight: 500;
+}
+.picker-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.picker-name small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.picker-bar {
+  position: relative;
+  height: 4px;
+  background: var(--line);
+}
+.picker-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--brass);
+}
+.picker-pop .num {
+  text-align: right;
+}
+@media (max-width: 600px) {
+  /* the tools wrap to the left on a phone: the list opens to the right of the button */
+  .picker-pop {
+    left: 0;
+    right: auto;
+  }
+}

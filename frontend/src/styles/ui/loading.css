@@ -1,0 +1,17 @@
+/* Placeholders while the feed loads. */
+.loading {
+  height: var(--h, 160px);
+  background: linear-gradient(90deg, var(--grid), transparent, var(--grid));
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    animation: none;
+  }
+}

@@ -1,0 +1,9 @@
+/* A closed round: a line above its result that says so, and the way back to the live round. */
+.round-closed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 24px;
+  color: var(--muted);
+}

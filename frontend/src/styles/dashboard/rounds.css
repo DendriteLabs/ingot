@@ -1,0 +1,82 @@
+/* The open competitions as tabs over the dashboard: each a box like the stats, the one shown marked in brass. */
+.round-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 32px;
+}
+/* the first section follows the tabs as closely as it would follow the page's top */
+.round-tabs + .sec {
+  padding-top: 40px;
+}
+.round-tab {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px 14px;
+  background: none;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  text-decoration: none;
+}
+.round-tab:hover {
+  border-style: solid;
+  color: var(--fg);
+}
+.round-tab.on {
+  background: var(--panel);
+  border-style: solid;
+  box-shadow: inset 0 2px 0 var(--accent);
+  color: var(--fg);
+}
+.round-tab-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.round-tab-king {
+  font-size: 24px;
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.round-tab.on .round-tab-king {
+  color: var(--ink);
+}
+.round-tab-line {
+  font-size: 13px;
+  color: var(--muted);
+}
+.round-tab-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-top: 8px;
+  border-top: 1px dotted var(--line);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .round-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 32px;
+  }
+  .round-tabs + .sec {
+    padding-top: 40px;
+  }
+  .round-tab {
+    padding: 14px 14px 16px;
+  }
+  .round-tab-king {
+    font-size: 22px;
+  }
+  .round-tab-rules {
+    display: grid;
+  }
+}

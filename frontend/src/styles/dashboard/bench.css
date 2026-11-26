@@ -1,0 +1,159 @@
+/* Benchmark dot plot. */
+.dots-head,
+.dots-row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 76px 76px 76px 64px;
+  gap: 0 20px;
+  align-items: center;
+}
+.dots-head {
+  padding-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.dots-head span:nth-child(n + 3),
+.dots-row > span {
+  text-align: right;
+}
+.dots-row {
+  padding: 13px 0;
+  border-top: 1px solid var(--grid);
+}
+.dots-row .name {
+  font-size: 15px;
+}
+.dots-row .kind {
+  font-size: 13px;
+  color: var(--muted);
+}
+.dots-row > span {
+  font-family: var(--mono);
+  font-size: 14px;
+}
+.dots-row .t {
+  color: var(--muted);
+}
+.dots-row .k {
+  font-weight: 500;
+}
+.dots-row .d.up {
+  color: var(--good);
+}
+.dots-row .d.down {
+  color: var(--bad);
+}
+.dots-row .d.noisy {
+  color: var(--muted);
+}
+.track {
+  position: relative;
+  height: 20px;
+  /* faint guides at the scale's marks, 0 to 100 */
+  background-image:
+    linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)),
+    linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line));
+  background-size: 1px 100%;
+  background-repeat: no-repeat;
+  background-position:
+    0 0,
+    25% 0,
+    50% 0,
+    75% 0,
+    100% 0;
+}
+/* the scale over the tracks: 0 at the left edge, 100 at the right, the rest centred on their mark */
+.dots-scale {
+  position: relative;
+  height: 1.2em;
+}
+.dots-scale i {
+  position: absolute;
+  top: 0;
+  font-style: normal;
+  transform: translateX(-50%);
+}
+.dots-scale i:first-child {
+  transform: none;
+}
+.dots-scale i:last-child {
+  transform: translateX(-100%);
+}
+.track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10px;
+  height: 1px;
+  background: var(--line);
+}
+.track i {
+  position: absolute;
+}
+.track .span {
+  top: 9px;
+  height: 3px;
+  background: var(--accent-soft);
+}
+.track .t {
+  top: 2px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  background: var(--fg-2);
+}
+.track .g {
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: var(--bg);
+}
+.track .k {
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (max-width: 960px) {
+  .dots-head,
+  .dots-row {
+    grid-template-columns: minmax(0, 1fr) 64px 64px 56px;
+  }
+  .dots-head span:nth-child(2),
+  .dots-row .track,
+  .dots-head span:nth-child(3),
+  .dots-row .t {
+    display: none;
+  }
+}
+
+/* the score under the pointer: its model and value, a click opens it */
+.track.pointing {
+  cursor: pointer;
+}
+.dot-tip {
+  position: absolute;
+  bottom: 18px;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  background: var(--fg);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.dot-tip.left {
+  transform: translateX(calc(-100% + 8px));
+}
+.dot-tip b {
+  font-weight: 500;
+}

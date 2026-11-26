@@ -1,0 +1,146 @@
+/* Tables, sorting, row links, event chips. */
+.table-scroll {
+  overflow-x: auto;
+}
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.tbl th {
+  padding: 0 10px 8px;
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tbl td {
+  padding: 10px;
+  border-top: 1px solid var(--grid);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+/* the outer columns keep off the edge, so a row's hover and shade have room around the text */
+.tbl th:first-child,
+.tbl td:first-child {
+  padding-left: 14px;
+}
+.tbl th:last-child,
+.tbl td:last-child {
+  padding-right: 14px;
+}
+.tbl .r {
+  text-align: right;
+}
+.tbl .num {
+  font-size: 13px;
+}
+.tbl .wrap {
+  white-space: normal;
+  min-width: 240px;
+}
+.tbl tbody tr:hover td {
+  background: color-mix(in srgb, var(--grid) 55%, transparent);
+}
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+}
+.sort:hover,
+.sort.on {
+  color: var(--fg);
+}
+.sort .arrow {
+  width: 8px;
+  opacity: 0.8;
+}
+.table-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.empty {
+  padding: 32px 0 !important;
+  color: var(--muted);
+}
+.tag {
+  margin-left: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+}
+.tbl .sample-id {
+  font-size: 13px;
+}
+.row-link {
+  cursor: pointer;
+}
+.eval-link {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.eval-link:hover,
+.row-link:hover .eval-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chart-link {
+  cursor: pointer;
+}
+.index .to-page {
+  color: var(--fg-2);
+}
+.chip {
+  display: inline-block;
+  padding: 1px 7px;
+  font-weight: 500;
+  color: var(--graphite);
+  background: var(--accent);
+}
+.lead-won {
+  color: var(--ink);
+}
+
+/* compact tables: lower rows and alternate shading, so a long list reads across */
+.tbl.compact td {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-top: 0;
+}
+.tbl.compact tbody tr:nth-child(odd) td {
+  background: var(--panel);
+}
+.tbl.compact tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+.miner-link,
+a.soft {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
+.miner-link:hover,
+a.soft:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+.tag.soft {
+  color: var(--muted);
+}

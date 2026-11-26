@@ -1,0 +1,117 @@
+{
+  "round": "q2",
+  "rounds": {
+    "q2": {
+      "label": "27B 1.75-bit",
+      "open": true,
+      "genesis": "Bonsai 2",
+      "versus": "Bonsai 2",
+      "versusRepo": "prism-ml/Ternary-Bonsai-2-27B-gguf",
+      "family": "qwen38_27b",
+      "quant": "q2",
+      "short": "27B",
+      "slug": "27b",
+      "teacher": "Qwen/Qwen3.8-27B",
+      "ladder": "/data/kl-ladder.json",
+      "gb": 5.95,
+      "originalGb": 54.66
+    },
+    "q2_9b": {
+      "label": "9B 1.75-bit",
+      "short": "9B",
+      "slug": "9b",
+      "open": false,
+      "start": false,
+      "genesis": "Bonsai 2 9B",
+      "versus": "Bonsai 2 9B",
+      "versusRepo": "prism-ml/Ternary-Bonsai-2-9B-gguf",
+      "family": "qwen35_9b",
+      "quant": "q2",
+      "teacher": "Qwen/Qwen3.5-9B",
+      "ladder": "/data/kl-ladder-qwen35_9b.json",
+      "gb": 2.42,
+      "originalGb": 17.92
+    },
+    "fp8": {
+      "label": "27B 8-bit",
+      "open": false,
+      "genesis": "Qwen FP8",
+      "versus": "Qwen FP8",
+      "versusRepo": "dendriteholdings/Ingot-genesis-27B-FP8",
+      "family": "qwen38_27b",
+      "quant": "fp8",
+      "short": "27B FP8",
+      "slug": "fp8"
+    }
+  },
+  "bench": {
+    "protocol": "t1-minp05-32k-150",
+    "topK": 20,
+    "teacherRun": "Qwen3.8-27B-BF16-t1minp05-32k",
+    "genesisRun": "Ingot-genesis-27B-Q2-t1minp05-32k",
+    "benchmarks": [
+      {
+        "name": "Terminal-Bench 2.1",
+        "kind": "Terminal"
+      },
+      {
+        "name": "SWE-bench Multilingual",
+        "kind": "Coding"
+      },
+      {
+        "name": "GPQA Diamond",
+        "kind": "Science"
+      },
+      {
+        "name": "τ³-bench Banking",
+        "kind": "Tool use"
+      },
+      {
+        "name": "MATH-500",
+        "kind": "Math"
+      },
+      {
+        "name": "BBEH Mini",
+        "kind": "Reasoning"
+      }
+    ]
+  },
+  "aa": {
+    "version": "v4.3.2",
+    "url": "https://artificialanalysis.ai/methodology/intelligence-benchmarking",
+    "teacher": 34,
+    "exponent": 2.1,
+    "shared": {
+      "coding": ["SWE-bench Multilingual", "Terminal-Bench 2.1"],
+      "reasoning": ["GPQA Diamond", "MATH-500"]
+    }
+  },
+  "sizes": [
+    {
+      "label": "BF16",
+      "note": "the original",
+      "gb": 54.66,
+      "repo": "Qwen/Qwen3.8-27B"
+    },
+    {
+      "label": "Q8_0",
+      "note": "8-bit",
+      "gb": 29.05,
+      "repo": "unsloth/Qwen3.8-27B-GGUF"
+    },
+    {
+      "label": "Q4_K_M",
+      "note": "the usual local pick",
+      "gb": 16.46,
+      "repo": "unsloth/Qwen3.8-27B-GGUF"
+    },
+    {
+      "label": "Ingot",
+      "note": "1.75 bits per weight",
+      "gb": 5.95,
+      "repo": null
+    }
+  ],
+  "fileSuffix": "-PTQ1_0.gguf",
+  "fork": "https://github.com/DendriteLabs/llama.cpp/tree/dendrite"
+}

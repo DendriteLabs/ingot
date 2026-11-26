@@ -3,7 +3,7 @@
 import { el, mount } from "../dom.js";
 import { fmtDateTime, fmtRelative } from "../format.js";
 import { $ } from "../page.js";
-import { hotkeyCell, store, uidCell } from "./store.js";
+import { competition, hotkeyCell, roundOf, store, uidCell } from "./store.js";
 
 const STAGES = {
   SUBMITTED: ["validation", "queued"],
@@ -39,6 +39,7 @@ export function renderPipeline() {
     return el(
       "tr",
       { class: status === "working" ? "working" : "" },
+      el("td", { class: "q-competition" }, competition(roundOf(r))?.label ?? r.quant ?? "—"),
       el("td", {}, el("span", { class: "q-stage-badge" }, stage)),
       el("td", {}, el("span", { class: status === "working" ? "q-status working" : "q-status" }, status), evalProgress(r)),
       uidCell(r.uid, r.hotkey),
@@ -49,6 +50,7 @@ export function renderPipeline() {
   const idle = el(
     "tr",
     {},
+    el("td", { class: "q-competition" }, "-"),
     el("td", {}, el("span", { class: "q-stage-badge" }, "-")),
     el("td", {}, el("span", { class: "q-status" }, "idle")),
     el("td", { class: "uid" }, "-"),
@@ -69,6 +71,7 @@ export function renderPipeline() {
           el(
             "tr",
             {},
+            el("th", {}, "competition"),
             el("th", {}, "stage"),
             el("th", {}, "state"),
             el("th", {}, "uid"),

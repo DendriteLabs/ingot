@@ -80,7 +80,7 @@ def run_once(
                     pair,
                     steps,
                     extra,
-                    base_model=spec.teacher_repo,
+                    base_model=spec.teacher(pair.family).repo,
                     codes=ternary_changes(model, pair),
                 )
                 publish(model, repo_id, text, pair, extra)
@@ -146,7 +146,7 @@ def mlx_once(
             model = snapshot(king["hf_repo"], allow_patterns=f"*-{pair.king_packing}.gguf")
         row = {"hotkey": king["hotkey"], "uid": king["uid"], "id": king["submission_id"]}
         with tempfile.TemporaryDirectory(dir=s.model_cache_dir) as tmp:
-            pack = mlx_pack(model, Path(tmp), title, snapshot=snapshot)
+            pack = mlx_pack(model, Path(tmp), title, pair.family, snapshot=snapshot)
             if pack is None:
                 raise ValueError(f"{title}: its gguf is not ternary PQ2_0")
             text = card_mlx(
@@ -156,7 +156,7 @@ def mlx_once(
                 lineage(conn, king["id"], pair),
                 (pack / mlx.WEIGHTS).stat().st_size,
                 gguf_repo=king["hf_repo"],
-                base_model=spec.teacher_repo,
+                base_model=spec.teacher(pair.family).repo,
                 codes=ternary_changes(model, pair),
             )
             publish_dir(pack, repo_mlx, text, pair)
@@ -209,14 +209,14 @@ def ternary_changes(model_dir: Path, pair: Quant) -> tuple[int, int] | None:
 
 
 def mlx_pack(
-    model_dir: Path, tmp: Path, title: str, *, snapshot: Snapshot = models.snapshot
+    model_dir: Path, tmp: Path, title: str, family: str, *, snapshot: Snapshot = models.snapshot
 ) -> Path | None:
     """The king's MLX pack in tmp/mlx when its gguf is ternary PQ2_0: its weights converted
     without loss, the rest from Prism's template (common.gguf.mlx), every tensor checked."""
     gguf = next(iter(sorted(model_dir.rglob("*.gguf"))), None)
     if gguf is None or not is_pq2(read_header(gguf)):
         return None
-    template = snapshot(mlx.TEMPLATE_REPO, mlx.TEMPLATE_REVISION)
+    template = snapshot(*mlx.TEMPLATES[family])
     out = tmp / "mlx"
     weights = mlx.convert(gguf, template, out)
     mlx.verify(out, gguf, template)
@@ -323,7 +323,9 @@ def card(
     if steps:
         text += _scores(steps)
     if pair.format == "gguf":
-        text += speed.gguf_section(gguf, ptq1, mlx_repo) + _gguf_card(gguf, pair, ptq1, codes)
+        if pair.family == speed.FAMILY:
+            text += speed.gguf_section(gguf, ptq1, mlx_repo)
+        text += _gguf_card(gguf, pair, ptq1, codes)
     return text
 
 
@@ -341,15 +343,15 @@ def card_mlx(
     """The MLX pack's card: the gguf king's weights converted without loss, the rest Prism's.
     `title` is the gguf king's; the pack's repo is named from it. With an upstream the base is
     Prism's own MLX pack of it (mlx.TEMPLATE_REPO)."""
+    template = mlx.TEMPLATES[pair.family][0]
     lines = ["---"]
     if pair.upstream:
-        lines += [f"base_model: {mlx.TEMPLATE_REPO}", "base_model_relation: finetune"]
+        lines += [f"base_model: {template}", "base_model_relation: finetune"]
     elif base_model:
         lines += [f"base_model: {base_model}", "base_model_relation: quantized"]
     lines += ["library_name: mlx", "pipeline_tag: text-generation", "tags:"]
     lines += [f"- {t}" for t in ("mlx", "apple-silicon", "2-bit", "ternary", "ingot", "bittensor")]
     gguf_hub = f"https://huggingface.co/{gguf_repo}"
-    template = mlx.TEMPLATE_REPO
     text = "\n".join([*lines, "---", "", ""]) + (
         f"# {models.mlx_repo_name(title)}\n\n"
         "A public mirror of a model that won on Ingot, a Bittensor subnet where miners quantize a "
@@ -373,7 +375,9 @@ def card_mlx(
     if steps:
         text += _scores(steps)
     mlx_repo = f"{gguf_repo.rsplit('/', 1)[0]}/{models.mlx_repo_name(title)}"
-    text += speed.mlx_section(gguf_repo) + (
+    if pair.family == speed.FAMILY:
+        text += speed.mlx_section(gguf_repo)
+    text += (
         "\n## Running it\n\n"
         "The pack uses Prism's `prism_hadamard_qwen35` layout, which mlx-lm does not load. "
         "[MTPLX](https://github.com/youssofal/mtplx) does, and serves it as an OpenAI-compatible "

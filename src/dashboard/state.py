@@ -13,7 +13,6 @@ from typing import Any
 from common import db, reign, states
 from common.config import ChainSpec, Settings
 from dashboard import config
-from eval_service import config as eval_config
 from model_validation import config as validation_config
 
 ACTIVE = [
@@ -43,11 +42,13 @@ def build(
     now = now or datetime.now(UTC)
     kings = _kings(conn, spec, rescore)
     names = {k["id"]: k["name"] for k in kings}
+    competitions = _competitions(spec, kings)
+    first = spec.open_quants[0]
     return {
         "updated_at": now,
         "netuid": s.netuid,
-        "teacher": spec.teacher_repo,
-        "genesis": spec.open.genesis_repo,
+        "teacher": spec.teacher(first.family).repo,
+        "genesis": first.genesis_repo,
         "links": {
             "github": config.GITHUB_URL,
             "dataset": f"https://huggingface.co/datasets/{spec.dataset_repo}"
@@ -58,11 +59,14 @@ def build(
             else None,
         },
         # the share of the king's KL the next eval's challenger must be closer by
-        "margins": {"kl": eval_config.KL_MARGIN},
-        "king": kings[-1] if kings else None,
+        "margins": {"kl": first.kl_margin},
+        "king": next(
+            c["king"] for c in competitions if (c["family"], c["quant"]) == spec.open_pairs[0]
+        ),
         "kings": kings,
+        "competitions": competitions,
         "stats": _stats(conn),
-        "reign": _reign(conn, kings, now),
+        "reign": _reign(conn, spec, kings, now),
         "queue": _queue(conn, now),
         "history": _history(conn, names),
         "losers": _losers(conn, names, rescore),
@@ -111,6 +115,29 @@ def _kings(conn: db.Conn, spec: ChainSpec, rescore: Rescore | None = None) -> li
         )
         for row in rows
     ]
+
+
+def _competitions(spec: ChainSpec, kings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for (family, quant), pair in spec.quants.items():
+        own = [k for k in kings if (k["family"], k["quant"]) == (family, quant)]
+        teacher = spec.teachers.get(family)
+        out.append(
+            {
+                "id": f"{family}.{quant}",
+                "family": family,
+                "quant": quant,
+                "label": pair.king_name,
+                "open": not spec.closed(family, quant),
+                "teacher": teacher.repo if teacher else None,
+                "genesis": pair.genesis_repo,
+                "margin": pair.kl_margin,
+                "share": pair.emission_share,
+                "slots": pair.slots,
+                "king": own[-1] if own else None,
+            }
+        )
+    return out
 
 
 def _rescored(
@@ -165,8 +192,8 @@ def eval_detail(conn: db.Conn, eval_id: int, *, s: Settings, spec: ChainSpec) ->
     """One eval's page: its row, who ran it against which king, and its per-sample records from
     the local copy of the artifacts bucket. None when there is no such eval."""
     row = conn.execute(
-        "SELECT e.*, s.hotkey, s.uid FROM evals e JOIN submissions s ON s.id = e.submission_id"
-        " WHERE e.id = %s",
+        "SELECT e.*, s.hotkey, s.uid, s.family, s.quant FROM evals e"
+        " JOIN submissions s ON s.id = e.submission_id WHERE e.id = %s",
         (eval_id,),
     ).fetchone()
     if row is None:
@@ -183,12 +210,15 @@ def eval_detail(conn: db.Conn, eval_id: int, *, s: Settings, spec: ChainSpec) ->
     )
     scored = token_weighted(records)
     return {
-        "eval": {k: v for k, v in row.items() if k not in ("hotkey", "uid")},
+        "eval": {k: v for k, v in row.items() if k not in ("hotkey", "uid", "family", "quant")},
         "hotkey": row["hotkey"],
         "uid": row["uid"],
+        "family": row["family"],
+        "quant": row["quant"],
+        "competition": spec.king_name(row["family"], row["quant"]),
         "king": names.get(row["king_id"], "?"),
         "crowned_as": crowned,
-        "teacher": spec.teacher_repo,
+        "teacher": row["teacher"].partition("@")[0],
         "netuid": s.netuid,
         "links": {"github": config.GITHUB_URL},
         "samples": records,
@@ -215,30 +245,41 @@ def _stats(conn: db.Conn) -> dict[str, int]:
     )
 
 
-def _reign(conn: db.Conn, kings: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
+def _reign(
+    conn: db.Conn, spec: ChainSpec, kings: list[dict[str, Any]], now: datetime
+) -> dict[str, Any]:
     hotkeys = {
         r["uid"]: r["hotkey"] for r in conn.execute("SELECT uid, hotkey FROM neurons").fetchall()
     }
-    crowned = [k for k in kings if k["uid"] is not None]
-    by_rule = [reign.King(k["uid"], k["hotkey"], k["crowned_at"]) for k in crowned]
+    by_id = {k["id"]: k for k in kings}
+    reigning = [by_id[r["id"]] for r in db.paid_kings(conn, spec)]
+    by_rule = [
+        reign.King(
+            k["uid"],
+            k["hotkey"],
+            k["crowned_at"],
+            spec.pair(k["family"], k["quant"]).slot_share,
+        )
+        for k in reigning
+    ]
     paid = set(reign.paid(by_rule, now))
     rows = []
-    for king, rule in zip(crowned, by_rule, strict=True):
+    for king, rule in zip(reigning, by_rule, strict=True):
         # a reigning king whose uid now belongs to another hotkey is paid nothing; not listed
         if rule not in paid or hotkeys.get(king["uid"]) != king["hotkey"]:
             continue
         rows.append(
             {
-                **{key: king[key] for key in ("name", "uid", "hotkey", "hf_repo")},
+                **{k: king[k] for k in ("name", "uid", "hotkey", "hf_repo", "family", "quant")},
                 "crowned_at": king["crowned_at"],
                 "ends_at": reign.ends_at(king["crowned_at"]),
-                "weight": reign.SHARE,
+                "weight": rule.share,
             }
         )
     weights = reign.weights(by_rule, now, hotkeys)
     return {
-        "slots": reign.SLOTS,
-        "share": reign.SHARE,
+        "slots": sum(q.slots for q in spec.open_quants),
+        "share": spec.open_quants[0].slot_share,
         "reign_days": reign.REIGN_DAYS,
         "kings": sorted(rows, key=lambda r: r["crowned_at"], reverse=True),
         "burn": {"uid": reign.BURN_UID, "weight": weights.get(reign.BURN_UID, 0.0)},
@@ -257,7 +298,7 @@ def _queue(conn: db.Conn, now: datetime | None = None) -> dict[str, Any]:
     ).fetchall()
     rows = conn.execute(
         """
-        SELECT s.id, s.hotkey, s.uid, s.state, s.created_at, s.updated_at,
+        SELECT s.id, s.hotkey, s.uid, s.family, s.quant, s.state, s.created_at, s.updated_at,
                e.id AS eval_id, e.samples_done, e.sample_count, e.started_at AS eval_started_at
         FROM submissions s
         LEFT JOIN LATERAL (
@@ -297,7 +338,7 @@ def _history(conn: db.Conn, names: dict[int, str]) -> list[dict[str, Any]]:
         """
         SELECT e.id, e.started_at, e.finished_at, e.king_id, e.sample_count, e.margin,
                e.dist_margin, e.score_challenger, e.score_king, e.dist_challenger, e.dist_king,
-               e.won, e.error, s.hotkey, s.uid
+               e.won, e.error, s.hotkey, s.uid, s.family, s.quant
         FROM evals e JOIN submissions s ON s.id = e.submission_id
         ORDER BY e.id DESC LIMIT %s
         """,
@@ -314,7 +355,7 @@ def _losers(
         """
         SELECT * FROM (
             SELECT e.id, e.finished_at, e.king_id, e.score_challenger, e.score_king, s.uid,
-                   s.hotkey
+                   s.hotkey, s.family, s.quant
             FROM evals e JOIN submissions s ON s.id = e.submission_id
             WHERE e.won = FALSE AND e.score_challenger IS NOT NULL AND e.score_king IS NOT NULL
             ORDER BY e.id DESC LIMIT %s
@@ -350,10 +391,11 @@ def _fails(conn: db.Conn) -> list[dict[str, Any]]:
                u.source AS barred_by,
                u.created_at AS barred_at
         FROM (
-            SELECT hotkey, uid, quant, state AS stage, error AS reason, updated_at AS at
+            SELECT hotkey, uid, family, quant, state AS stage, error AS reason, updated_at AS at
             FROM submissions WHERE state IN ('INVALID', 'DUPLICATE', 'FAILED')
             UNION ALL
-            SELECT hotkey, uid, quant, 'UPLOAD' AS stage, fault_message AS reason, updated_at AS at
+            SELECT hotkey, uid, family, quant, 'UPLOAD' AS stage, fault_message AS reason,
+                   updated_at AS at
             FROM private_registrations WHERE state = 'FAILED'
         ) f LEFT JOIN used_hotkeys u ON u.hotkey = f.hotkey
         ORDER BY f.at DESC LIMIT %s
