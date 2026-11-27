@@ -1,6 +1,6 @@
 import page from "../../content/page.json";
 import { ago, hubUrl } from "../../lib/format";
-import { numeral, type RankedKing } from "../../lib/kings";
+import { kingName, type RankedKing } from "../../lib/kings";
 import { fill } from "../../lib/text";
 import type { Quant } from "../../types/feed";
 
@@ -9,7 +9,7 @@ const B = page.kings.beat;
 // the king a challenger has to beat in this round and the margin it takes, side by side on the same lines
 export function KingToBeat({ round, king, margin, now }: { round: Quant; king: RankedKing | null; margin: number; now: number }) {
   const crowned = king != null && king.name !== "GENESIS";
-  const name = crowned ? `King ${numeral(king.name, round)}` : numeral("GENESIS", round);
+  const name = kingName(crowned ? king.name : "GENESIS", round);
   return (
     <div className="beat">
       <span className="label">{B.label}</span>

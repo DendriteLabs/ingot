@@ -3,7 +3,7 @@ import uPlot from "uplot";
 import page from "../../content/page.json";
 import { useTheme } from "../../hooks/useTheme";
 import { kl, pct, stamp } from "../../lib/format";
-import { genesisTag, numeral, roundOf, type RankedKing } from "../../lib/kings";
+import { genesisTag, kingName, roundOf, type RankedKing } from "../../lib/kings";
 import { kingAt, lineage, type Metric } from "../../lib/lineage";
 import { nearest2d } from "../../lib/nearest";
 import { fill, widest } from "../../lib/text";
@@ -34,7 +34,7 @@ function readingOf(line: ReturnType<typeof lineage>, kings: RankedKing[], metric
   const reigning = t != null ? kingAt(kings, t) : null;
   return {
     when: t != null ? `${stamp(new Date(t * 1000).toISOString())} UTC` : "—",
-    king: reigning ? numeral(reigning.name, roundOf(reigning)) : null,
+    king: reigning ? kingName(reigning.name, roundOf(reigning)) : null,
     kingValue: value(metric, line.king[at]),
     challenger:
       point?.kind === "challenger" ? `uid ${point.uid ?? "?"} lost · ${value(metric, line.challengers[at])}` : page.kings.challengers,

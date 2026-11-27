@@ -282,7 +282,6 @@
   },
   "roundTabs": {
     "label": "Competitions",
-    "king": "King {king}",
     "noKing": "No king yet",
     "gain": "{gain} below genesis{genesis}",
     "fresh": "starts from genesis{genesis}",

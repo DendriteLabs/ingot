@@ -25,6 +25,9 @@ export const genesisTag = (quant: Quant = model.round as Quant) => {
 
 export const numeral = (name: string, quant?: Quant) => (name === "GENESIS" ? `Genesis${genesisTag(quant)}` : (name.split("-")[1] ?? name));
 
+// a king by its own name, Ingot-VIII-9B-Q2; genesis by the model it is
+export const kingName = (name: string, quant?: Quant) => (name === "GENESIS" ? numeral(name, quant) : name);
+
 export function romanValue(roman: string) {
   const values: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100 };
   const digits = [...roman].map((c) => values[c] ?? 0);

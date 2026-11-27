@@ -22,7 +22,8 @@ export function KingPicker({
   options: PickOption[];
   value: string | null;
   onChange: (name: string) => void;
-  top: number;
+  // the original's AA index, the bars' full width; null where the round has no AA estimate
+  top: number | null;
 }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
@@ -83,7 +84,8 @@ export function KingPicker({
       >
         {current ? (
           <>
-            {current.label} <span className="muted">· {fmt(current.aa)} AA</span>
+            {current.label}
+            {top != null ? <span className="muted"> · {fmt(current.aa)} AA</span> : null}
           </>
         ) : (
           t.label
@@ -92,7 +94,7 @@ export function KingPicker({
       {open ? (
         <div className="picker-pop">
           <div className="picker-head" id={`${id}-head`}>
-            {t.head}
+            {top != null ? t.head : t.label}
           </div>
           <ul
             ref={list}
@@ -116,10 +118,14 @@ export function KingPicker({
                   {o.label}
                   {o.note ? <small> · {o.note}</small> : null}
                 </span>
-                <i className="picker-bar" aria-hidden="true">
-                  <i style={{ width: `${o.aa == null ? 0 : Math.min(100, (100 * o.aa) / top)}%` }} />
-                </i>
-                <span className="num">{fmt(o.aa)}</span>
+                {top != null ? (
+                  <>
+                    <i className="picker-bar" aria-hidden="true">
+                      <i style={{ width: `${o.aa == null ? 0 : Math.min(100, (100 * o.aa) / top)}%` }} />
+                    </i>
+                    <span className="num">{fmt(o.aa)}</span>
+                  </>
+                ) : null}
               </li>
             ))}
           </ul>

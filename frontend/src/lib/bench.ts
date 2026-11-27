@@ -1,13 +1,30 @@
 // The external benchmarks: a round's runs, scores per model, the ranking of kings and the
 // Artificial Analysis estimate. Same rules as the validator's own site.
 
-import type { BenchRun } from "../types/feed";
+import model from "../content/model.json";
+import type { BenchRun, Quant } from "../types/feed";
 
 export interface AaConfig {
+  version: string;
+  url: string;
   teacher: number;
   exponent: number;
   shared: Record<string, string[]>;
 }
+
+// a round's benchmark setup: its protocol, its reference runs, its suite and, where it has been fitted, the AA estimate
+export interface BenchSpec {
+  protocol: string;
+  topK: number;
+  teacherRun: string;
+  genesisRun: string;
+  benchmarks: { name: string; kind: string }[];
+  aa: AaConfig | null;
+}
+
+const SPECS = model.bench as Partial<Record<Quant, BenchSpec>>;
+
+export const benchSpec = (round: Quant): BenchSpec | null => SPECS[round] ?? null;
 
 export const complete = (r: BenchRun) => r.status === "complete" && typeof r.score === "number" && Number.isFinite(r.score);
 
@@ -29,7 +46,15 @@ export function scoreOf(runs: BenchRun[], model: string, benchmark: string) {
 
 export const isRunning = (runs: BenchRun[], model: string) => runs.some((r) => r.model === model && r.status === "running");
 
+// how far a model's run still going on a benchmark has got, "118 / 198 tasks"; null when none runs
+export function runningOf(runs: BenchRun[], model: string, benchmark: string) {
+  const run = runs.find((r) => r.model === model && r.benchmark === benchmark && r.status === "running");
+  return run ? `${run.completed ?? "—"} / ${run.samples ?? "—"} tasks` : null;
+}
+
 export interface KingBench {
+  // benchmarks in the suite
+  total: number;
   // benchmarks with a score
   done: number;
   // benchmarks at or above genesis
@@ -41,6 +66,7 @@ export interface KingBench {
 export function kingBench(runs: BenchRun[], benchmarks: string[], model: string, genesisRun: string): KingBench {
   const pairs = benchmarks.map((b) => [scoreOf(runs, model, b), scoreOf(runs, genesisRun, b)] as const);
   return {
+    total: benchmarks.length,
     done: pairs.filter(([mine]) => mine != null).length,
     ahead: pairs.filter(([mine, base]) => mine != null && base != null && mine >= base).length,
     sum: pairs.reduce((total, [mine, base]) => total + (mine != null && base != null ? mine - base : 0), 0),

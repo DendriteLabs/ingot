@@ -1,4 +1,3 @@
-import model from "../../content/model.json";
 import page from "../../content/page.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useModel } from "../../hooks/useModel";
@@ -11,8 +10,8 @@ const m = page.method;
 
 export function MethodSection() {
   const { state } = useFeed();
-  const { runs } = useModel("q2");
   const { round } = useRound();
+  const { runs, spec } = useModel(round);
   const feed = state.data;
   // the rules as the validator runs them now, for the competition picked above
   const facts = feed ? roundFacts(feed, round) : null;
@@ -22,7 +21,7 @@ export function MethodSection() {
     days: feed?.reign.reign_days ?? "—",
   };
   const dataset = feed?.links.dataset;
-  const protocol = protocolSentence(runs, model.bench.topK);
+  const protocol = spec ? protocolSentence(runs, spec.topK) : null;
   return (
     <section className="sec" id="method" aria-labelledby="method-h">
       <div className="sec-label">

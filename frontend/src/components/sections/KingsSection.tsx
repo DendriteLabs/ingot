@@ -4,7 +4,7 @@ import page from "../../content/page.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useKingRows } from "../../hooks/useKingRows";
 import { useNow } from "../../hooks/useNow";
-import { numeral } from "../../lib/kings";
+import { kingName } from "../../lib/kings";
 import { useRound } from "../../hooks/useRound";
 import { roundFacts } from "../../lib/rounds";
 import { fill } from "../../lib/text";
@@ -16,6 +16,7 @@ import { Figure } from "../ui/Figure";
 import { useEvalDoc } from "../../hooks/useEvalDoc";
 import { byDomain } from "../../lib/evalDoc";
 import { Loading } from "../ui/Loading";
+import { BenchFigure, isBenchRound } from "../start/BenchFigure";
 import { EarningSlots } from "./EarningSlots";
 import { KingToBeat } from "./KingToBeat";
 
@@ -48,7 +49,7 @@ export function KingsSection() {
               <DistanceLine
                 ladder={ladder}
                 king={king ?? null}
-                kingLabel={king ? `King ${numeral(king.name)}` : ""}
+                kingLabel={king ? king.name : ""}
                 gb={"gb" in spec ? spec.gb : 0}
                 teacherRepo={facts.teacher}
                 originalGb={"originalGb" in spec ? spec.originalGb : 1}
@@ -56,19 +57,21 @@ export function KingsSection() {
             </Figure>
           ) : null}
 
+          {isBenchRound(round) ? <BenchFigure key={round} round={round} /> : null}
+
           {king && coronation.doc && domains.length ? (
             <Figure
               label={page.kings.figDomains}
               caption={
                 <>
-                  {fill(page.kings.captionDomains, { king: numeral(king.name) })}{" "}
+                  {fill(page.kings.captionDomains, { king: king.name })}{" "}
                   <a className="link" href={`${page.links.evalPage}${king.eval_id}`}>
                     Open eval {king.eval_id}
                   </a>
                 </>
               }
             >
-              <DomainBars rows={domains} king={numeral(coronation.doc.king)} challenger={numeral(king.name)} challengerWon />
+              <DomainBars rows={domains} king={kingName(coronation.doc.king, round)} challenger={king.name} challengerWon />
             </Figure>
           ) : null}
 

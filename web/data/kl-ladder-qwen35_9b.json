@@ -5,5 +5,5 @@
     { "label": "Bonsai 2 9B", "repo": "prism-ml/Ternary-Bonsai-2-9B-gguf", "gb": 2.42, "kl": 0.1178 },
     { "label": "UD-IQ2_XXS", "repo": "unsloth/Qwen3.5-9B-GGUF", "gb": 3.19, "kl": 0.2346 }
   ],
-  "kings": {}
+  "kings": { "Ingot-VIII-9B-Q2": 0.0764 }
 }

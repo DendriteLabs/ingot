@@ -92,10 +92,11 @@
     }
   },
   "bench": {
+    "round": "Model size",
     "figDistance": "Distance to the original",
     "captionDistance": "KL to the original, measured on {measured}. Further right is further from the original. A king not measured yet takes the closest measured king's KL, marked ≈.",
     "fig": "Benchmark scores",
-    "caption": "Scores on six public benchmarks, same settings for every model. A Δ inside the benchmark's noise is greyed out.",
+    "caption": "Scores on {count} public benchmarks, same settings for every model. A Δ inside the benchmark's noise is greyed out.",
     "aa": "Artificial Analysis has not run our models or Bonsai 2, so their index is our estimate: the share of the original's scores each keeps on SWE-bench, Terminal-Bench, GPQA and MATH-500, scaled to match published models.",
     "aaLink": "AA methodology",
     "method": "How these were measured",
@@ -103,7 +104,8 @@
     "picker": {
       "label": "King to compare",
       "head": "AA Intelligence Index, our estimate",
-      "recommended": "recommended"
+      "recommended": "recommended",
+      "done": "{done}/{total} done"
     }
   },
   "tokens": {

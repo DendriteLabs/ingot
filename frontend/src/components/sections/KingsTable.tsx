@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import page from "../../content/page.json";
 import type { KingRow } from "../../hooks/useKingRows";
-import { BENCHMARKS } from "../../hooks/useModel";
 import { useTable, type Column } from "../../hooks/useTable";
 import { hubUrl, int, kl, pct, signed } from "../../lib/format";
 import { genesisTag, numeral, roundOf } from "../../lib/kings";
@@ -19,7 +18,7 @@ const SORTS: Column<KingRow>[] = [
   { key: "kl", value: (r) => r.score, first: "asc" },
   { key: "step", value: (r) => r.step },
   { key: "gain", value: (r) => r.gain },
-  { key: "bench", value: (r) => (r.bench?.done === BENCHMARKS.length ? r.bench.sum : null) },
+  { key: "bench", value: (r) => (r.bench && r.bench.done === r.bench.total ? r.bench.sum : null) },
   { key: "downloads", value: (r) => r.downloads },
 ];
 const search = (r: KingRow) => [r.name, numeral(r.name), r.uid, r.hotkey];
@@ -104,10 +103,10 @@ export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", re
                   <td className="r num">
                     {r.bench ? (
                       <span title={`${signed(r.bench.sum)} points over ${versus} in total`}>
-                        {r.bench.ahead}/{BENCHMARKS.length}
+                        {r.bench.ahead}/{r.bench.total}
                         <span className="muted">
                           {" "}
-                          {r.bench.done < BENCHMARKS.length ? `· ${r.bench.done} run` : `· ${signed(r.bench.sum)}`}
+                          {r.bench.done < r.bench.total ? `· ${r.bench.done} run` : `· ${signed(r.bench.sum)}`}
                         </span>
                       </span>
                     ) : (

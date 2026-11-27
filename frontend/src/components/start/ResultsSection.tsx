@@ -37,7 +37,7 @@ export function ResultsSection() {
       value: <CountUp value={aa ? aa.aa : null} prefix="≈" />,
       note: (
         <a className="link" href={r.q2.aa.href}>
-          {fill(r.q2.aa.note, { king: recommended && aa ? numeral(recommended.name) : "—", teacher: model.aa.teacher })}
+          {fill(r.q2.aa.note, { king: recommended && aa ? numeral(recommended.name) : "—", teacher: model.bench.q2.aa.teacher })}
         </a>
       ),
     },

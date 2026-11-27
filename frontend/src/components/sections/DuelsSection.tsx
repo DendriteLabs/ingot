@@ -31,8 +31,7 @@ export function DuelsSection() {
   const tagFor = (q: QueueRow) => (open.length > 1 ? roundShort(roundOfRow(q)) : null);
   const kingFor = (q: QueueRow) => {
     const r = roundOfRow(q);
-    const k = roundFacts(feed, r).king;
-    return k ? `King ${numeral(k.name)}` : numeral("GENESIS", r);
+    return roundFacts(feed, r).king?.name ?? numeral("GENESIS", r);
   };
 
   return (

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type PointerEvent } from "react";
-import type { BenchRow } from "../../hooks/useBenchRows";
+import type { BenchRow, Which } from "../../hooks/useBenchRows";
 import { hubUrl } from "../../lib/format";
 import { nearest, pointerShare, SNAP } from "../../lib/nearest";
 import { Crosshair } from "./Crosshair";
@@ -8,13 +8,23 @@ export interface DotModel {
   label: string;
   repo: string;
 }
-type Which = "teacher" | "genesis" | "king";
 const WHICH: Which[] = ["teacher", "genesis", "king"];
 
 const at = (v: number) => `${Math.min(100, Math.max(0, v))}%`;
 // the scale's marks, drawn over the full width of the tracks
 const SCALE = [0, 25, 50, 75, 100];
 const score = (v: number | null) => (v == null ? "—" : v.toFixed(1));
+// a score, or "running" with its progress on hover while the model's run is still going
+const cell = (r: BenchRow, which: Which) =>
+  r[which] != null ? (
+    score(r[which])
+  ) : r.running[which] ? (
+    <span className="muted" title={r.running[which]}>
+      running
+    </span>
+  ) : (
+    "—"
+  );
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(1)}`;
 
 // the row's three scores on a 0–100 line; a line follows the pointer and reads the score under it,
@@ -101,11 +111,11 @@ export function BenchDots({
             </div>
             <Track r={r} models={models} />
             <span className="t" role="cell">
-              {score(r.teacher)}
+              {cell(r, "teacher")}
             </span>
-            <span role="cell">{score(r.genesis)}</span>
+            <span role="cell">{cell(r, "genesis")}</span>
             <span className="k" role="cell">
-              {score(r.king)}
+              {cell(r, "king")}
             </span>
             <span className={`d${tone}`} role="cell" title={noisy ? "within this benchmark's noise" : undefined}>
               {r.delta == null ? "—" : signed(r.delta)}

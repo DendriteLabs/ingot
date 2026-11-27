@@ -3,7 +3,7 @@ import page from "../../content/page.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useRound } from "../../hooks/useRound";
 import { pct } from "../../lib/format";
-import { genesisTag, numeral } from "../../lib/kings";
+import { genesisTag, kingName } from "../../lib/kings";
 import { roundFacts, roundLabel, roundSlug } from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import type { Quant } from "../../types/feed";
@@ -41,7 +41,7 @@ export function RoundTabs() {
               <IngotMark metal={on ? "brass" : "silver"} />
               {roundLabel(q)}
             </span>
-            <span className="round-tab-king">{f.king ? fill(t.king, { king: numeral(f.king.name, q) }) : t.noKing}</span>
+            <span className="round-tab-king">{f.king ? kingName(f.king.name, q) : t.noKing}</span>
             <span className="round-tab-line">
               {f.king ? fill(t.gain, { gain: pct(f.king.gain), genesis: genesisTag(q) }) : fill(t.fresh, { genesis: genesisTag(q) })}
             </span>

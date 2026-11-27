@@ -1,6 +1,6 @@
 import page from "../../content/page.json";
 import { hubUrl, until } from "../../lib/format";
-import { numeral } from "../../lib/kings";
+import { kingName } from "../../lib/kings";
 import { earningSlots } from "../../lib/reign";
 import { roundShort } from "../../lib/rounds";
 import { fill } from "../../lib/text";
@@ -30,7 +30,7 @@ export function EarningSlots({ feed, round, now }: { feed: FeedState; round: Qua
             <li key={key} className={`slot${marked ? " newest" : ""}`}>
               <div className="slot-top">
                 <a className="slot-n" href={hubUrl(k.hf_repo)} target="_blank" rel="noopener" title={k.name}>
-                  {numeral(k.name)}
+                  {kingName(k.name)}
                 </a>
                 <span className="num muted slot-share">{Math.round(k.weight * 100)}%</span>
               </div>

@@ -156,6 +156,8 @@ export interface BenchRun {
   model: string;
   score: number | null;
   samples: number | null;
+  // tasks finished so far, while it runs
+  completed?: number | null;
   status: "complete" | "running" | "failed" | "stopped";
   protocol: BenchProtocol | null;
   evaluated_at: string | null;
