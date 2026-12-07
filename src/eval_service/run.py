@@ -451,7 +451,8 @@ class Prefetch:
 def load_tokenizer(model_dir: Path) -> Any:
     from transformers import AutoTokenizer  # the GPU box's, like torch
 
-    return AutoTokenizer.from_pretrained(model_dir)
+    compat = model_dir / "tokenizer-compat"
+    return AutoTokenizer.from_pretrained(compat if compat.is_dir() else model_dir)
 
 
 def _render(
