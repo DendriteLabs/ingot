@@ -65,12 +65,6 @@ export function chapterAt(chapters: Chapter[], t: number): number {
 // when a round opened: its genesis's time, in ms
 export const roundStart = (kings: { crowned_at: string }[]) => (kings.length ? Date.parse(kings[0].crowned_at) : null);
 
-// figures name their dataset once the site has had more than one
-export const named = (datasets: Dataset[] | undefined) => (datasets?.length ?? 0) > 1;
-
-// a dataset inside a sentence ("on dataset v8"), and its version alone ("v8")
-export const datasetWords = (d: Dataset) => d.name.charAt(0).toLowerCase() + d.name.slice(1);
-export const datasetShort = (d: Dataset) => d.id;
 
 // the newest version, when figures restarted on it somewhere: what the dashboard's notice is about
 export function restartOf(datasets: Dataset[] | undefined): Dataset | null {

@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import page from "../../content/page.json";
 import type { KingRow } from "../../hooks/useKingRows";
 import { useTable, type Column } from "../../hooks/useTable";
-import { datasetShort, type Chapter } from "../../lib/datasets";
 import { hubUrl, int, kl, pct, signed } from "../../lib/format";
 import { baselineOf, numeral, roundOf } from "../../lib/kings";
 import { fill } from "../../lib/text";
@@ -18,7 +17,6 @@ const SORTS: Column<KingRow>[] = [
   { key: "uid", value: (r) => r.uid, first: "asc" },
   { key: "kl", value: (r) => r.score, first: "asc" },
   { key: "step", value: (r) => r.step },
-  { key: "dataset", value: (r) => r.chapter },
   { key: "gain", value: (r) => r.gain },
   { key: "bench", value: (r) => (r.bench && r.bench.done === r.bench.total ? r.bench.sum : null) },
   { key: "downloads", value: (r) => r.downloads },
@@ -35,14 +33,11 @@ interface Props {
   recommended: string | null;
   versus: string;
   top: number;
-  // the round's dataset chapters; with more than one each row says which dataset its duel was on
-  chapters?: Chapter[];
 }
 
-export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", recommended, versus, top, chapters = [] }: Props) {
+export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", recommended, versus, top }: Props) {
   const t = useTable(rows, { columns: SORTS, search, initial: { key: "king", dir: "desc" }, pageSize: 10 });
   const genesis = baselineOf(rows[0] ? roundOf(rows[0]) : undefined);
-  const chaptered = chapters.length > 1;
   const cols = useMemo<HeadCol[]>(
     () => [
       { key: "king", label: "King", sortable: true },
@@ -51,7 +46,6 @@ export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", re
       { key: "hotkey", label: "Hotkey" },
       { key: "kl", label: "KL", sortable: true, right: true, title: "KL to the original in the duel that crowned it; lower is closer" },
       { key: "step", label: "Step", sortable: true, right: true, title: "How much lower its KL was than the king it beat" },
-      ...(chaptered ? [{ key: "dataset", label: page.dataset.column, sortable: true, title: page.dataset.columnTitle }] : []),
       {
         key: "gain",
         label: fill(page.gain.short, { genesis }),
@@ -62,7 +56,7 @@ export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", re
       { key: "bench", label: "Bench", sortable: true, right: true, title: `Benchmarks at or above ${versus} · points over it in total` },
       { key: "downloads", label: "Downloads", sortable: true, right: true },
     ],
-    [versus, genesis, chaptered],
+    [versus, genesis],
   );
 
   return (
@@ -98,7 +92,6 @@ export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", re
                   </td>
                   <td className="r num">{kl(r.score)}</td>
                   <td className="r num">{r.step != null ? pct(r.step, 2) : "—"}</td>
-                  {chaptered ? <td className="soft num">{chapters[r.chapter] ? datasetShort(chapters[r.chapter].dataset) : "—"}</td> : null}
                   <td className="r num">
                     <span className="gain-cell">
                       <span className={`bar${r.name === reigning ? " king" : ""}`}>

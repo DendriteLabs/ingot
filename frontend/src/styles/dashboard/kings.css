@@ -101,3 +101,10 @@
 .slot.open.current {
   border-color: var(--accent);
 }
+/* why nobody is paid in an empty slot */
+.slot-why {
+  display: block;
+  margin-top: var(--s-1);
+  font-size: 11px;
+  opacity: 0.8;
+}

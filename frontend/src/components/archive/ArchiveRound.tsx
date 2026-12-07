@@ -106,7 +106,6 @@ export function ArchiveRound({ closed }: { closed: ClosedRound }) {
           crown={a.final}
           recommended={null}
           versus={model.rounds[q].versus}
-          chapters={chapters}
           top={Math.max(1, ...rows.map((r) => r.gain))}
         />
       </Section>

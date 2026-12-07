@@ -3,7 +3,6 @@ import page from "../../content/page.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useNow } from "../../hooks/useNow";
 import { useRound } from "../../hooks/useRound";
-import { datasetWords } from "../../lib/datasets";
 import { ago, hubUrl, pct } from "../../lib/format";
 import { baselineOf, kingName, numeral } from "../../lib/kings";
 import { roundFacts, roundLabel, roundSlug } from "../../lib/rounds";
@@ -12,12 +11,10 @@ import type { Quant } from "../../types/feed";
 
 const t = page.roundTabs;
 const B = page.kings.beat;
-const D = page.dataset;
 
 // the dashboard's head: the open competitions as tabs, and under them the picked one in three figures, the king to
-// beat, how far it has come and what takes its crown. A competition that started again on a new dataset names it
-// with the figure. A pick switches every section below. Before the feed the same
-// shapes hold the space
+// beat, how far it has come and what takes its crown. A pick switches every section
+// below. Before the feed the same shapes hold the space
 export function RoundHead() {
   const now = useNow();
   const { state } = useFeed();
@@ -41,7 +38,6 @@ export function RoundHead() {
   const f = roundFacts(feed, round);
   const king = f.king;
   const margin = +(f.margin * 100).toFixed(2);
-  const on = f.standing?.dataset ? datasetWords(f.standing.dataset) : null;
   const teacher = fill(t.teacher, { teacher: f.teacher.split("/").pop() ?? f.teacher });
   return (
     <div className="round-head">
@@ -67,7 +63,7 @@ export function RoundHead() {
                   {r.king ? (
                     <>
                       {fill(t.king, { king: numeral(r.king.name, q) })} ·{" "}
-                      {r.standing?.dataset ? fill(D.tabGain, { gain, dataset: datasetWords(r.standing.dataset) }) : fill(t.tabGain, { gain })}
+                      {fill(t.tabGain, { gain })}
                     </>
                   ) : (
                     t.noKing
@@ -96,7 +92,7 @@ export function RoundHead() {
           <dt title={fill(page.gain.title, { genesis: baselineOf(round) })}>{fill(page.gain.label, { genesis: baselineOf(round) })}</dt>
           <dd className="beat-gain">{f.standing ? pct(f.standing.gain) : "—"}</dd>
           <dd className="beat-meta">
-            {!king ? B.genesisGain : on ? fill(D.on, { dataset: on }) : page.gain.note} · {teacher}
+            {king ? `${page.gain.note} · ${teacher}` : teacher}
           </dd>
         </div>
         <div>

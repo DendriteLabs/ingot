@@ -11,7 +11,8 @@
   gap: var(--s-1);
 }
 .round-tab {
-  flex: 0 1 280px;
+  /* the open competitions share the row equally */
+  flex: 1 1 0;
   display: grid;
   align-content: center;
   gap: var(--s-1);
@@ -158,37 +159,4 @@
   .beat.waiting {
     height: 230px;
   }
-}
-
-
-/* a line over the dashboard about a change miners should know of; it can be closed */
-.notice {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  margin-top: var(--s-5);
-  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
-  border-left: 2px solid var(--accent);
-  background: var(--panel);
-  font-size: var(--t-small);
-  color: var(--fg-2);
-}
-.notice p {
-  flex: 1;
-  margin: 0;
-}
-.notice-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--hit);
-  height: var(--hit);
-  margin: -6px 0;
-  color: var(--muted);
-}
-.notice-close:hover {
-  color: var(--fg);
-}
-.notice + .round-head {
-  margin-top: var(--s-4);
 }

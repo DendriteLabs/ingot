@@ -2,7 +2,6 @@
 
 import type { FeedState, King, Quant } from "../types/feed";
 import { kl, pct } from "./format";
-import { datasetWords } from "./datasets";
 import { baselineOf, numeral, roundOf, standingOf, withGains } from "./kings";
 
 // a round's reigning king when a round is named, else the feed's king (the start page's round)
@@ -17,8 +16,6 @@ export function statusParts(feed: FeedState, round?: Quant) {
     crowned: current?.submission_id != null,
     kl: kl(standing ? standing.kl : current?.score),
     gain: standing ? pct(standing.gain) : current ? pct(0) : null,
-    // the dataset the figure is on, where the round has started again on one
-    dataset: standing?.dataset ? datasetWords(standing.dataset) : null,
     genesis: baselineOf(q),
   };
 }

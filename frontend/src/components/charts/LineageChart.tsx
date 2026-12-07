@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import uPlot from "uplot";
 import page from "../../content/page.json";
 import { useTheme } from "../../hooks/useTheme";
-import { datasetWords, type Chapter } from "../../lib/datasets";
+import type { Chapter } from "../../lib/datasets";
 import { kl, pct, stamp } from "../../lib/format";
 import { baselineOf, kingName, numeral, roundOf, type RankedKing } from "../../lib/kings";
 import { kingAt, lineage, type Metric } from "../../lib/lineage";
@@ -28,8 +28,6 @@ interface Props {
   only?: number;
   // the share of the king's KL a challenger must be lower by, for the line that marks what takes the crown
   margin?: number | null;
-  // the site names datasets: the chart says which one its figures are on, whatever the round's chapters
-  named?: boolean;
   // a quiet line under the chart, where the chapters before this one are
   below?: ReactNode;
 }
@@ -51,13 +49,14 @@ function readingOf(line: ReturnType<typeof lineage>, kings: RankedKing[], metric
   return {
     when: t != null ? when(t) : "—",
     king: reigning ? kingName(reigning.name, roundOf(reigning)) : null,
+    genesis: reigning?.name === "GENESIS",
     kingValue: `${value(metric, line.king[at])}${on}`,
     challenger:
       point?.kind === "challenger" ? `uid ${point.uid ?? "?"} lost · ${value(metric, line.challengers[at])}` : page.kings.challengers,
   };
 }
 
-export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS, only, margin = null, named = false, below }: Props) {
+export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS, only, margin = null, below }: Props) {
   const { theme } = useTheme();
   const [metric, setMetric] = useState<Metric>("gain");
   const [range, setRange] = useState<Range>("all");
@@ -66,8 +65,8 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
   const [free, setFree] = useState<{ x: number; y: number; left: number; top: number } | null>(null);
 
   const chapter = only ?? Math.max(0, chapters.length - 1);
-  const dataset = named || chapters.length > 1 ? (chapters[chapter]?.dataset ?? null) : null;
-  const on = dataset ? ` ${fill(D.on, { dataset: datasetWords(dataset) })}` : "";
+  const dataset = chapters.length > 1 ? (chapters[chapter]?.dataset ?? null) : null;
+  const on = "";
   // the kings the chart can name: a closed chapter's own, else all of the round's
   const own = useMemo(() => (only == null ? kings : kings.filter((k) => k.chapter <= only)), [kings, only]);
   const crownedYet = kings.some((k) => k.submission_id);
@@ -105,8 +104,8 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
         line.target != null
           ? { at: line.target, text: fill(crownedYet ? D.chartTarget : page.kings.noKingTarget, { value: value(metric, line.target) }) }
           : null,
-      start: opening && dataset ? fill(D.chartOpening, { king: numeral(opening.label), dataset: datasetWords(dataset) }) : null,
-      none: !open || line.crowned ? null : !crownedYet ? page.kings.noKing : opening && dataset ? fill(D.chartNone, { dataset: datasetWords(dataset) }) : null,
+      start: opening && dataset ? fill(D.chartOpening, { king: numeral(opening.label) }) : null,
+      none: !open || line.crowned ? null : !crownedYet ? page.kings.noKing : opening && dataset ? D.chartNone : null,
     }),
     [line, metric, opening, dataset, open, crownedYet],
   );
@@ -233,7 +232,8 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
     <>
       <button type="button" tabIndex={live ? undefined : -1} aria-pressed={shown[0]} onClick={() => setShown(([a, b]) => [!a, b])}>
         <span className="swatch-line" aria-hidden="true" />
-        King {r.king ? <b>{r.king}</b> : null} {r.kingValue}
+        {r.genesis ? null : "King "}
+        {r.king ? <b>{r.king}</b> : null} {r.kingValue}
       </button>
       <button type="button" tabIndex={live ? undefined : -1} aria-pressed={shown[1]} onClick={() => setShown(([a, b]) => [a, !b])}>
         <span className="swatch-dot" aria-hidden="true" />
@@ -242,7 +242,7 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
       {pointed ? <span className="when">{r.when}</span> : null}
     </>
   );
-  const note = opening && dataset ? ` ${fill(D.chartNote, { dataset: datasetWords(dataset) })}` : "";
+  const note = opening && dataset ? ` ${D.chartNote}` : "";
   const genesis = baselineOf(kings[0] ? roundOf(kings[0]) : undefined);
 
   return (
@@ -282,10 +282,11 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
               onFree={setFree}
               label={`Kings' ${metric === "gain" ? `KL below ${genesis}` : "KL"} over time`}
             />
-            {/* off a point: what the axes say at the pointer, on a chip that rides the cursor's line */}
-            {free && idx == null ? (
+            {/* off a point: the line's own value at the pointer's time, on a chip that rides the cursor's line;
+                never a value the line does not hold */}
+            {free && idx == null && at != null ? (
               <span className="chart-chip num" style={{ left: free.left }} aria-hidden="true">
-                {value(metric, free.y)}
+                {value(metric, line.king[at])}
               </span>
             ) : null}
           </div>

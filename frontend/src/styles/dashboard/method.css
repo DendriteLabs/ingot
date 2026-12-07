@@ -1,7 +1,7 @@
-/* Method: three steps joined by a line, on a panel; its notes a row of definitions at the panel's foot. */
+/* Method: three steps joined by a line, on a panel; its links a row at the panel's foot. */
 .method-panel {
   margin-top: var(--s-5);
-  padding: var(--s-6) var(--s-5) var(--s-5);
+  padding: var(--s-5);
   background: var(--panel);
 }
 .method {
@@ -55,30 +55,16 @@
   letter-spacing: -0.01em;
   color: var(--fg);
 }
-.method p:not(.method-key) {
-  margin-top: var(--s-2);
-  font-size: 15px;
-  color: var(--fg-2);
-}
-.method-notes {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--s-4) var(--s-6);
-  margin: var(--s-6) 0 0;
-  padding-top: var(--s-5);
+/* where to read on: one quiet row of links at the panel's foot */
+.method-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  margin-top: var(--s-5);
+  padding-top: var(--s-4);
   border-top: 1px solid var(--line);
   font-size: var(--t-small);
-}
-.method-notes dt {
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
-}
-.method-notes dd {
-  margin: var(--s-1) 0 0;
-  color: var(--fg-2);
 }
 @media (max-width: 960px) {
   .method {
@@ -102,12 +88,6 @@
   }
   .method-key {
     margin-top: 0;
-  }
-  .method-notes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .method-notes .wide {
-    grid-column: 1 / -1;
   }
   .method-panel {
     padding: var(--s-5) var(--s-4) var(--s-4);

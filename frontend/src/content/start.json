@@ -19,11 +19,10 @@
     "writing": "Casting",
     "genesisNote": "the round's start",
     "gain": "{gain} lower KL than genesis, on eval samples",
-    "gainOn": "{gain} lower KL than genesis, on {dataset}",
     "era": "Kings {first}–{last}",
     "eraOne": "King {first}",
-    "eraNote": "crowned on {was} · {gain} lower KL than genesis on {dataset}",
-    "eraKey": "Kings on {was}",
+    "eraNote": "crowned before the restart · {gain} lower KL than genesis on the new samples",
+    "eraKey": "Kings before the restart",
     "mould": "Next king",
     "mouldNote": "{margin}% lower KL takes the crown",
     "mouldHref": "/dashboard#method",
@@ -34,7 +33,8 @@
     "originalNote": "54.7 GB",
     "replay": "Replay the casting",
     "now": "now",
-    "waiting": "No king yet: genesis reigns · {margin}% lower KL takes the crown · open since {from}"
+    "waiting": "No king yet: genesis reigns · {margin}% lower KL takes the crown · open since {from}",
+    "sinceKey": "Kings since"
   },
   "sections": [
     {
@@ -93,6 +93,7 @@
       "aa": {
         "label": "AA Intelligence Index",
         "note": "King {king} · the original scores {teacher} · our estimate",
+        "waiting": "No king benchmarked since the restart · the original scores {teacher}",
         "href": "#benchmarks",
         "none": "Not estimated for {model}"
       }

@@ -17,13 +17,64 @@
       "bits": "1.75-bit",
       "tokenDemo": true,
       "gb": 5.95,
-      "originalGb": 54.66
+      "originalGb": 54.66,
+      "announced": {
+        "margin": 0.015,
+        "share": 0.3333333333,
+        "slots": 1
+      },
+      "mix": [
+        [
+          "policy_tool_use",
+          220
+        ],
+        [
+          "function_calling",
+          140
+        ],
+        [
+          "terminal",
+          100
+        ],
+        [
+          "long_context",
+          60
+        ],
+        [
+          "reasoning",
+          60
+        ],
+        [
+          "science_hard",
+          60
+        ],
+        [
+          "instruction_following",
+          40
+        ],
+        [
+          "knowledge",
+          40
+        ],
+        [
+          "swe",
+          40
+        ],
+        [
+          "math",
+          20
+        ],
+        [
+          "date_time",
+          20
+        ]
+      ]
     },
     "q2_9b": {
       "label": "9B 1.75-bit",
       "short": "9B",
       "slug": "9b",
-      "open": false,
+      "open": true,
       "start": false,
       "genesis": "Bonsai 2 9B",
       "baseline": "Bonsai 2 9B",
@@ -35,13 +86,68 @@
       "ladder": "/data/kl-ladder-qwen35_9b.json",
       "bits": "1.75-bit",
       "gb": 2.42,
-      "originalGb": 17.92
+      "originalGb": 17.92,
+      "announced": {
+        "margin": 0.03,
+        "share": 0.3333333333,
+        "slots": 1
+      },
+      "mix": [
+        [
+          "function_calling",
+          308
+        ],
+        [
+          "policy_tool_use",
+          220
+        ],
+        [
+          "instruction_following",
+          176
+        ],
+        [
+          "long_context",
+          176
+        ],
+        [
+          "knowledge",
+          154
+        ],
+        [
+          "math",
+          154
+        ],
+        [
+          "reasoning",
+          132
+        ],
+        [
+          "terminal",
+          132
+        ],
+        [
+          "science_hard",
+          88
+        ],
+        [
+          "swe",
+          88
+        ],
+        [
+          "date_time",
+          88
+        ],
+        [
+          "competitive_coding",
+          44
+        ]
+      ]
     },
     "q2_35b": {
       "label": "35B 2.6-bit",
       "short": "35B",
       "slug": "35b",
-      "open": false,
+      "open": true,
       "start": false,
       "genesis": "",
       "versus": "Genesis 35B",
@@ -54,7 +160,61 @@
       "serveFlags": "--spec-type ngram-mod",
       "genesisFile": "Ingot-genesis-35B-Q2.gguf",
       "gb": 18.06,
-      "originalGb": 113.65
+      "originalGb": 113.65,
+      "opens": "2026-12-07T00:00:00+00:00",
+      "announced": {
+        "margin": 0.06,
+        "share": 0.3333333333,
+        "slots": 1,
+        "label": "35B-Q2",
+        "genesisRepo": "dendriteholdings/Ingot-genesis-35B-Q2"
+      },
+      "mix": [
+        [
+          "policy_tool_use",
+          200
+        ],
+        [
+          "function_calling",
+          140
+        ],
+        [
+          "terminal",
+          80
+        ],
+        [
+          "long_context",
+          80
+        ],
+        [
+          "instruction_following",
+          80
+        ],
+        [
+          "reasoning",
+          60
+        ],
+        [
+          "swe",
+          40
+        ],
+        [
+          "knowledge",
+          40
+        ],
+        [
+          "science_hard",
+          40
+        ],
+        [
+          "math",
+          20
+        ],
+        [
+          "date_time",
+          20
+        ]
+      ]
     },
     "fp8": {
       "label": "27B 8-bit",

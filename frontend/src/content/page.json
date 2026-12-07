@@ -79,22 +79,21 @@
     "figDistance": "Distance to the original",
     "captionDistance": "KL to {teacher} on 236 agent steps held out from the eval (150 SWE-bench Multilingual, 86 Terminal-Bench 2.1). A king joins the line once it is measured; the genesis stands in until then.",
     "earningRounds": "{n} newest kings per competition · {share} each · {days} days",
-    "burns": "no king yet: its share burns",
+    "burns": "no king earning",
     "beat": {
       "label": "King to beat",
       "meta": "uid {uid} · crowned {ago}",
-      "genesis": "No king yet: the genesis holds the round",
+      "genesis": "No king yet.",
       "win": "To take the crown",
       "need": "{margin}% lower KL",
-      "how": "How to participate",
-      "genesisGain": "no king yet · genesis reigns"
+      "how": "How to participate"
     },
     "earningOne": "the newest king of each competition · {share} each · {days} days",
-    "noKing": "No king crowned yet: genesis reigns",
+    "noKing": "No king crowned yet.",
     "noKingTarget": "beats genesis: {value}",
-    "payEnded": "its {days} days of pay ended {date} UTC",
-    "payStopped": "not paid now",
-    "shareBurns": "the share burns until a new king"
+    "payEnded": "King {king}'s {days} days ended {date}",
+    "payStopped": "King {king} is not paid now",
+    "noKingYet": "no king yet"
   },
   "duels": {
     "figReg": "Registration cost",
@@ -151,26 +150,24 @@
       {
         "n": "1",
         "title": "Submission",
-        "key": "A GGUF file in the genesis's format",
-        "text": "You submit a GGUF file that needs to be the same format as the genesis and is checked by our validation."
+        "line": "A GGUF in the genesis's format."
       },
       {
         "n": "2",
         "title": "Evaluation",
-        "key": "KL divergence to the original",
-        "text": "Your model is run alongside the unquantized original and we measure its outputs' KL divergence on our {dataset}."
+        "line": "KL divergence to the original, on our {dataset}."
       },
       {
         "n": "3",
         "title": "Crowning",
-        "key": "{margin}% lower KL takes the crown and {share} of the emission for {days} days",
-        "text": "If your KL divergence is lower than the king's by the margin (currently {margin}%), your model becomes the new king and gets {share} of the emission for {days} days."
+        "line": "{margin}% lower KL takes the crown: {share} of the emission for {days} days."
       }
     ],
     "dataset": "dataset",
-    "repo": "Subnet repo",
-    "agents": "Version for agents",
-    "settings": "Settings"
+    "repo": "Repo",
+    "agents": "llms.txt",
+    "settings": "Settings",
+    "datasetLink": "Dataset"
   },
   "footer": "Open models, cast small.",
   "domains": {
@@ -178,7 +175,15 @@
     "terminal": "Terminal",
     "math": "Math",
     "reasoning": "Reasoning",
-    "science": "Science"
+    "science": "Science",
+    "policy_tool_use": "Policy & workflows",
+    "function_calling": "Function calling",
+    "long_context": "Long context",
+    "science_hard": "Science",
+    "instruction_following": "Instructions",
+    "knowledge": "Knowledge",
+    "date_time": "Dates",
+    "competitive_coding": "Contest coding"
   },
   "evalPage": {
     "setup": {
@@ -318,30 +323,24 @@
     "freshNote": "{margin}% lower KL than genesis takes the crown"
   },
   "dataset": {
-    "on": "on {dataset}",
-    "tabGain": "{gain} lower KL on {dataset}",
-    "liveLine": "KL {kl} · {gain} lower KL than {genesis} on {dataset} · {n} kings",
-    "column": "Dataset",
-    "columnTitle": "The dataset version the duel that crowned it drew its samples from; the chained figure compares within one version",
-    "notice": "{name} is live: evals draw from new samples. Figures restart from the {short} baseline.",
-    "noticeLink": "Method",
-    "dismiss": "Dismiss this notice",
-    "method": "Dataset",
-    "methodText": "The eval dataset is versioned, and figures compare within one version only. The current one is {dataset}.",
-    "chartNote": "The line starts where the reigning king stood when {dataset} took over, measured on its samples; figures compare within one dataset only.",
-    "chartOpening": "King {king} at the start of {dataset}",
-    "chartNone": "No king crowned on {dataset} yet",
+    "chartNote": "The line starts where the reigning king stood when the eval dataset was replaced, measured on the new samples; figures compare within one dataset only.",
+    "chartOpening": "King {king} at the restart",
+    "chartNone": "No king crowned since the restart yet",
     "chartTarget": "takes the crown: {value}",
-    "earlier": "Earlier kings, on {dataset} →",
-    "chapter": "{label} · {dataset}",
-    "chapterLine": "{n} kings · {gain} on its own samples",
-    "chapterClosed": "Closed {date}, when {next} took over. Figures here are on {dataset}'s samples and do not compare with the live ones.",
-    "chapterGain": "Lower KL than {genesis}, on {dataset}",
+    "earlier": "Earlier kings →",
+    "chapter": "{label} · before {date}",
+    "chapterLine": "{n} kings · {gain} on the earlier samples",
+    "chapterClosed": "Closed {date}, when the eval dataset was replaced. Figures here are on the earlier samples and do not compare with the live ones.",
+    "chapterGain": "Lower KL than {genesis}, on the earlier samples",
     "barTrue": "bar: the whole way from {genesis} to the original",
     "barZoom": "bar: the first {span}% of the way to the original",
     "barZoomTitle": "The bar is the first {span}% of the way from {genesis} to the original; the strip shows that part on the whole way.",
     "barEnd": "{span}% of the way",
-    "barEndNote": "the original is past the end of this bar"
+    "barEndNote": "the original is past the end of this bar",
+    "mix": "What the eval draws",
+    "mixNone": "No duel on the new dataset yet",
+    "mixNote": "{n} samples per eval, by domain",
+    "mixCaption": "The domains this competition's evals draw their samples from, with how many per eval. Once a king is crowned on the new dataset, its duel's KL per domain is shown here."
   },
   "loading": {
     "slow": "Still loading…",

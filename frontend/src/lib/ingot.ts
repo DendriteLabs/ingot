@@ -4,7 +4,7 @@
 // The slices, the bar's blocks, the view and the pointer.
 
 import type { Dataset, King, Quant } from "../types/feed";
-import { chaptersOf, datasetWords, named, roundStart } from "./datasets";
+import { chaptersOf, roundStart } from "./datasets";
 import { numeral, roundOf, withGains } from "./kings";
 
 export interface Slice {
@@ -16,11 +16,9 @@ export interface Slice {
   // how much lower its KL is than genesis, chained duel by duel, in %
   gain: number;
   evalId: number | null;
-  // the dataset its gain is on, in words, where the round has more than one chapter
-  on?: string;
   // one slice for all the kings of a closed dataset chapter: their gain is inside the next chapter's starting point,
   // so they are cast together, as far as the last of them stands on the next dataset
-  era?: { was: string; first: string; last: string; kings: number };
+  era?: { first: string; last: string; kings: number };
 }
 
 // a round's kings from its genesis on: the live round, the last king's, unless another is asked for. In a round that
@@ -31,7 +29,6 @@ export function slicesOf(kings: King[], round?: Quant, datasets?: Dataset[]): Sl
   const ranked = withGains(kings, live, datasets);
   const chapters = chaptersOf(datasets, live, roundStart(ranked));
   const newest = Math.max(0, chapters.length - 1);
-  const on = named(datasets) && chapters[newest] ? datasetWords(chapters[newest].dataset) : undefined;
   const slice = (k: (typeof ranked)[number]): Slice => ({
     name: k.name,
     numeral: numeral(k.name, live),
@@ -39,7 +36,6 @@ export function slicesOf(kings: King[], round?: Quant, datasets?: Dataset[]): Sl
     at: Date.parse(k.crowned_at),
     gain: k.gain,
     evalId: k.eval_id,
-    on,
   });
   const out = ranked.filter((k) => !k.submission_id || k.chapter === newest).map(slice);
   for (let c = newest - 1; c >= 0; c--) {
@@ -54,8 +50,7 @@ export function slicesOf(kings: King[], round?: Quant, datasets?: Dataset[]): Sl
       at: next.from,
       gain: 100 * (1 - next.base.rel),
       evalId: null,
-      on: datasetWords(next.dataset),
-      era: { was: datasetWords(chapters[c].dataset), first, last, kings: own.length },
+      era: { first, last, kings: own.length },
     };
     // after the genesis, before every slice already placed: the chapters are walked newest first
     const at = out.findIndex((x) => !x.genesis);

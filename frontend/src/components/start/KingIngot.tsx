@@ -269,11 +269,11 @@ export function KingIngot({
             <span key={k}>
               <i className={(k === "king" && closedAt) || (k === "era" && !closedAt) ? "king silver" : k === "era" ? "king" : k} />
               {k === "era"
-                ? fill(start.ingot.eraKey, { was: era?.era?.was ?? "" })
+                ? start.ingot.eraKey
                 : k === "original" && span < 100
                   ? // a zoomed bar's outline ends short of the original
                     fill(page.dataset.barEnd, { span })
-                  : `${start.ingot.legend[k]}${k === "king" && era?.on ? ` ${fill(page.dataset.on, { dataset: era.on })}` : ""}`}
+                  : k === "king" && era ? start.ingot.sinceKey : start.ingot.legend[k]}
             </span>
           ))}
         </span>

@@ -11,8 +11,8 @@ export interface EarningSlot {
   key: string;
   round: Quant | null;
   king: ReignRow | null;
-  // the slot's king when it is not paid: the competition's i-th newest crowned king, whose pay has ended (a king
-  // is paid for reign_days from its coronation) or whose uid changed hands; null while the genesis holds the place
+  // why nobody is paid in the slot: the competition's i-th newest crowned king, whose pay has ended (a king is paid
+  // for reign_days from its coronation) or whose uid changed hands; null while the genesis holds the place
   unpaid: King | null;
 }
 

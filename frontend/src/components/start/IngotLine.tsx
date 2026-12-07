@@ -75,7 +75,7 @@ export function IngotLine({
     return (
       <>
         <b>{sliceName(slice)}</b> ·{" "}
-        <span className="ink">{fill(t.eraNote, { was: slice.era.was, gain: pct(slice.gain), dataset: slice.on ?? "" })}</span>
+        <span className="ink">{fill(t.eraNote, { gain: pct(slice.gain) })}</span>
       </>
     );
   return (
@@ -85,7 +85,7 @@ export function IngotLine({
       {slice.genesis ? (
         t.genesisNote
       ) : (
-        <span className="ink">{slice.on ? fill(t.gainOn, { gain: pct(slice.gain), dataset: slice.on }) : fill(t.gain, { gain: pct(slice.gain), genesis })}</span>
+        <span className="ink">{fill(t.gain, { gain: pct(slice.gain), genesis })}</span>
       )}
     </>
   );

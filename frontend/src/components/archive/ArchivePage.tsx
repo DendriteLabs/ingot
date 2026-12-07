@@ -3,8 +3,8 @@ import model from "../../content/model.json";
 import page from "../../content/page.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useHashScroll } from "../../hooks/useHashScroll";
-import { datasetWords } from "../../lib/datasets";
 import { closedChapters, closedRounds } from "../../lib/rounds";
+import { day } from "../../lib/format";
 import { fill } from "../../lib/text";
 import type { Quant } from "../../types/feed";
 import { SectionIndex } from "../shell/SectionIndex";
@@ -32,7 +32,7 @@ export function ArchivePage({ round }: { round: string | null }) {
       <div className="shell">
         <SectionIndex
           items={SECTIONS.filter((s) => s.id !== "bar")}
-          note={`${fill(page.dataset.chapter, { label: labelOf(chapter.quant), dataset: datasetWords(chapter.dataset) })} · ${a.note}`}
+          note={`${fill(page.dataset.chapter, { label: labelOf(chapter.quant), date: day(Date.parse(chapter.closed)) })} · ${a.note}`}
         />
         <main id="main">
           <ArchiveChapter closed={chapter} />

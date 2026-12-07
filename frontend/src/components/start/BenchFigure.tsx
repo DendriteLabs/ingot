@@ -21,7 +21,7 @@ const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eig
 // a round's benchmark scores: the original, genesis and a king to pick, on one scale per benchmark
 export function BenchFigure({ round }: { round: BenchRound }) {
   const { noise, bench } = useFeed();
-  const { kings, runs, recommended, spec } = useModel(round);
+  const { benchKings: kings, runs, recommended, spec } = useModel(round);
   const [pick, setPick] = useState<string | null>(null);
   const picked = pick ?? recommended?.name ?? null;
   const { options, rows } = useBenchRows(runs, kings, picked, noise.data ?? {}, spec);

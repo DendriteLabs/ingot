@@ -1,7 +1,6 @@
 import page from "../../content/page.json";
 import { day } from "../../lib/format";
 import { numeral } from "../../lib/kings";
-import { datasetWords } from "../../lib/datasets";
 import { pct } from "../../lib/format";
 import { closedChapters, closedRounds, crownedIn, openRounds, roundLabel, roundSlug, roundSpans } from "../../lib/rounds";
 import { statusParts } from "../../lib/status";
@@ -56,13 +55,7 @@ export function RoundPop({
                 <span className="round-pop-tag on">{m.liveTag}</span>
                 <span className="round-pop-line">
                   {kings || !from
-                    ? fill(s.dataset ? page.dataset.liveLine : m.liveLine, {
-                        kl: s.kl,
-                        gain: s.gain ?? "—",
-                        genesis: s.genesis,
-                        n: kings,
-                        dataset: s.dataset ?? "",
-                      })
+                    ? fill(m.liveLine, { kl: s.kl, gain: s.gain ?? "—", genesis: s.genesis, n: kings })
                     : fill(m.liveFresh, { from: day(Date.parse(from)) })}
                 </span>
               </a>
@@ -79,7 +72,7 @@ export function RoundPop({
                 <a href={`/archive/${c.slug}`} onClick={onPick} aria-current={viewing === c.slug ? "page" : undefined}>
                   <span className="round-pop-name">
                     <RoundMark state="closed" />
-                    {fill(page.dataset.chapter, { label: roundLabel(c.quant), dataset: datasetWords(c.dataset) })}
+                    {fill(page.dataset.chapter, { label: roundLabel(c.quant), date: day(Date.parse(c.closed)) })}
                   </span>
                   <span className="round-pop-tag">{fill(m.ended, { date: day(Date.parse(c.closed)) })}</span>
                   <span className="round-pop-line">{fill(page.dataset.chapterLine, { n: c.kings, gain: c.gain != null ? pct(c.gain) : "—" })}</span>

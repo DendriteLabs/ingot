@@ -3,7 +3,6 @@ import page from "../../content/page.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useKingRows } from "../../hooks/useKingRows";
 import { useNow } from "../../hooks/useNow";
-import { datasetWords } from "../../lib/datasets";
 import { day, hubUrl, pct, stamp } from "../../lib/format";
 import { baselineOf, numeral } from "../../lib/kings";
 import { roundSlug, type ClosedChapter } from "../../lib/rounds";
@@ -27,7 +26,6 @@ export function ArchiveChapter({ closed }: { closed: ClosedChapter }) {
   const { kings, rows, chapters } = useKingRows(q);
   const own = rows.filter((r) => r.chapter <= closed.chapter);
   const king = own.at(-1) ?? null;
-  const words = datasetWords(closed.dataset);
 
   const items: Stat[] = king
     ? [
@@ -41,7 +39,7 @@ export function ArchiveChapter({ closed }: { closed: ClosedChapter }) {
           note: fill(a.stats.kingNote, { uid: king.uid ?? "?", date: stamp(king.crowned_at) }),
         },
         { label: a.stats.count, value: closed.kings, note: closed.from ? fill(a.stats.lastedNote, { from: day(Date.parse(closed.from)), to: day(Date.parse(closed.closed)) }) : undefined },
-        { label: fill(D.chapterGain, { genesis: baselineOf(q), dataset: words }), value: closed.gain != null ? pct(closed.gain) : "—", note: page.gain.note },
+        { label: fill(D.chapterGain, { genesis: baselineOf(q) }), value: closed.gain != null ? pct(closed.gain) : "—", note: page.gain.note },
       ]
     : [];
 
@@ -49,12 +47,12 @@ export function ArchiveChapter({ closed }: { closed: ClosedChapter }) {
     <>
       <Section
         id="round"
-        meta={{ ...meta("round"), title: fill(D.chapter, { label: model.rounds[q].label, dataset: words }) }}
+        meta={{ ...meta("round"), title: fill(D.chapter, { label: model.rounds[q].label, date: day(Date.parse(closed.closed)) }) }}
         headline={
           <>
             <p className="round-closed">
               <span className="round-pop-tag">{a.closed}</span>
-              <span>{fill(D.chapterClosed, { date: day(Date.parse(closed.closed)), next: datasetWords(closed.next), dataset: words })}</span>
+              <span>{fill(D.chapterClosed, { date: day(Date.parse(closed.closed)) })}</span>
               <a className="link" href={`${page.links.dashboard}?round=${roundSlug(q)}`}>
                 {a.toLive}
               </a>

@@ -2,7 +2,7 @@
 
 import model from "../content/model.json";
 import type { Dataset, King, Quant } from "../types/feed";
-import { chapterAt, chaptersOf, named, roundStart, type Chapter } from "./datasets";
+import { chapterAt, chaptersOf, roundStart, type Chapter } from "./datasets";
 
 type RoundSpec = { family: string; quant: string };
 const ROUNDS = Object.entries(model.rounds) as [Quant, RoundSpec][];
@@ -84,8 +84,6 @@ export interface Standing {
   // the reigning king's KL below genesis on the dataset live now, in %, and that KL where one measurement gives it
   gain: number;
   kl: number | null;
-  // the dataset the figure is on, once the site has had more than one; else the figure needs no name
-  dataset: Dataset | null;
   // the chapter before: its dataset and where its figure stood when it closed
   previous: { dataset: Dataset; gain: number } | null;
 }
@@ -101,7 +99,6 @@ export function standingOf(ranked: RankedKing[], round: Quant, datasets: Dataset
   return {
     gain: 100 * (1 - relIn(king, chapters, now)),
     kl: king.chapter === now ? king.score : (chapters[now]?.base?.kl ?? king.score),
-    dataset: named(datasets) ? (chapters[now]?.dataset ?? null) : null,
     previous: closing ? { dataset: chapters[before].dataset, gain: 100 * (1 - relIn(closing, chapters, before)) } : null,
   };
 }

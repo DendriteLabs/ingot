@@ -105,3 +105,43 @@
     display: none;
   }
 }
+/* the domains a competition's evals draw, with how many samples each, while no duel on them has a result */
+.mix-note {
+  margin-bottom: var(--s-4);
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--muted);
+}
+.mix {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* read down the first column, then the second: largest first */
+  columns: 2;
+  column-gap: var(--s-7);
+}
+.mix li {
+  break-inside: avoid;
+  margin-bottom: 10px;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 36px;
+  gap: var(--s-4);
+  align-items: center;
+  font-size: 15px;
+  color: var(--fg-2);
+}
+.mix .bar i {
+  background: var(--dot);
+}
+.mix .num {
+  text-align: right;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .mix {
+    columns: 1;
+  }
+  .mix li {
+    grid-template-columns: 130px minmax(0, 1fr) 36px;
+  }
+}

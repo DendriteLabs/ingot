@@ -4,7 +4,6 @@ import start from "../../content/start.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useRound } from "../../hooks/useRound";
 import model from "../../content/model.json";
-import { datasetWords } from "../../lib/datasets";
 import { gb, pct } from "../../lib/format";
 import { baselineOf, numeral } from "../../lib/kings";
 import { roundFacts, roundLabel, roundModel, roundSlug } from "../../lib/rounds";
@@ -14,7 +13,6 @@ import { Loading } from "../ui/Loading";
 import { RoundSwitch } from "./RoundSwitch";
 
 const t = page.roundTabs;
-const D = page.dataset;
 const S = start.switch;
 
 // the open competitions under the hero's words, one card each, and the page's one switch: the picked card is marked
@@ -50,7 +48,6 @@ export function OpenRounds() {
           const f = roundFacts(feed, q);
           const margin = +(f.margin * 100).toFixed(2);
           const size = (model.rounds[q] as { gb?: number }).gb;
-          const on = f.standing?.dataset ? datasetWords(f.standing.dataset) : null;
           const below = fill(t.below, { genesis: baselineOf(q) });
           const picked = q === round;
           return (
@@ -76,7 +73,7 @@ export function OpenRounds() {
                   {!f.king ? <small>{fill(t.freshNote, { margin })}</small> : null}
                   {f.king ? (
                     <small>
-                      {on ? fill(D.on, { dataset: on }) : t.samples} · {fill(t.king, { king: numeral(f.king.name, q) })}
+                      {t.samples} · {fill(t.king, { king: numeral(f.king.name, q) })}
                     </small>
                   ) : null}
                 </span>

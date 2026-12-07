@@ -53,7 +53,9 @@ export function ResultsSection() {
       value: suite?.aa ? <CountUp value={aa ? aa.aa : null} prefix="≈" /> : "—",
       note: suite?.aa ? (
         <a className="link" href={r.round.aa.href}>
-          {fill(r.round.aa.note, { king: recommended && aa ? numeral(recommended.name) : "—", teacher: suite.aa.teacher })}
+          {recommended && aa
+            ? fill(r.round.aa.note, { king: numeral(recommended.name), teacher: suite.aa.teacher })
+            : fill(r.round.aa.waiting, { teacher: suite.aa.teacher })}
         </a>
       ) : (
         fill(r.round.aa.none, { model: name })
