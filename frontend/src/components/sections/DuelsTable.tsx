@@ -21,7 +21,7 @@ const SORTS: Column<StreamEvent>[] = [
   { key: "when", value: (e) => e.at },
   { key: "lead", value: (e) => e.lead },
 ];
-const search = (e: StreamEvent) => [e.uid, e.hotkey, e.king, e.king ? numeral(e.king) : null, e.reason, e.stage ? FAIL[e.stage] : null];
+const search = (e: StreamEvent) => [e.uid, e.hotkey, e.king, e.king ? numeral(e.king, e.round ?? undefined) : null, e.reason, e.stage ? FAIL[e.stage] : null];
 const COLS: HeadCol[] = [
   { key: "when", label: "When", sortable: true },
   { key: "uid", label: "UID" },

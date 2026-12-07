@@ -4,7 +4,7 @@ import { useEvalDoc } from "../../hooks/useEvalDoc";
 import { useHashScroll } from "../../hooks/useHashScroll";
 import { useFeed } from "../../hooks/useFeed";
 import { byDomain, evalLead, hasLayers, leadCurve } from "../../lib/evalDoc";
-import { numeral } from "../../lib/kings";
+import { numeral, roundOf } from "../../lib/kings";
 import { fill } from "../../lib/text";
 import { DomainBars } from "../charts/DomainBars";
 import { LayersChart } from "../charts/LayersChart";
@@ -61,7 +61,8 @@ export function EvalPage({ id }: { id: number }) {
     );
 
   const { needed } = evalLead(doc.eval);
-  const king = numeral(doc.king);
+  const round = roundOf({ quant: doc.quant ?? null, family: doc.family });
+  const king = numeral(doc.king, round);
   const won = !!doc.eval.won;
 
   return (

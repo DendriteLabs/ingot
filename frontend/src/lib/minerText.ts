@@ -5,7 +5,7 @@ import { numeral } from "./kings";
 import type { StreamEvent } from "./stream";
 
 export function describe(e: StreamEvent, margin: number, stages: Record<string, string>) {
-  const king = e.king ? numeral(e.king) : "the king";
+  const king = e.king ? numeral(e.king, e.round ?? undefined) : "the king";
   switch (e.kind) {
     case "crowned":
       return { what: `Took the crown from ${king}`, why: e.lead != null ? `KL ${pct(e.lead, 2)} lower than the king's` : null };

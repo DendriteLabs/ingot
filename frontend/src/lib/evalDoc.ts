@@ -42,6 +42,9 @@ export interface EvalRow {
 
 export interface EvalDoc {
   eval: EvalRow;
+  // the competition the eval was run in
+  family?: string | null;
+  quant?: string | null;
   hotkey: string;
   uid: number | null;
   king: string;

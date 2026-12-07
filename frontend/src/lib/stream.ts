@@ -1,7 +1,8 @@
 // Duels and failures as one stream of events, newest first.
 
-import type { Fail, QueueRow } from "../types/feed";
+import type { Fail, QueueRow, Quant } from "../types/feed";
 import type { DuelRow } from "./duels";
+import { roundOf } from "./kings";
 
 export type EventKind = "crowned" | "lost" | "diverged" | "failed";
 
@@ -12,6 +13,8 @@ export interface StreamEvent {
   uid: number | null;
   hotkey: string | null;
   king: string | null;
+  // the competition's round, for naming its genesis
+  round: Quant | null;
   lead: number | null;
   evalId: number | null;
   stage: Fail["stage"] | null;
@@ -28,6 +31,7 @@ export function stream(duels: DuelRow[], fails: Fail[]): StreamEvent[] {
       uid: d.uid,
       hotkey: d.hotkey,
       king: d.king,
+      round: roundOf({ quant: d.quant ?? null, family: d.family }),
       lead: d.lead,
       evalId: d.id,
       stage: null,
@@ -40,6 +44,7 @@ export function stream(duels: DuelRow[], fails: Fail[]): StreamEvent[] {
     uid: f.uid,
     hotkey: f.hotkey,
     king: null,
+    round: null,
     lead: null,
     evalId: null,
     stage: f.stage,

@@ -1,7 +1,7 @@
 import page from "../../content/page.json";
 import { evalLead, type EvalDoc } from "../../lib/evalDoc";
 import { kl, pct } from "../../lib/format";
-import { numeral } from "../../lib/kings";
+import { numeral, roundOf } from "../../lib/kings";
 import { Hotkey } from "../ui/Hotkey";
 
 const minutes = (a: string | null, b: string | null) => {
@@ -14,7 +14,8 @@ const minutes = (a: string | null, b: string | null) => {
 export function EvalHeadline({ doc }: { doc: EvalDoc }) {
   const e = doc.eval;
   const { lead, needed } = evalLead(e);
-  const king = numeral(doc.king);
+  const round = roundOf({ quant: doc.quant ?? null, family: doc.family });
+  const king = numeral(doc.king, round);
   const won = !!e.won;
   return e.error ? (
     <>
@@ -28,7 +29,7 @@ export function EvalHeadline({ doc }: { doc: EvalDoc }) {
       {won && doc.crowned_as ? (
         <>
           {" "}
-          and became <span className="ink">{numeral(doc.crowned_as)}</span>
+          and became <span className="ink">{numeral(doc.crowned_as, round)}</span>
         </>
       ) : null}
       . KL {kl(e.score_challenger)} against {kl(e.score_king)}
@@ -43,7 +44,8 @@ export function EvalSummary({ doc }: { doc: EvalDoc }) {
   const e = doc.eval;
   const { lead, needed } = evalLead(e);
   const won = !!e.won;
-  const king = numeral(doc.king);
+  const round = roundOf({ quant: doc.quant ?? null, family: doc.family });
+  const king = numeral(doc.king, round);
   return (
     <div className="miner-sum">
       <div>
