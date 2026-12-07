@@ -2,6 +2,7 @@ import { useState, type PointerEvent, type RefObject } from "react";
 import start from "../../content/start.json";
 import { day } from "../../lib/format";
 import type { Slice } from "../../lib/ingot";
+import { sliceName } from "./IngotLine";
 
 interface Props {
   slices: Slice[];
@@ -52,7 +53,7 @@ export function IngotTimeline({ slices, track, last, end, reached, hover, onScru
             key={s.name}
             className={`ingot-tick${s.genesis ? " genesis" : ""}${i === slices.length - 1 ? " reign" : ""}${i >= reached ? " ahead" : ""}${i === hover ? " on" : ""}`}
             style={{ left: pos(s.at) }}
-            title={s.genesis ? s.numeral : `King ${s.numeral}`}
+            title={sliceName(s)}
           />
         ))}
         <i className="ingot-handle" />

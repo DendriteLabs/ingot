@@ -22,7 +22,7 @@ from loguru import logger as log
 
 from common import db, models
 from common.config import chain_spec, settings
-from eval_service import config, servers
+from eval_service import config, run, servers
 
 
 class Teacher(Protocol):
@@ -199,7 +199,13 @@ def main() -> None:
         log.info("{} orphaned state files swept", servers.sweep())
         teacher_dir = models.snapshot(teacher.repo, teacher.revision)
         layers = servers.final_layers(teacher_dir)
-        group = servers.Group(teacher_dir, gpus, config.MEMORY_SHARE["teacher"], layers)
+        group = servers.Group(
+            teacher_dir,
+            gpus,
+            config.MEMORY_SHARE["teacher"],
+            layers,
+            model_len=run.longest(s.teacher_family),
+        )
         group.wait_ready(time.monotonic() + config.SERVER_START_S)
         Handler.teacher = group
         ThreadingHTTPServer.request_queue_size = 1024

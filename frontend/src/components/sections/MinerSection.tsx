@@ -5,6 +5,9 @@ import { useQueryParam } from "../../hooks/useQueryParam";
 import { useStream } from "../../hooks/useStream";
 import { ago, pct, shortKey } from "../../lib/format";
 import { describe } from "../../lib/minerText";
+import { useRound } from "../../hooks/useRound";
+import { numeral } from "../../lib/kings";
+import { roundFacts } from "../../lib/rounds";
 import { findMiner } from "../../lib/stream";
 import { fill } from "../../lib/text";
 import { RegistrationChart } from "../charts/RegistrationChart";
@@ -33,9 +36,11 @@ export function MinerSection() {
   const runShare = run?.sample_count && run.samples_done ? Math.round((100 * run.samples_done) / run.sample_count) : null;
   const who = view ? (view.uids.length === 1 ? `uid ${view.uids[0]}` : shortKey(view.hotkeys[0])) : "";
 
-  const headline = !query ? (
-    page.miner.prompt
-  ) : !feed ? null : view ? (
+  // a miner to try the lookup on: the king of the competition shown
+  const { round } = useRound();
+  const king = feed ? roundFacts(feed, round).king : null;
+
+  const headline = !query || !feed ? null : view ? (
     <>
       <b>{who}</b>: {view.events.length} event{view.events.length === 1 ? "" : "s"} in the recent log, {view.crowns} crown
       {view.crowns === 1 ? "" : "s"}
@@ -53,7 +58,7 @@ export function MinerSection() {
   return (
     <Section id="miner" headline={headline}>
       <div className="miner-row">
-        <Figure label={page.miner.lookupLabel}>
+        <Figure label={page.miner.lookupLabel} className="lookup-fig">
           <form className="lookup" onSubmit={submit} role="search">
             <label>
               <span className="label">{page.miner.label}</span>
@@ -81,6 +86,26 @@ export function MinerSection() {
               </button>
             ) : null}
           </form>
+          {query ? null : (
+            <>
+              <p className="lookup-hint">
+                {page.miner.prompt}{" "}
+                {king?.uid != null ? (
+                  <button type="button" className="link" onClick={() => setQuery(String(king.uid))}>
+                    {fill(page.miner.try, { uid: king.uid, king: `King ${numeral(king.name, round)}` })}
+                  </button>
+                ) : null}
+              </p>
+              <div className="miner-sum ghost" aria-hidden="true">
+                {page.miner.ghost.map((label) => (
+                  <div key={label}>
+                    <div className="label">{label}</div>
+                    <div className="v">—</div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </Figure>
         {feed ? <RegistrationChart points={feed.registration} /> : null}
       </div>

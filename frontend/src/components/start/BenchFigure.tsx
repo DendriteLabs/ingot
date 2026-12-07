@@ -13,15 +13,14 @@ import { Loading } from "../ui/Loading";
 import { KingPicker } from "./KingPicker";
 
 // the rounds with a benchmark suite
-export type BenchRound = "q2" | "q2_9b";
-export const BENCH_ROUNDS: BenchRound[] = ["q2", "q2_9b"];
-export const isBenchRound = (q: Quant): q is BenchRound => (BENCH_ROUNDS as Quant[]).includes(q);
+export type BenchRound = keyof typeof model.bench & Quant;
+export const isBenchRound = (q: Quant): q is BenchRound => q in model.bench;
 
 const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 // a round's benchmark scores: the original, genesis and a king to pick, on one scale per benchmark
 export function BenchFigure({ round }: { round: BenchRound }) {
-  const { noise } = useFeed();
+  const { noise, bench } = useFeed();
   const { kings, runs, recommended, spec } = useModel(round);
   const [pick, setPick] = useState<string | null>(null);
   const picked = pick ?? recommended?.name ?? null;
@@ -94,10 +93,10 @@ export function BenchFigure({ round }: { round: BenchRound }) {
         </>
       }
     >
-      {runs.length ? (
+      {bench.data ? (
         <BenchDots rows={rows} versus={r.versus} king={picked ? numeral(picked) : "King"} models={dotModels} />
       ) : (
-        <Loading height={380} />
+        <Loading height={542} phone={537} />
       )}
     </Figure>
   );

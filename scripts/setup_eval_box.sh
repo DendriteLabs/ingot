@@ -12,16 +12,20 @@ export PATH=$HOME/.local/bin:$PATH
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 [ -d .venv ] || uv venv --python 3.12 .venv
 PY=.venv/bin/python
+VLLM_COMMIT=937ab3837e9b19af5e79681c800e3c2edd3920e5
+VLLM_VERSION=0.35.0rc1.dev267+g937ab3837
 # --link-mode=copy: the patch below edits vLLM in place, which must not reach uv's cache or other venvs
-uv pip install --python $PY --link-mode=copy "vllm==0.31.0" --torch-backend=auto \
-  flash-linear-attention ninja
+uv pip install --python $PY --link-mode=copy "vllm==$VLLM_VERSION" --torch-backend=auto \
+  --extra-index-url "https://wheels.vllm.ai/$VLLM_COMMIT" flash-linear-attention ninja
 uv pip install --python $PY --link-mode=copy -e ".[eval]"
 
 SP=$($PY -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
 # PR #56822 bills hidden-state extraction at its own width: 0.72 instead of 12.6 MiB per token
 # at 64 layers, without which only a few requests fit a GPU
-grep -q _split_kv_cache_groups_to_single_layer "$SP/vllm/v1/core/kv_cache_utils.py" \
+grep -q _split_kv_cache_groups_to_single_layer "$SP/vllm/v1/core/kv_cache_planning.py" \
   || patch --no-backup-if-mismatch -p1 -d "$SP" < scripts/vllm_pr56822.diff
+grep -q "class Qwen4ExpModel(nn.Module, EagleModelMixin)" "$SP/vllm/models/qwen4_exp/nvidia/model.py" \
+  || patch --no-backup-if-mismatch -p1 -d "$SP" < scripts/vllm_qwen4_extract.diff
 
 # The pip CUDA wheels ship libfoo.so.13 without the libfoo.so that FlashInfer's `-lfoo` links against.
 CU=$SP/nvidia/cu13
@@ -38,9 +42,9 @@ rm -rf "$probe"
 
 $PY -c "
 import torch, vllm
-from vllm.v1.core import kv_cache_utils
+from vllm.v1.core import kv_cache_planning
 import eval_service.forcer
 x = torch.randn(4096, 4096, device='cuda', dtype=torch.bfloat16)
-assert (x @ x).abs().sum() > 0 and hasattr(kv_cache_utils, '_split_kv_cache_groups_to_single_layer')
+assert (x @ x).abs().sum() > 0 and hasattr(kv_cache_planning, '_split_kv_cache_groups_to_single_layer')
 print('vllm', vllm.__version__, 'torch', torch.__version__, torch.cuda.device_count(), 'GPUs')"
 echo "EVAL BOX OK"

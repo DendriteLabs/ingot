@@ -39,6 +39,22 @@ export const ROUND_BENCH = {
       ["BBEH Mini", "reasoning"],
     ],
   },
+  "qwen4_35b.q2": {
+    protocol: "t1-minp05-32k-150",
+    teacher: "Qwen4-35B-A3B-BF16-t1minp05-32k",
+    genesis: "Ingot-genesis-35B-Q2-t1minp05-32k",
+    kingSuffix: "-35B-Q2",
+    topK: 20,
+    aa: false,
+    benchmarks: [
+      ["Terminal-Bench 2.1", "terminal"],
+      ["SWE-bench Multilingual", "coding"],
+      ["GPQA Diamond", "science"],
+      ["τ³-bench Banking", "tool use"],
+      ["MATH-500", "math"],
+      ["BBEH Mini", "reasoning"],
+    ],
+  },
   "qwen38_27b.fp8": {
     protocol: "sampled-16k-150",
     ids: ["sampled-16k-150-v1"],
@@ -234,7 +250,7 @@ export const aaPendingNote = (est) =>
   est?.pending?.length ? ` (${est.pending.join(" and ")} left out until the teacher's run finishes)` : "";
 
 // the files people download, in decimal GB
-export const SIZES_GB = { "qwen38_27b.q2": 5.95, "qwen35_9b.q2": 2.42, "qwen38_27b.fp8": 28.6, teacher: 54.4 };
+export const SIZES_GB = { "qwen38_27b.q2": 5.95, "qwen35_9b.q2": 2.42, "qwen4_35b.q2": 18.06, "qwen38_27b.fp8": 28.6, teacher: 54.4 };
 
 // the round's kings, best first by the sum of their points over genesis: the +/- figures on the cards,
 // added up. Each benchmark counts the points it moves, so MATH-500, where every model sits near 96,

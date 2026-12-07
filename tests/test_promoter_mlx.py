@@ -180,6 +180,39 @@ def test_an_older_gguf_king_stays_until_its_mlx_pack_is_mirrored(conn, s, spec):
     assert not on_disk(s, old) and on_disk(s, new)
 
 
+def test_a_family_without_an_mlx_template_gets_no_pack_and_leaves_the_disk(
+    conn, s, spec, q2_upload
+):
+    upload, converted = q2_upload
+    old, new = crown(conn, s, "hk-1", 7), crown(conn, s, "hk-2", 8)
+    conn.execute("UPDATE kings SET family = 'qwen4_35b', quant = 'q2'")
+    assert "qwen4_35b" not in mlx.TEMPLATES
+    assert not run_mlx(conn, s, spec, upload) and converted == []
+    assert king_of(conn, "hk-1")["mlx_attempts"] == 0
+    promoter.sweep(conn, s, spec, lambda *_: True)
+    assert not on_disk(s, old) and on_disk(s, new)
+
+
+def test_the_qwen4_card_makes_no_claim_it_cannot_back(spec):
+    row = {"hotkey": "hk", "uid": 1, "id": "sub"}
+    q4 = spec.pair("qwen4_35b", "q2")
+    text = card(row, "Ingot-I-35B-Q2", q4, [], base_model=spec.teacher("qwen4_35b").repo)
+    assert text.startswith("---\nbase_model: Qwen/Qwen4-35B-A3B\nbase_model_relation: quantized\n")
+    assert "The weights are the miner's upload, byte for byte. Credit belongs to the miner." in text
+    for claim in ("PTQ1_0", "1.75", "2.125", "## Speed", "Faster generation", "MLX"):
+        assert claim not in text
+    assert "`Ingot-I-35B-PQ2_0.gguf` is a gguf with the layout" in text
+    assert "(`Ingot-genesis-35B-Q2.gguf`)" in text
+    vision = "dendriteholdings/Ingot-genesis-35B-Q2"
+    assert f"hf download {vision} Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf --revision" in text
+    run = "-ngl 99 -fa on --jinja --spec-type ngram-mod\n"
+    assert f"llama-server -m Ingot-I-35B-PQ2_0.gguf {run}" in text
+    assert f"--mmproj Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf {run}" in text
+    plain = card(row, "Ingot-I-27B-Q2", spec.pair("qwen38_27b", "q2"), [])
+    assert "llama-server -m Ingot-I-27B-PQ2_0.gguf -ngl 99 -fa on --jinja\n" in plain
+    assert "ngram-mod" not in plain
+
+
 def test_the_mlx_card_and_the_link_from_the_gguf_card(spec):
     row = {"hotkey": "hk", "uid": 1, "id": "sub"}
     q2 = spec.pair("qwen38_27b", "q2")

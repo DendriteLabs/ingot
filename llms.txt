@@ -5,31 +5,31 @@ Miners submit quantized copies of it with the same architecture, no larger than 
 validator measures how far each copy drifts from the teacher, token by token and layer by layer,
 and crowns the copy that beats the current king by a margin.
 
-The subnet runs two competitions at once, the open pairs of `chain.toml` `[competition] open`. A
+The subnet runs three competitions at once, the open pairs of `chain.toml` `[competition] open`. A
 competition is a model family and a quantization. Each has its own teacher, its own genesis, its
 own rules, its own win margin and its own line of kings, mirrored to Hugging Face under
 https://huggingface.co/dendriteholdings as `Ingot-<roman numeral>-<king_name>`, numbered per
-competition: `27B-Q2` and `9B-Q2` today, `27B-FP8` before them. The reigning king of each open
-competition earns half of the emission for up to five days; whatever is not assigned burns to
-uid 0.
+competition: `27B-Q2`, `9B-Q2` and `35B-Q2` today, `27B-FP8` before them. The reigning king of
+each open competition earns a third of the emission for up to five days; whatever is not assigned
+burns to uid 0.
 
 The model to beat is always the newest king of your competition. Before its first coronation it
 is that competition's genesis.
 
-| | `qwen38_27b:q2` | `qwen35_9b:q2` |
-| --- | --- | --- |
-| Teacher (BF16) | `Qwen/Qwen3.8-27B` | `Qwen/Qwen3.5-9B` at `c202236235762e1c871ad0ccb60c8ee5ba337b9a` |
-| Quantization | ternary (1.75 bits per weight), one PQ2_0 GGUF file | the same |
-| Genesis | `dendriteholdings/Ingot-genesis-27B-Q2`, file `Ingot-genesis-27B-Q2.gguf` (`Ternary-Bonsai-2-27B-PQ2_0.gguf` of `prism-ml/Ternary-Bonsai-2-27B-gguf`, unchanged) | `dendriteholdings/Ingot-genesis-9B-Q2`, file `Ingot-genesis-9B-Q2.gguf` (`Ternary-Bonsai-2-9B-PQ2_0.gguf` of `prism-ml/Ternary-Bonsai-2-9B-gguf`, unchanged) |
-| Largest file (genesis's size) | 7,206,168,928 bytes | 2,416,851,840 bytes |
-| Largest upload | 8,000,000,000 bytes | 2,700,000,000 bytes |
-| Win margin | 1.5% of the king's KL | 4% of the king's KL |
-| Share of the emission | 50%: its newest two kings, 25% each | 50%: its newest two kings, 25% each |
-| King name | `Ingot-<N>-27B-Q2` | `Ingot-<N>-9B-Q2` |
+| | `qwen38_27b:q2` | `qwen35_9b:q2` | `qwen4_35b:q2` |
+| --- | --- | --- | --- |
+| Teacher (BF16) | `Qwen/Qwen3.8-27B` | `Qwen/Qwen3.5-9B` at `c202236235762e1c871ad0ccb60c8ee5ba337b9a` | `Qwen/Qwen4-35B-A3B` at `c06f0c19d9411aba77f8d5948f69ae825c7161cb` |
+| Quantization | ternary (1.75 bits per weight), one PQ2_0 GGUF file | the same | ternary PQ2_0 weights and a 3-bit trellis (PT3_0) n-gram table, one GGUF file (2.6 bits per weight overall) |
+| Genesis | `dendriteholdings/Ingot-genesis-27B-Q2`, file `Ingot-genesis-27B-Q2.gguf` (`Ternary-Bonsai-2-27B-PQ2_0.gguf` of `prism-ml/Ternary-Bonsai-2-27B-gguf`, unchanged) | `dendriteholdings/Ingot-genesis-9B-Q2`, file `Ingot-genesis-9B-Q2.gguf` (`Ternary-Bonsai-2-9B-PQ2_0.gguf` of `prism-ml/Ternary-Bonsai-2-9B-gguf`, unchanged) | `dendriteholdings/Ingot-genesis-35B-Q2`, file `Ingot-genesis-35B-Q2.gguf` (Ingot's own quantization of the teacher) |
+| Largest file (genesis's size) | 7,206,168,928 bytes | 2,416,851,840 bytes | 18,062,764,608 bytes |
+| Largest upload | 8,000,000,000 bytes | 2,700,000,000 bytes | 20,100,000,000 bytes |
+| Win margin | 1.5% of the king's KL | 3% of the king's KL | 6% of the king's KL |
+| Share of the emission | a third: its newest king | a third: its newest king | a third: its newest king |
+| King name | `Ingot-<N>-27B-Q2` | `Ingot-<N>-9B-Q2` | `Ingot-<N>-35B-Q2` |
 
 | | |
 | --- | --- |
-| q2 runtime | the Dendrite llama.cpp fork (`DendriteLabs/llama.cpp`, PrismML's fork plus our changes) at `9991ae551` (its `dendrite` branch), the `llama-prism` submodule |
+| q2 runtime | the Dendrite llama.cpp fork (`DendriteLabs/llama.cpp`, PrismML's fork plus our changes, among them `qwen4exp` and PT3_0) at `[commit]` (its `dendrite` branch), the `llama-prism` submodule |
 | Closed | `qwen38_27b:fp8`, genesis `dendriteholdings/Ingot-genesis-27B-FP8` (rules kept below) |
 | Source of truth | `chain.toml` in this repo |
 
@@ -47,16 +47,23 @@ repo (`src/model_validation/families/<family>/genesis_q2.json`).
   tensors aligned and packed back to back with zero padding; each tensor exactly the bytes its
   type and shape need; nothing after the last tensor.
 - **Genesis's metadata, all of it.** Every key with the same type and value, no key added: the
-  `qwen35` architecture, the tokenizer and chat template, and the `prism.hadamard.*` rotation
-  (which weights are stored rotated, block size, signs).
-- **Genesis's tensors.** The same names and shapes (851 in the 27B), nothing added or missing. A tensor genesis
+  architecture (`qwen35` for the 27B and the 9B, `qwen4exp` for the 35B), the tokenizer and chat
+  template, and the `prism.hadamard.*` rotation (which weights are stored rotated, block size,
+  signs).
+- **Genesis's tensors.** The same names and shapes (851 in the 27B, 912 in the 35B), nothing added or missing. A tensor genesis
   keeps unquantized (F32/BF16: norms, `ssm_a`, `ssm_conv1d`, `ssm_dt`, `ssm_norm`,
-  `ssm_alpha`, `ssm_beta`) keeps its type. A tensor genesis stores as PQ2_0 may use any accepted
+  `ssm_alpha`, `ssm_beta`) keeps its type. A tensor genesis stores quantized may use any accepted
   type (PQ2_0, Q8_0, F16, BF16, F32), but at genesis's size no wider type fits, so in practice
-  every one stays PQ2_0.
+  every one keeps genesis's type. PT3_0 is accepted only where genesis stores PT3_0: in the 35B,
+  `per_layer_token_embd.weight`, its n-gram table (128 × 160,003,584 values).
 - **Ternary.** PQ2_0 stores each weight as a 2-bit code times its block's fp16 scale (128
   weights per block); the codes are −1, 0 and +1. The fourth code (`11`, which the fork decodes as
   +2) rejects the model.
+- **PT3_0 (the 35B's n-gram table).** 128 values per 50-byte block: an fp16 scale d, then 128
+  3-bit symbols t, eight to three bytes, little-endian. Value i is d × LUT[(t_i << 9) |
+  (t_{i+1} << 6) | (t_{i+2} << 3) | t_{i+3}], the indices wrapping round inside the block; LUT is
+  a fixed table of 4096 float32 codes (`src/common/gguf/pt3.py`, sha256 `6ec51b9a…`), the largest
+  3.6689 in size. Any symbols are valid.
 - **Sane values.** Every value is finite (no NaN, no infinity), and every weight is at most
   10,000 in size once dequantized (a block's |scale| × its largest code, or a F32/F16/BF16 value
   itself). The 27B genesis peaks at 0.44 and 139; the cap only stops values the fork's fp16 paths
@@ -71,7 +78,8 @@ Both keep the codes and one fp16 scale per 128 weights, so one converts to the o
 loss: Bonsai 2 ships one model as `Ternary-Bonsai-2-27B-PQ2_0.gguf` and `-PTQ1_0.gguf`, and
 `scripts/pq2_to_ptq1.py` turns the first into the second byte for byte. Ingot takes and scores
 PQ2_0, which needs more GPU memory but decodes a little faster in the fork's kernels; what a q2
-model holds is 1.75 bits per weight, as small as Bonsai 2.
+model holds is 1.75 bits per weight, as small as Bonsai 2. The 35B is not all ternary: its n-gram
+table is PT3_0 (3.125 bits per value), so it has no 1.75-bit twin.
 
 `ingot check-model --family <family> --quant q2 --path ./model.gguf` (or
 `scripts/validate_model.py` with the same flags) runs every check locally and prints each one.
@@ -111,7 +119,7 @@ competition's genesis and with every earlier submission of other miners of the s
 that passed this check; your own earlier models (same hotkey or coldkey) are never held against
 you. A submission rejected as a duplicate spends its hotkey.
 
-**Both open q2 competitions use `dedup = "hash"`.** The validator hashes your weight file (the
+**All three open q2 competitions use `dedup = "hash"`.** The validator hashes your weight file (the
 sha256 of its bytes; the file's name does not matter). You are a duplicate only when your file is
 byte for byte genesis's or one of those earlier submissions'. A model you trained on from a king
 is yours: any file that differs passes, and the eval then holds it to the same bar as any model,
@@ -157,7 +165,9 @@ check on a 9B file before relying on them there):
   `python -m miner.ternary.numerics_check` measures it on your box.
 
 The kit gives the pieces; what to change and how is yours. Its command-line tools take
-`--family` (`qwen38_27b` or `qwen35_9b`) and use that family's teacher.
+`--family` (`qwen38_27b` or `qwen35_9b`) and use that family's teacher. It does not read the
+35B's `qwen4exp` file yet: its experts, hyper-connections and PT3_0 n-gram table are not in the
+kit, and its Hadamard blocks are 512 wide.
 
 - `miner.ternary.model.load_model(gguf, teacher_dir, trainable=True, train_only={...})` builds the
   file as a `Qwen3_5ForCausalLM` whose folded linears keep a float latent per code, in units of
@@ -186,46 +196,81 @@ The kit gives the pieces; what to change and how is yours. Its command-line tool
 
 ## How a submission is judged
 
-One queue serves both competitions: submissions are validated, deduplicated and evaluated in the
+One queue serves every competition: submissions are validated, deduplicated and evaluated in the
 order their `r2ready` commitments were verified, whichever competition they are for. Each is
 judged against its own competition's teacher and king.
 
-The evaluation dataset is the same for both competitions: the Hugging Face Parquet dataset and split named in `chain.toml`
-`[dataset]`, plus `[dataset.extra]`: public Terminal-Bench-Science leaderboard runs that may be
-used but not redistributed, which every validator converts into rows itself before drawing
-(`eval_service/dataset.py`, `common/agent_traces.py`); each eval records the revision of both it
-used. The evaluator draws `DOMAIN_SAMPLES` prompts per domain (terminal 330, swe 250, reasoning
-100, science 100, math 20), seeded by the block hash of your `r2ready` commitment. Inside a domain it spreads
-the draw over the strata available there (a swe row's language, a terminal row's kind, a science
-row's discipline), as evenly as possible except where `STRATUM_WEIGHTS` sets shares: terminal splits
-rollout 30, long 20, science 20, fix 20, help 10 in a hundred, and swe gives `c_cpp` (C and C++,
-few runs) 5% and the other languages equal parts of the rest; it then picks rows at random from each; the seed makes the same draw reproducible on
-every validator. An agent domain's row is a whole agent trajectory in mini-swe-agent's format: swe holds
-Qwen3.8-27B's own repository-fixing runs on public repositories, its language the repository's,
-shown as the SWE-bench Multilingual harness shows its agent (that harness's task instructions,
-each command's result as `<returncode>` and `<output>`, a long output as its head and tail);
-terminal holds five kinds of run: Qwen3.8-27B's own rollouts on public terminal tasks, successes
-and failures alike (rollout); public long-horizon terminal-task runs (long); public scientific
-terminal-task runs (science); and another model's runs fixing an issue in a repository (fix) and
-solving system-administration and blockchain-tooling questions (help). Every terminal trajectory
-has ten or more assistant turns, and a run recorded by another harness is rewritten to this one's
-layout: the task alone, one bash call per action, no key presses, bare waits or screen headers. Runs on a SWE-bench Multilingual repository or a Terminal-Bench 2.1 task are
-left out, and no benchmark we report on is in the corpus. Science rows are graduate-level
-multiple-choice questions, math rows competition problems, reasoning rows generated puzzles that
-take a long chain of exact bookkeeping (state tracking, multi-step arithmetic, boolean evaluation,
-tables, spatial moves, scheduling); these are answered, not read from a trajectory. The draw cuts
-a trajectory before a seeded random assistant turn after the
-first (the later of two such picks), one whose prompt leaves room for the answer in `MAX_MODEL_LEN` (36864) tokens: the prompt
-is the task, the tool schemas, and the agent's earlier tool calls and their output, rendered with
-your competition's teacher's chat template. That teacher answers each
-prompt in vLLM (temperature 1.0, top_p 0.95, top_k 20, at most `MAX_TOKENS` tokens); the
-king and your model then read exactly the teacher's prompt and answer. Only the answer tokens are
-scored. For each model, per answer token: KL(teacher ‖ model) between the next-token
-distributions. Within a domain every answer token weighs the same: the domain's KL is the total
-KL over its total answer tokens, so a long answer counts for its length and its well-predicted
-tail does not dilute the tokens that are hard. The eval's score weighs the domains by their
-shares of the samples (`DOMAIN_SAMPLES`). The per-sample KL the site shows is that sample's
-per-token mean.
+The evaluation dataset is the same for every competition: the Hugging Face Parquet dataset named
+in `chain.toml` `[dataset]`, its files `data/<split>-*.parquet`, plus `[dataset.extra]` when set:
+public Terminal-Bench-Science leaderboard runs that may be used but not redistributed, which every
+validator converts into terminal rows itself before drawing (`eval_service/dataset.py`,
+`common/agent_traces.py`); each eval records the revision of both it used. A row's `line` column,
+where a file has one, names the one competition that draws it (`27b`, `9b` or `35b`, `LINE`); a row
+without a value is drawn by all.
+
+Each competition has its own mix (`src/eval_service/config.py`): `DRAW_SIZE` samples per eval,
+split over the domains by `DOMAIN_SHARES`, seeded by the block hash of your `r2ready` commitment.
+
+| Domain | `qwen38_27b` (800 samples) | `qwen35_9b` (1,760 samples) | `qwen4_35b` (800 samples) | Answer budget (tokens) |
+| --- | --- | --- | --- | --- |
+| function_calling | 17.5% (140) | 17.5% (308) | 17.5% (140) | 4,096 |
+| policy_tool_use | 27.5% (220) | 12.5% (220) | 25% (200) | 4,096 |
+| terminal | 12.5% (100) | 7.5% (132) | 10% (80) | 4,096 |
+| long_context | 7.5% (60) | 10% (176) | 10% (80) | 4,096 |
+| reasoning | 7.5% (60) | 7.5% (132) | 7.5% (60) | 12,288 |
+| science_hard | 7.5% (60) | 5% (88) | 5% (40) | 12,288 |
+| instruction_following | 5% (40) | 10% (176) | 10% (80) | 12,288 |
+| knowledge | 5% (40) | 8.75% (154) | 5% (40) | 8,192 |
+| swe | 5% (40) | 5% (88) | 5% (40) | 4,096 |
+| math | 2.5% (20) | 8.75% (154) | 2.5% (20) | 8,192 |
+| date_time | 2.5% (20) | 5% (88) | 2.5% (20) | 8,192 |
+| competitive_coding | none | 2.5% (44) | none | 8,192 |
+
+A domain the corpus holds and a competition's table does not name is not drawn. Inside a domain
+the draw is spread over its strata, the row's `language` column (a swe row's language, a terminal
+row's kind, a function-calling row's kind of session), as evenly as possible except where
+`STRATUM_WEIGHTS` sets shares per competition (the 35B uses the 27B's table): function_calling
+gives multi_turn about 60 in a hundred; science_hard its four-option strata (`*_mc4`) the larger
+part; date_time its chained problems; terminal splits over rollout, long, science, fix and help;
+swe weighs each language by its number of rows. A stratum a table does not name weighs the mean of the named
+ones, a stratum that runs out hands its share to the others, and a table that names none of a
+domain's strata leaves the even split. The draw then picks rows at random from each stratum; the
+seed makes the same draw reproducible on every validator.
+
+A row is one prompt or a recorded conversation with its tool schemas (tool-call arguments are
+read as objects, whether the file stores objects or JSON text). The draw decides where the
+teacher answers it:
+
+- a conversation that ends on a user turn is answered at that turn, whole; so is a row without an
+  assistant turn;
+- any other conversation is cut before a seeded random assistant turn, the first one included,
+  uniform over the turns whose prompt fits: a row with one assistant turn is always cut before
+  it, and a recorded answer is never part of the prompt it answers;
+- a swe or terminal run (`LATE_CUT`) is always cut, at the later of two such picks, so late
+  states of long runs are drawn more often;
+- a prompt fits when it leaves its domain's whole answer budget in `MAX_MODEL_LEN` (36864)
+  tokens. A competition may name long strata (`LONG_STRATA`) whose rows may run to its
+  `LONG_MODEL_LEN` instead (65536 for the 27B: its `*_long` strata of long_context and
+  policy_tool_use, rows of the 27B's line only). A row that does not fit
+  anywhere is passed over for the next one of its stratum.
+
+swe holds Qwen3.8-27B's own repository-fixing runs on public repositories in mini-swe-agent's
+format, shown as the SWE-bench Multilingual harness shows its agent (that harness's task
+instructions, each command's result as `<returncode>` and `<output>`, a long output as its head
+and tail); terminal holds terminal-task runs in the same layout: the task alone, one bash call
+per action, no key presses, bare waits or screen headers. Runs on a SWE-bench Multilingual
+repository or a Terminal-Bench 2.1 task are left out, and no benchmark we report on is in the
+corpus. The prompt of a cut conversation is its system prompt, the tool schemas, and the earlier
+turns, tool calls and tool results, rendered with your competition's teacher's chat template.
+That teacher answers each prompt in vLLM (temperature 1.0, top_p 0.95, top_k 20, at most the
+domain's answer budget, `DOMAIN_MAX_TOKENS`); the king and your model then read exactly the
+teacher's prompt and answer. Only the answer tokens are scored. For each model, per answer token:
+KL(teacher ‖ model) between the next-token distributions. Within a domain every answer token
+weighs the same: the domain's KL is the total KL over its total answer tokens, so a long answer
+counts for its length and its well-predicted tail does not dilute the tokens that are hard. The
+eval's score weighs the domains by their shares of the samples scored. The per-sample KL the site
+shows is that sample's per-token mean. A sample that fails (a server error, a prompt without
+room) is left out; more than `MAX_FAILED_SHARE` (1.25%) of the draw failing ends the eval.
 
 Lower is better. Batching alone makes two runs of the same model differ by a KL of about
 0.00015 (the teacher rereading its own answers, measured over earlier evals), far below the
@@ -234,29 +279,31 @@ margin.
 Every eval runs on one machine with eight NVIDIA RTX PRO 6000 Blackwell Server Edition GPUs
 (96 GB each, driver 595.91, CUDA 13.2), two AMD EPYC 9575F (128 cores), 1 TB of RAM and Ubuntu
 24.04: the teacher in vLLM on four GPUs (one server each), the king read on two and the
-challenger on two. The teacher answers the samples longest answer budget first (science and
-reasoning, then math, then swe and terminal) and longest prompt first within a budget; each
-request books its prompt plus the domain's mean answer × 1.2 in its server's KV cache, and the
-whole budget once it has generated for longer than that booking could take, so a cache never
-fills and vLLM never preempts a request (a preempted request would be recomputed in one
-prefill pass, and the eval ends instead). The mean answer lengths are measured per teacher; the
-9B teacher's are not measured yet, so its requests book their whole budget from the start. The
-box holds one teacher at a time: when the next submission in the queue is of the other family,
-the teacher's servers are stopped and the other teacher is loaded before that eval starts. An
+challenger on two. The teacher answers the samples longest answer budget first and longest prompt
+first within a budget; each request books its prompt plus the domain's mean answer × 1.2 in its
+server's KV cache, and the whole budget once it has generated for longer than that booking could
+take, so a cache never fills and vLLM never preempts a request (a preempted request would be
+recomputed in one prefill pass, and the eval ends instead). The mean answer lengths are measured
+per teacher and domain (`EXPECTED_ANSWER_TOKENS`); a domain not measured yet, and every domain of
+the 35B teacher, books its whole budget from the start. The
+box holds one teacher at a time: when the next submission in the queue is of another family,
+the teacher's servers are stopped and that family's teacher is loaded before that eval starts. An
 eval of 800 samples takes about 45 minutes for the 27B. The
 fork is built on the box (`scripts/build_llama.sh`) with CUDA 13.0 and GCC 13.3, its kernels for
 `sm_120a` only: a q2 model is read with the fork's PQ2_0 CUDA kernels as they compile for
 Blackwell.
 
 **q2 (GGUF)** models read the answer in `llama-states` (`src/eval_service/llama_states/`), a
-small program on the pinned fork's own library, `LLAMA_PER_GPU` (6) processes on the model's
-GPU, each one request at a time, flash attention, a 16-bit KV cache, passes of 2048 tokens, the
-last block's hidden state taken by the fork's own layer capture. The evaluator rebuilds
+small program on the pinned fork's own library, `LLAMA_PER_GPU` (6, or 4 for the 35B) processes
+on the model's GPU, each one request at a time, flash attention, a 16-bit KV cache, passes of 2048
+tokens, the last block's hidden state taken by the fork's own layer capture. The evaluator rebuilds
 the next-token distribution from your last hidden state with your own `output_norm` and
 `output.weight`, dequantized exactly and with the fork's Hadamard rotation applied, in float32
 (`GgufHead`, `src/eval_service/metrics.py`); checked against the fork's own logits, the two agree
 to a KL of 0.000005. Run under the fork, the teacher itself lands at a KL of 0.00007 from the
-vLLM teacher: the engine difference is far below the margins.
+vLLM teacher: the engine difference is far below the margins. The 35B has no `output_norm`: its
+last hidden state comes out of the hyper-connection mixer already normalized, so its head is
+`output.weight` alone, and the teacher's is its `lm_head` alone.
 
 **fp8** models read it in vLLM 0.31.0, one server per GPU: `--language-model-only
 --max-model-len 36864 --max-num-batched-tokens 36864 --no-enable-chunked-prefill
@@ -266,9 +313,10 @@ logits processor that forces the teacher's tokens and hidden-state extraction at
 (BF16 weights, logits kept in float32) itself from your own tensors.
 
 You win if your KL is lower than the king's by at least your competition's `kl_margin` share of
-the king's KL, measured in the same eval: 1.5% for `qwen38_27b:q2`, 4% for `qwen35_9b:q2`. The
+the king's KL, measured in the same eval: 1.5% for `qwen38_27b:q2`, 3% for `qwen35_9b:q2`, 6% for
+`qwen4_35b:q2`. The
 margin is a share of the king's score, so the absolute bar shrinks as kings near the teacher. The
-margins are in `chain.toml`, the sample counts in `src/eval_service/config.py`.
+margins are in `chain.toml`, the mixes in `src/eval_service/config.py`.
 A win makes you the new king immediately; a loss is final for that hotkey.
 
 A model that diverges loses: one that leaves the teacher's answer while reading it, or whose score
@@ -278,18 +326,19 @@ run"; when it is the king's that fails, the challenger is queued again without l
 
 ## Who gets paid
 
-`src/common/reign.py` and `chain.toml`: each open competition has `slots` (2) paid places and
-an `emission_share` (0.5). Its newest `slots` crowned kings each receive `emission_share / slots`
-(25%) for `REIGN_DAYS` (5) after their coronation. A king stops earning when `slots` newer kings
-of its competition are crowned or when its five days are over, whichever comes first. Whatever is
-not assigned goes to uid 0: a slot no crowned king holds burns its 25% (genesis is never paid),
-and so does a king's slot after its five days.
+`src/common/reign.py` and `chain.toml`: each open competition has `slots` (1) paid place and an
+`emission_share` (a third, 0.3333333333). Its newest crowned king receives `emission_share /
+slots` (a third) for `REIGN_DAYS` (5) after its coronation. A king stops earning when a newer king
+of its competition is crowned or when its five days are over, whichever comes first. Whatever is
+not assigned goes to uid 0: a competition no crowned king holds burns its third (genesis is never
+paid), and so does a king's third after its five days. With all three thirds paid nothing burns:
+the shares go on chain normalized, and three equal shares are an equal third each.
 
-| | 27B kings | 9B kings | uid 0 |
-| --- | --- | --- | --- |
-| two fresh kings in each competition | 25% + 25% | 25% + 25% | 0% |
-| two fresh 27B kings, one 9B king, the 9B otherwise genesis | 25% + 25% | 25% | 25% |
-| the newer 27B king crowned six days ago, the older one pushed out by it | 0% + 25% | 25% + 25% | 25% |
+| | 27B king | 9B king | 35B king | uid 0 |
+| --- | --- | --- | --- | --- |
+| a fresh king in each competition | a third | a third | a third | 0% |
+| the 35B still on genesis | a third | a third | — | a third |
+| the 9B king crowned six days ago | a third | 0% | a third | a third |
 
 Only an open competition crowns and pays kings; a closed one's kings earn nothing.
 
@@ -298,7 +347,7 @@ A king whose uid is re-registered by another hotkey loses its share.
 ## Hotkeys
 
 - One submission per hotkey. Once a model is evaluated, win or lose, the hotkey is spent. A
-  hotkey declares one competition, so entering both takes two hotkeys.
+  hotkey declares one competition, so entering several takes a hotkey for each.
 - A submission that fails validation hands the upload attempt back; up to
   `MAX_UPLOAD_ATTEMPTS` (3) per hotkey (`src/chain_reader/config.py`).
 - A submission rejected as a duplicate spends the hotkey; no attempt is handed back.
@@ -315,7 +364,7 @@ becomes public if it wins.
 
 1. `r2activate:v2:<family>:<quant>:<base64url pubkey>` — you declare the model family and
    quantization you upload: a pair listed in `chain.toml` `[quants]`, and only the open ones
-   (`qwen38_27b:q2` and `qwen35_9b:q2` today) get credentials. The CLI takes `--family` and
+   (`qwen38_27b:q2`, `qwen35_9b:q2` and `qwen4_35b:q2` today) get credentials. The CLI takes `--family` and
    `--quant`; with more than one competition open both are required. It generates a one-time Ed25519 key and commits its public half on chain. Your
    upload limit and the validation rules are those of the declared pair. The validator mints
    storage credentials scoped to your own folder, encrypts them to that key and publishes them in
@@ -329,7 +378,7 @@ becomes public if it wins.
 
 Budgets: `UPLOAD_WINDOW_S` (24 h) from activate to ready; an upload is at most the
 `upload_limit` of the pair you declared (8 GB for `qwen38_27b.q2`, 2.7 GB for `qwen35_9b.q2`,
-35 GB for `qwen38_27b.fp8`);
+20.1 GB for `qwen4_35b.q2`, 35 GB for `qwen38_27b.fp8`);
 going over it closes the upload and deletes it; bytes are kept `RETENTION_HOURS` (72) after they
 are no longer needed. Your status, including attempts left and the reason for any rejection, is
 published as plaintext at `<mailbox_url>/mailbox/v1/<registration_id>/status.json`; the CLI reads
@@ -350,6 +399,13 @@ the fork at the commit Ingot scored it with (`llama-server -m Ingot-<N>-<size>-P
 `prism-ml/Ternary-Bonsai-2-<size>-gguf` (`--mmproj Ternary-Bonsai-2-<size>-mmproj-Q8_0.gguf`) for
 image input, which Ingot does not score. A 27B card also carries measured decode speeds.
 
+A 35B king (`Ingot-<N>-35B-Q2`) is the same but for four things: no PTQ1_0 file (its n-gram table
+is PT3_0, not ternary), genesis's `LICENSE` alone, the vision projector from
+`dendriteholdings/Ingot-genesis-35B-Q2` (`--mmproj Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf`, or the
+BF16 one), and `--spec-type ngram-mod` in its run command: n-gram speculation, which drafts
+tokens from text already in the conversation, needs no draft model and does not change the
+output.
+
 ## The CLI
 
 ```
@@ -363,7 +419,7 @@ uv run ingot ready --model-digest <hash>
 ```
 
 The wallet and network flags default to the matching `INGOT_*` value in `.env`; `--family` and
-`--quant` name your competition (`qwen38_27b` or `qwen35_9b`, `q2`). `--yes` skips the confirm
+`--quant` name your competition (`qwen38_27b`, `qwen35_9b` or `qwen4_35b`, `q2`). `--yes` skips the confirm
 prompts. The mailbox URL, the chain generation and the open pairs come from `chain.toml`; nothing
 else needs configuring. To run a model as the eval does, build the fork pinned in `llama-prism`
 (`bash scripts/build_llama.sh`).

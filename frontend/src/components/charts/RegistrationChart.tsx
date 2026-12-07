@@ -2,10 +2,9 @@ import { useMemo, useState } from "react";
 import uPlot from "uplot";
 import page from "../../content/page.json";
 import { useTheme } from "../../hooks/useTheme";
-import { widest } from "../../lib/text";
+import { fill } from "../../lib/text";
 import type { RegistrationPoint } from "../../types/feed";
 import { Figure } from "../ui/Figure";
-import { Legend } from "../ui/Legend";
 import { axes, colors, cursor, fade, tzDate } from "./style";
 import { UPlot } from "./UPlot";
 
@@ -41,20 +40,21 @@ export function RegistrationChart({ points }: { points: RegistrationPoint[] }) {
       series: [{}, { label: "TAO", stroke: c.fg2, width: 1.5, fill: fade(`${c.dot}66`), points: { show: false } }],
     };
   }, [theme, points]);
-  // under the pointer the time of the sample, at rest the cost now
-  const reading = (p: RegistrationPoint | undefined, pointed: boolean) => (
-    <>
-      <span className="when">{!p ? "—" : pointed ? `${hhmm(p[0])} UTC` : page.duels.regNow}</span>
-      <span>{p ? `${p[2].toFixed(4)} τ` : "—"}</span>
-    </>
-  );
-  const wide = widest(points.length, (i) => `${hhmm(points[i][0])}${points[i][2].toFixed(4)}`);
+  // under the pointer the cost at that time, at rest the cost now
+  const p = points[idx ?? points.length - 1];
+  const taos = points.map((q) => q[2]);
 
   return (
     <Figure label={page.duels.figReg}>
-      <Legend widest={wide != null ? [reading(points[wide], true)] : []}>{reading(points[idx ?? points.length - 1], idx != null)}</Legend>
+      <p className="reg-now">
+        <span className="v">{p ? `${p[2].toFixed(4)} τ` : "—"}</span>
+        <span className="when">{!p ? "" : idx != null ? `${hhmm(p[0])} UTC` : page.duels.regNow}</span>
+      </p>
       {points.length > 1 ? (
-        <UPlot options={options} data={data} height={130} onCursor={setIdx} label="Registration cost over the last 24 hours" />
+        <>
+          <UPlot options={options} data={data} height={150} onCursor={setIdx} label="Registration cost over the last 24 hours" />
+          <p className="reg-range">{fill(page.duels.regRange, { lo: Math.min(...taos).toFixed(4), hi: Math.max(...taos).toFixed(4) })}</p>
+        </>
       ) : (
         <p className="chart-empty">Not enough data yet.</p>
       )}

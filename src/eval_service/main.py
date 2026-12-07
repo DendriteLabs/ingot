@@ -86,7 +86,8 @@ def run_once(
         if row is None:
             return False
         started = time.monotonic()
-        drawn = data.draw(_seed(row), config.SAMPLES_PER_DOMAIN, teachers[row["family"]].fits)
+        family = row["family"]
+        drawn = data.draw(_seed(row), data.mix(family), teachers[family].fits)
         drew = f"drawn in {time.monotonic() - started:.0f}s"
     else:
         pending, _pending = _pending, None
@@ -256,7 +257,7 @@ def _claim_ahead(
                 return
             family = row["family"]
             teacher = teachers[family]
-            drawn = data.draw(_seed(row), config.SAMPLES_PER_DOMAIN, teacher.fits)
+            drawn = data.draw(_seed(row), data.mix(family), teacher.fits)
             if family == running_family:
                 _pending = _Pending(row, drawn, prefetcher(teacher.dir, drawn, family))
                 log.info(
@@ -342,7 +343,8 @@ def main() -> None:
     for family in families:
         teacher = spec.teacher(family)
         teacher_dir = models.snapshot(teacher.repo, teacher.revision)
-        fits = run.fits(run.load_tokenizer(teacher_dir))  # the draw sizes prompts with it
+        # the draw sizes prompts with it
+        fits = run.fits(run.load_tokenizer(teacher_dir), family)
         teachers[family] = Teacher(teacher.uri, teacher_dir, fits)
     # The teacher loads with the first eval, not now: the GPUs are this service's only while a
     # submission is in the pipeline, and a restart must not take them from a guest for nothing.

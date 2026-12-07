@@ -21,11 +21,12 @@
   opacity: 0.88;
 }
 .btn.small {
-  height: 32px;
+  height: 36px;
   padding: 0 14px;
   font-size: 14px;
 }
 .copy-inline {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 22px;
@@ -63,4 +64,11 @@
 }
 .update-note:hover {
   background: var(--accent-soft);
+}
+@media (pointer: coarse) {
+  .copy-inline::after {
+    content: "";
+    position: absolute;
+    inset: -11px;
+  }
 }

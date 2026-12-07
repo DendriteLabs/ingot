@@ -48,3 +48,25 @@
 .crosshair-tip.left {
   transform: translate(calc(-100% - 8px), -50%);
 }
+/* the lineage's reading off a point: the value at the pointer on a chip that rides the cursor's dashed line */
+.chart-read {
+  position: relative;
+}
+.chart-chip {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* one quiet line under a figure */
+.fig-below {
+  margin-top: var(--s-3);
+  font-size: var(--t-small);
+  color: var(--muted);
+}

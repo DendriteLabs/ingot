@@ -6,11 +6,14 @@ export const int = (n: number) => n.toLocaleString("en-US");
 
 export const pct = (v: number, digits = 1) => `${v < 0 ? MINUS : ""}${Math.abs(v).toFixed(digits)}%`;
 
+// a share of the emission as people say it: a third, half, else whole percents
+export const shareWords = (v: number) => (Math.abs(v - 1 / 3) < 0.005 ? "a third" : Math.abs(v - 0.5) < 0.005 ? "half" : `${Math.round(v * 100)}%`);
+
 export const signed = (v: number, digits = 1) => `${v < 0 ? MINUS : "+"}${Math.abs(v).toFixed(digits)}`;
 
 export const kl = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(4));
 
-export const gb = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)} GB`;
+export const gb = (v: number) => `${v.toFixed(v < 100 ? 2 : 1)} GB`;
 
 export const shortKey = (hotkey: string | null | undefined) => (hotkey ? `${hotkey.slice(0, 6)}…${hotkey.slice(-4)}` : "—");
 

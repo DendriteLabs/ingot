@@ -14,6 +14,9 @@ interface Props {
   onCursor?: (idx: number | null) => void;
   // picks the point under the pointer (plot-area CSS pixels) instead of the closest along x; its series alone get a ring
   pick?: (u: uPlot, left: number, top: number) => { idx: number; series: number } | null;
+  // with pick: the pointer on the plot but on no point, as the values under it and its place in the chart's box
+  // (CSS pixels); null when it leaves or reads a point
+  onFree?: (at: { x: number; y: number; left: number; top: number } | null) => void;
   label: string;
 }
 
@@ -21,11 +24,11 @@ const span = (r: [number, number] | null) => (r ? r[1] - r[0] : null);
 
 // a uPlot chart that follows its box's width; drag to zoom, double-click to reset.
 // A zoom outlives new data and a rebuild: the feed refreshes while someone reads a part of the chart
-export function UPlot({ options, data, height, range = null, shown, onCursor, pick, label }: Props) {
+export function UPlot({ options, data, height, range = null, shown, onCursor, pick, onFree, label }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<uPlot | null>(null);
-  const latest = useRef({ data, range, shown, onCursor, pick });
-  latest.current = { data, range, shown, onCursor, pick };
+  const latest = useRef({ data, range, shown, onCursor, pick, onFree });
+  latest.current = { data, range, shown, onCursor, pick, onFree };
   // the x window someone dragged to, null while the chart fits its data or range
   const zoom = useRef<{ min: number; max: number } | null>(null);
   const fitting = useRef(false);
@@ -80,6 +83,13 @@ export function UPlot({ options, data, height, range = null, shown, onCursor, pi
               const line = p.root.querySelector<HTMLElement>(".u-cursor-x");
               if (hit && line) line.style.transform = `translate(${Math.round(p.valToPos((p.data[0] as number[])[hit.idx], "x"))}px, 0)`;
               latest.current.onCursor?.(latest.current.pick ? (hit?.idx ?? null) : (p.cursor.idx ?? null));
+              const { left = -1, top = -1 } = p.cursor;
+              const free = latest.current.pick && !hit && left >= 0 && top >= 0;
+              // off a point the line goes back to the pointer, where uPlot keeps it
+              if (free && line) line.style.transform = `translate(${Math.round(left)}px, 0)`;
+              latest.current.onFree?.(
+                free ? { x: p.posToVal(left, "x"), y: p.posToVal(top, "y"), left: p.over.offsetLeft + left, top: p.over.offsetTop + top } : null,
+              );
             },
           ],
         },
@@ -96,10 +106,26 @@ export function UPlot({ options, data, height, range = null, shown, onCursor, pi
       fit(u);
     };
     el.addEventListener("dblclick", reset);
+    // uPlot remembers where its plot area is on screen and asks again only on a scroll or a resize of the window;
+    // when the page moves the chart some other way (a line above it wraps, a notice closes, a font arrives), the
+    // remembered place is wrong and a band of the plot stops answering. The place is checked on every pointer move,
+    // before uPlot reads the pointer
+    let at = { left: NaN, top: NaN };
+    const place = () => {
+      const r = u.over.getBoundingClientRect();
+      if (r.left !== at.left || r.top !== at.top) {
+        at = { left: r.left, top: r.top };
+        u.syncRect(true);
+      }
+    };
+    el.addEventListener("pointermove", place, true);
+    el.addEventListener("pointerenter", place, true);
     const ro = new ResizeObserver(([entry]) => u.setSize({ width: Math.max(240, Math.round(entry.contentRect.width)), height }));
     ro.observe(el);
     return () => {
       el.removeEventListener("dblclick", reset);
+      el.removeEventListener("pointermove", place, true);
+      el.removeEventListener("pointerenter", place, true);
       ro.disconnect();
       u.destroy();
       chart.current = null;

@@ -1,14 +1,18 @@
-/* The hero's king ingot: a canvas across the whole window (the floor runs edge to edge, the bar keeps to the
-   column), a quiet line and the key under it, then the timeline. */
+/* The king ingot: the bar on a canvas as wide as the column, a quiet line and the key under it, then the timeline.
+   The bar's height follows the column's width, in CSS, so the space is held before the feed loads. */
+.king-ingot {
+  container-type: inline-size;
+}
 .ingot {
   position: relative;
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
+  height: clamp(156px, 19.5cqw + 42px, 268px);
   touch-action: pan-y;
 }
-/* before the feed: the space the bar will take */
-.ingot:empty {
-  height: clamp(140px, 22vw, 300px);
+/* before the feed: the line and the timeline's room too */
+.king-ingot.waiting::after {
+  content: "";
+  display: block;
+  height: 92px;
 }
 /* a round with no king yet: one line in a dashed mould where the bar will be */
 .ingot-waiting {
@@ -30,6 +34,7 @@
 .ingot canvas {
   display: block;
   width: 100%;
+  height: 100%;
 }
 .ingot:focus-visible {
   outline-offset: -4px;
@@ -54,7 +59,8 @@
 }
 .ingot-key {
   display: flex;
-  gap: 18px;
+  gap: var(--s-4);
+  margin-left: auto;
 }
 .ingot-key span {
   display: inline-flex;
@@ -74,21 +80,22 @@
 .ingot-key .king.silver {
   background: #bababa;
 }
+/* the original is the bar's outline */
 .ingot-key .original {
-  background: #8096ae;
+  border: 1.5px solid #8096ae;
 }
 
 /* the timeline: the kings on real time, a handle where the scan is, ▶ to replay */
 .ingot-timeline {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-columns: var(--hit) minmax(0, 1fr);
   gap: 16px;
   align-items: center;
   margin-top: 24px;
 }
 .ingot-play {
-  width: 36px;
-  height: 36px;
+  width: var(--hit);
+  height: var(--hit);
   border: 1px solid var(--line);
   color: var(--fg);
   font-size: 12px;
@@ -172,7 +179,7 @@
   display: flex;
   justify-content: space-between;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .ingot-when {
@@ -182,12 +189,57 @@
   transform: translateX(-50%);
   background: var(--bg);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--beam);
   white-space: nowrap;
 }
 @media (max-width: 600px) {
   .ingot-key {
     display: none;
+  }
+}
+/* what the bar's length stands for, said while the bar rests; for a zoomed bar with the whole way as a strip, the
+   part the bar shows marked on it and the filled share of that part in brass */
+.ingot-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.ingot-scale > i {
+  position: relative;
+  width: 96px;
+  height: 6px;
+  background: var(--line);
+}
+.ingot-scale > i > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  box-shadow: inset 0 0 0 1px var(--fg-2);
+}
+.ingot-scale > i > i > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--brass);
+}
+/* a zoomed bar that steps to a longer span is shown again, briefly */
+.king-ingot[data-span="50"] .ingot {
+  animation: ingot-rescale-a 0.3s ease-out;
+}
+.king-ingot[data-span="100"] .ingot {
+  animation: ingot-rescale-b 0.3s ease-out;
+}
+@keyframes ingot-rescale-a {
+  from {
+    opacity: 0.2;
+  }
+}
+@keyframes ingot-rescale-b {
+  from {
+    opacity: 0.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .king-ingot .ingot {
+    animation: none;
   }
 }

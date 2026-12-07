@@ -7,6 +7,7 @@ const LINE = {
   external: "M9 3h4v4M13 3 7.5 8.5M12 9.5V13H3V4h3.5",
   info: "M8 14.5A6.5 6.5 0 1 0 8 1.5a6.5 6.5 0 0 0 0 13ZM8 7.2v4.3M8 4.6v.1",
   doc: "M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8h4M6 10.5h4",
+  close: "M4 4l8 8M12 4l-8 8",
 } as const;
 
 // the same marks as the team's site

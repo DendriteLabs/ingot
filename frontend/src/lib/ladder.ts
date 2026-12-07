@@ -31,6 +31,11 @@ export function ladderMarks(ladder: KlLadder, king: { name: string; hf_repo: str
   return { marks: marks.map<LadderMark>((m) => ({ ...m, pos: (100 * m.kl) / top })), kl: kl ?? null, estimated, top };
 }
 
+// the measured king whose KL stands in for one not measured yet: the closest of them
+export function measuredKing(ladder: KlLadder): string | null {
+  return Object.entries(ladder.kings).sort((a, b) => a[1] - b[1])[0]?.[0] ?? null;
+}
+
 // how much closer the king is than a named baseline, in %
 export function closerThan(ladder: KlLadder, baseline: string, kl: number | null) {
   const base = ladder.models.find((m) => m.label === baseline)?.kl;

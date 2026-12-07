@@ -31,6 +31,17 @@ export const ROUNDS = {
       repo: "dendriteholdings/Ingot-genesis-9B-Q2",
     },
   },
+  "qwen4_35b.q2": {
+    label: "35B 2.6-bit",
+    open: true,
+    genesis: {
+      label: "Genesis 35B",
+      name: "Ingot-genesis-35B-Q2",
+      versus: "Ingot-genesis-35B-Q2",
+      about: "Ingot's ternary quantization, its n-gram table in 3-bit trellis (2.6 bpw)",
+      repo: "dendriteholdings/Ingot-genesis-35B-Q2",
+    },
+  },
   "qwen38_27b.fp8": {
     label: "27B 8-bit",
     open: false,

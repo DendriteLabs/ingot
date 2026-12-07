@@ -8,6 +8,26 @@
   --sans: "Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --header-h: 60px;
+  /* the spacing scale: every gap and padding is one of these steps */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+  /* the type scale: notes and labels, small text, body, lead, a section's name, a figure's value, the one number */
+  --t-label: 12px;
+  --t-small: 14px;
+  --t-body: 16px;
+  --t-lead: 20px;
+  --t-title: 26px;
+  --t-value: 30px;
+  --t-figure: 44px;
+  /* the least a finger needs to hit */
+  --hit: 44px;
   /* the page's frame, gutters included */
   --page-w: 1200px;
   --accent: var(--brass);
@@ -20,8 +40,9 @@
   --bg: var(--fog);
   --fg: var(--graphite);
   --fg-2: var(--slate);
-  --muted: #6b675f;
-  --line: #dcd9d1;
+  /* 5.9:1 on fog, so small notes pass AA on the panels and the footer too */
+  --muted: #5e5a53;
+  --line: #d6d3ca;
   --line-strong: var(--zinc);
   --grid: #ebe8e2;
   --dot: #b3aea4;
@@ -40,7 +61,7 @@
   --header-solid: rgba(243, 242, 238, 0.97);
   --foot-bg: color-mix(in srgb, var(--graphite) 7%, var(--fog));
   /* figures sit on a faint dotted panel; section rules use the same dot */
-  --panel: color-mix(in srgb, var(--graphite) 3.5%, var(--fog));
+  --panel: color-mix(in srgb, var(--graphite) 5.5%, var(--fog));
   /* the dot only just shows on light, so it never competes with the chart lines */
   --panel-dot: color-mix(in srgb, var(--graphite) 8%, var(--fog));
   --rule-dot: color-mix(in srgb, var(--graphite) 30%, var(--fog));
@@ -48,13 +69,14 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: var(--graphite);
+  /* a shade under graphite, so the panels, at graphite, stand on it without a border */
+  --bg: #141211;
   --fg: var(--fog);
   --fg-2: #c6c2b9;
-  --muted: #9a968d;
+  --muted: #a09c93;
   --line: #34312c;
   --line-strong: var(--slate);
-  --grid: #2a2724;
+  --grid: #262320;
   --dot: #5f5b53;
   --input: #23211e;
   --ink: var(--brass);
@@ -64,11 +86,11 @@
   --code: #11100e;
   --good: #82d09a;
   --bad: #e2836a;
-  --header-bg: rgba(27, 25, 23, 0.88);
-  --header-solid: rgba(27, 25, 23, 0.97);
-  --panel: color-mix(in srgb, var(--fog) 3.5%, var(--graphite));
+  --header-bg: rgba(20, 18, 17, 0.88);
+  --header-solid: rgba(20, 18, 17, 0.97);
+  --panel: color-mix(in srgb, var(--fog) 2.5%, var(--graphite));
   --panel-dot: color-mix(in srgb, var(--fog) 12%, var(--graphite));
   --rule-dot: color-mix(in srgb, var(--fog) 28%, var(--graphite));
   color-scheme: dark;
-  --foot-bg: #121110;
+  --foot-bg: #0e0d0c;
 }

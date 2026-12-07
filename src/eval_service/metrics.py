@@ -25,7 +25,7 @@ class FinalHead:
 
     def __init__(self, model_dir: Path, device: str) -> None:
         cfg = json.loads((model_dir / "config.json").read_text())
-        self.eps = cfg.get("text_config", cfg)["rms_norm_eps"]
+        text = cfg.get("text_config", cfg)
         index = json.loads((model_dir / "model.safetensors.index.json").read_text())["weight_map"]
 
         def tensor(pattern: str) -> torch.Tensor:
@@ -33,17 +33,25 @@ class FinalHead:
             with safe_open(str(model_dir / index[key]), "pt", device=device) as f:
                 return f.get_tensor(key)
 
-        self.norm = tensor(r"(model\.)?(language_model\.)?norm\.weight").float()
+        self.eps = 0.0
+        self.norm: torch.Tensor | None = None
+        if int(text.get("hc_count") or 1) == 1:
+            self.eps = text["rms_norm_eps"]
+            self.norm = tensor(r"(model\.)?(language_model\.)?norm\.weight").float()
         # BF16 by model validation (lm_head's dtype is frozen): the eval reproduces the logits
         # from the last hidden state, which a quantized head would not allow
         self.head = tensor(r"(model\.)?(language_model\.)?lm_head\.weight")
 
     def same(self, other: FinalHead) -> bool:
-        return torch.equal(self.head, other.head) and torch.equal(self.norm, other.norm)
+        norms = (self.norm is None) == (other.norm is None)
+        if norms and self.norm is not None:
+            norms = torch.equal(self.norm, other.norm)
+        return norms and torch.equal(self.head, other.head)
 
     def logprobs(self, h: torch.Tensor) -> torch.Tensor:
         h = h.float()
-        h = h * torch.rsqrt(h.pow(2).mean(-1, keepdim=True) + self.eps) * (1.0 + self.norm)
+        if self.norm is not None:
+            h = h * torch.rsqrt(h.pow(2).mean(-1, keepdim=True) + self.eps) * (1.0 + self.norm)
         logits = torch.mm(h.to(torch.bfloat16), self.head.T, out_dtype=torch.float32)
         return torch.log_softmax(logits, -1)
 
@@ -58,14 +66,16 @@ class GgufHead:
     def __init__(self, model_dir: Path, device: str) -> None:
         eps, norm, head, rot = _gguf_head(model_dir)
         self.eps = eps
-        self.norm, self.head = norm.to(device), head.to(device)
+        self.norm = norm.to(device) if norm is not None else None
+        self.head = head.to(device)
         self.rot: tuple[torch.Tensor, torch.Tensor] | None = None
         if rot is not None:
             self.rot = (rot[0].to(device), rot[1].to(device))
 
     def logprobs(self, h: torch.Tensor) -> torch.Tensor:
         h = h.float()
-        h = h * torch.rsqrt(h.pow(2).mean(-1, keepdim=True) + self.eps) * self.norm
+        if self.norm is not None:
+            h = h * torch.rsqrt(h.pow(2).mean(-1, keepdim=True) + self.eps) * self.norm
         if self.rot is not None:
             hm, signs = self.rot
             rows, width = h.shape
@@ -82,7 +92,7 @@ class GgufHead:
 @functools.lru_cache(maxsize=3)
 def _gguf_head(
     model_dir: Path,
-) -> tuple[float, torch.Tensor, torch.Tensor, tuple[torch.Tensor, torch.Tensor] | None]:
+) -> tuple[float, torch.Tensor | None, torch.Tensor, tuple[torch.Tensor, torch.Tensor] | None]:
     from common.gguf import read_header
     from common.gguf.dequant import hadamard, rotation, tensor
 
@@ -91,8 +101,10 @@ def _gguf_head(
     if "output.weight" not in g.tensors:
         raise ValueError(f"{path.name}: no output.weight (a tied head is not supported)")
     arch = g.kv["general.architecture"].value
-    eps = float(g.kv[f"{arch}.attention.layer_norm_rms_epsilon"].value)
-    norm = torch.from_numpy(tensor(path, g, "output_norm.weight"))
+    eps, norm = 0.0, None
+    if "output_norm.weight" in g.tensors:
+        eps = float(g.kv[f"{arch}.attention.layer_norm_rms_epsilon"].value)
+        norm = torch.from_numpy(tensor(path, g, "output_norm.weight"))
     head = torch.from_numpy(tensor(path, g, "output.weight"))
     folded = rotation(g, "output.weight")
     rot = None

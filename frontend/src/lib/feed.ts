@@ -1,5 +1,6 @@
 // Loaders for the feed; module-level so the polling hooks keep them stable.
 
+import model from "../content/model.json";
 import { getDownloads, getJson } from "./api";
 import type { BenchFeed, Downloads, FeedState, NoiseFeed } from "../types/feed";
 import type { KlLadder } from "./ladder";
@@ -14,10 +15,14 @@ export async function loadNoise(signal: AbortSignal): Promise<Record<string, num
   return Object.fromEntries(doc.benchmarks.map((b) => [b.benchmark, b.noise_pp]));
 }
 
-export const loadLadder = (signal: AbortSignal) => getJson<KlLadder>("/data/kl-ladder.json", signal);
-
-// the 9B round's line, against Qwen3.5-9B
-export const loadLadder9b = (signal: AbortSignal) => getJson<KlLadder>("/data/kl-ladder-qwen35_9b.json", signal);
+// every round's distance line, by the round's key: the files model.json names; one that fails leaves its round
+// without a line and the others as they are
+const LADDERS = Object.entries(model.rounds as Record<string, { ladder?: string }>).flatMap(([q, r]) => (r.ladder ? [[q, r.ladder] as const] : []));
+export async function loadLadders(signal: AbortSignal): Promise<Record<string, KlLadder>> {
+  const got = await Promise.allSettled(LADDERS.map(([, url]) => getJson<KlLadder>(url, signal)));
+  if (got.length && got.every((g) => g.status === "rejected")) throw (got[0] as PromiseRejectedResult).reason;
+  return Object.fromEntries(got.flatMap((g, i) => (g.status === "fulfilled" ? [[LADDERS[i][0], g.value]] : [])));
+}
 
 // the token by token figure's passages; a fixed file, read once
 export const loadKlDemo = (signal: AbortSignal) => getJson<KlDemo>("/data/kl-demo.json", signal);

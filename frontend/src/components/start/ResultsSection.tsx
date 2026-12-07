@@ -2,67 +2,91 @@ import model from "../../content/model.json";
 import start from "../../content/start.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useModel } from "../../hooks/useModel";
+import { useRound } from "../../hooks/useRound";
 import { numeral } from "../../lib/kings";
-import { closerThan, ladderMarks } from "../../lib/ladder";
+import { closerThan, ladderMarks, measuredKing } from "../../lib/ladder";
+import { roundLabel, roundModel, roundTitle } from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import { Section } from "../shell/Section";
 import { CountUp } from "../ui/CountUp";
 import { Stats, type Stat } from "../ui/Stats";
 import { meta } from "./meta";
 
-const versus = model.rounds.q2.versus;
 const r = start.results;
+type RoundSpec = { versus: string; family: string; gb?: number };
 
-// three results side by side, counting up as they come into view: the live round's two from the feed (in brass)
-// and the closed round's one from its recap (in silver); the benchmarks have their own section below
+// the picked competition's results side by side, counting up as they come into view: its king against the baseline
+// on the held-out steps and its estimated index, from the feed (in brass), and, for the model family that had one,
+// the closed round's result from its recap (in silver). A figure names the king it was measured on; one the
+// competition has no measurement for says so
 export function ResultsSection() {
-  const { ladder } = useFeed();
-  // the summary stays on the two rounds it sums up: the 1.75-bit round's last king, the 8-bit round's recap
-  const { recommended, aaOf, king } = useModel("q2");
-  const small = model.sizes.at(-1)!;
-  const marks = ladder.data ? ladderMarks(ladder.data, king, "", small.gb) : null;
-  const closer = ladder.data && marks ? closerThan(ladder.data, versus, marks.kl) : null;
-  const aa = recommended ? aaOf(recommended.name) : null;
+  const { ladders } = useFeed();
+  const { round } = useRound();
+  const { recommended, aaOf, king, spec: suite } = useModel(round);
+  const spec = model.rounds[round] as RoundSpec;
+  const name = roundModel(round);
+  // a round has a distance line when the content names its file
+  const measured = (model.rounds[round] as { ladder?: string }).ladder != null;
+  const ladder = ladders.data?.[round] ?? null;
+  const marks = ladder ? ladderMarks(ladder, king, "", spec.gb ?? 0) : null;
+  const closer = ladder && marks ? closerThan(ladder, spec.versus, marks.kl) : null;
+  const from = ladder && marks?.estimated ? measuredKing(ladder) : null;
+  const aa = recommended && suite?.aa ? aaOf(recommended.name) : null;
+  const recap = r.fp8.family === spec.family ? r.fp8 : null;
+  const k = king ? numeral(king.name) : "—";
 
   const items: Stat[] = [
     {
-      className: "live",
-      label: fill(r.q2.closer.label, { versus }),
+      className: measured ? "live" : "live none",
+      label: fill(r.round.closer.label, { versus: spec.versus }),
       value: <CountUp value={closer} prefix={marks?.estimated ? "≈" : ""} suffix="%" />,
-      note: fill(r.q2.closer.note, { king: king ? numeral(king.name) : "—" }),
+      note:
+        !measured
+          ? fill(r.round.closer.none, { model: name })
+          : from
+            ? fill(r.round.closer.noteEstimated, { king: k, measured: numeral(from) })
+            : fill(r.round.closer.note, { king: k }),
     },
     {
-      className: "live",
-      label: r.q2.aa.label,
-      value: <CountUp value={aa ? aa.aa : null} prefix="≈" />,
-      note: (
-        <a className="link" href={r.q2.aa.href}>
-          {fill(r.q2.aa.note, { king: recommended && aa ? numeral(recommended.name) : "—", teacher: model.bench.q2.aa.teacher })}
+      className: suite?.aa ? "live" : "live none",
+      label: r.round.aa.label,
+      value: suite?.aa ? <CountUp value={aa ? aa.aa : null} prefix="≈" /> : "—",
+      note: suite?.aa ? (
+        <a className="link" href={r.round.aa.href}>
+          {fill(r.round.aa.note, { king: recommended && aa ? numeral(recommended.name) : "—", teacher: suite.aa.teacher })}
         </a>
+      ) : (
+        fill(r.round.aa.none, { model: name })
       ),
     },
-    {
-      className: "closed",
-      label: r.fp8.main.label,
-      value: <CountUp value={r.fp8.main.value} suffix={r.fp8.main.unit} />,
-      note: r.fp8.main.note,
-    },
+    ...(recap
+      ? [
+          {
+            className: "closed",
+            label: recap.main.label,
+            value: <CountUp value={recap.main.value} suffix={recap.main.unit} />,
+            note: recap.main.note,
+          },
+        ]
+      : []),
   ];
 
   return (
-    <Section id="results" meta={meta("results")}>
+    <Section id="results" meta={meta("results")} tag={roundTitle(round)}>
       <div className="results">
         <p className="results-key label">
-          <span className="live">{r.q2.label}</span>
-          <span className="closed">{r.fp8.label}</span>
+          <span className="live">{fill(r.round.label, { label: roundLabel(round) })}</span>
+          {recap ? <span className="closed">{recap.label}</span> : null}
         </p>
-        <Stats items={items} className="trio" />
-        <p className="results-source">
-          {r.fp8.source}{" "}
-          <a className="link nowrap" href={r.fp8.href} target="_blank" rel="noopener">
-            {r.fp8.link} →
-          </a>
-        </p>
+        <Stats items={items} className={`trio n${items.length}`} />
+        {recap ? (
+          <p className="results-source">
+            {recap.source}{" "}
+            <a className="link nowrap" href={recap.href} target="_blank" rel="noopener">
+              {recap.link} →
+            </a>
+          </p>
+        ) : null}
       </div>
     </Section>
   );

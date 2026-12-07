@@ -1,7 +1,7 @@
 // The validator's feed as the site reads it: /api/state.json, /api/benchmarks.json, /api/noise.json.
 
 // a round's key in content/model.json: a model family and a quantization (q2 is the 27B 1.75-bit round)
-export type Quant = "q2" | "q2_9b" | "fp8";
+export type Quant = "q2" | "q2_9b" | "q2_35b" | "fp8";
 
 export interface King {
   id: number;
@@ -119,8 +119,28 @@ export interface FeedCompetition {
   king: King | null;
 }
 
+// a competition's starting point on a dataset version: the KLs of its genesis and of the king reigning at the switch,
+// both measured on that version's samples
+export interface DatasetBaseline {
+  family: string;
+  quant: string;
+  genesis_kl: number;
+  king_kl: number;
+  king: string | null;
+}
+
+// one version of the eval dataset; started_at is null for the version the rounds began on
+export interface Dataset {
+  id: string;
+  name: string;
+  started_at: string | null;
+  baselines: DatasetBaseline[];
+}
+
 export interface FeedState {
   updated_at: string;
+  // the eval dataset's versions, oldest first; filled from the content while the feed does not send them
+  datasets?: Dataset[];
   competition?: Competition;
   competitions?: FeedCompetition[];
   netuid: number;

@@ -6,7 +6,8 @@ import { useKingRows } from "../../hooks/useKingRows";
 import { useNow } from "../../hooks/useNow";
 import { kingName } from "../../lib/kings";
 import { useRound } from "../../hooks/useRound";
-import { roundFacts } from "../../lib/rounds";
+import { datasetWords } from "../../lib/datasets";
+import { closedChapters, roundFacts } from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import { DistanceLine } from "../charts/DistanceLine";
 import { LineageChart } from "../charts/LineageChart";
@@ -18,28 +19,42 @@ import { byDomain } from "../../lib/evalDoc";
 import { Loading } from "../ui/Loading";
 import { BenchFigure, isBenchRound } from "../start/BenchFigure";
 import { EarningSlots } from "./EarningSlots";
-import { KingToBeat } from "./KingToBeat";
 
 export function KingsSection() {
   const now = useNow();
-  const { ladder: ladder27b, ladder9b } = useFeed();
+  const { ladders } = useFeed();
   // the competition picked over the dashboard; closed rounds are in the archive
   const { round } = useRound();
-  const { feed, kings, king } = useKingRows(round);
+  const { feed, kings, king, chapters, dataset } = useKingRows(round);
   const spec = model.rounds[round];
   const facts = feed ? roundFacts(feed, round) : null;
-  const ladder = round === "q2_9b" ? ladder9b.data : round === "q2" ? ladder27b.data : null;
+  // the chapter before the one the chart shows, which is in the archive
+  const earlier = feed ? (closedChapters(feed).find((c) => c.quant === round) ?? null) : null;
+  const ladder = ladders.data?.[round] ?? null;
   const coronation = useEvalDoc(king?.eval_id ?? null);
   const domains = useMemo(() => (coronation.doc ? byDomain(coronation.doc.samples) : []), [coronation.doc]);
 
-  const margin = facts ? +(facts.margin * 100).toFixed(2) : 0;
-  const head = feed ? <KingToBeat round={round} king={king ?? null} margin={margin} now={now} /> : null;
-
   return (
-    <Section id="kings" headline={head ?? <Loading height={84} />}>
+    <Section id="kings">
       {feed ? (
         <>
-          <LineageChart key={round} kings={kings} losers={feed.losers} now={now} open />
+          <LineageChart
+            key={`lineage-${round}`}
+            kings={kings}
+            losers={feed.losers}
+            now={now}
+            open
+            chapters={chapters}
+            margin={facts?.margin ?? null}
+            named={dataset != null}
+            below={
+              earlier ? (
+                <a className="link" href={`/archive/${earlier.slug}`}>
+                  {fill(page.dataset.earlier, { dataset: datasetWords(earlier.dataset) })}
+                </a>
+              ) : null
+            }
+          />
 
           {ladder && facts ? (
             <Figure
@@ -57,7 +72,7 @@ export function KingsSection() {
             </Figure>
           ) : null}
 
-          {isBenchRound(round) ? <BenchFigure key={round} round={round} /> : null}
+          {isBenchRound(round) ? <BenchFigure key={`bench-${round}`} round={round} /> : null}
 
           {king && coronation.doc && domains.length ? (
             <Figure

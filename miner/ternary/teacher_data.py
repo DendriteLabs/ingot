@@ -47,7 +47,7 @@ def main() -> None:
     if a.draw:
         corpus = dataset.fetch(spec, Path("eval.jsonl"))
         for seed in a.draw:
-            for s in corpus.draw(seed, 0, run.fits(tok)):
+            for s in corpus.draw(seed, corpus.mix(a.family), run.fits(tok, a.family)):
                 if s.id not in seen:
                     seen.add(s.id)
                     samples.append(s)
@@ -81,7 +81,8 @@ def main() -> None:
         done = {json.loads(line)["id"] for line in a.out.read_text().splitlines()}
         keep = [i for i in keep if samples[i].id not in done]
         print(f"{len(done)} already answered, {len(keep)} to go", flush=True)
-    groups = servers.serve({"teacher": teacher}, servers.final_layers(teacher))
+    layers = servers.final_layers(teacher)
+    groups = servers.serve({"teacher": teacher}, layers, run.longest(a.family))
     started = time.perf_counter()
     out = a.out.open("a")
     count = {"n": 0, "tokens": 0}
@@ -89,7 +90,8 @@ def main() -> None:
     def answer(i):
         s = samples[i]
         budget = run.answer_budget(s)
-        tokens, path = run.generate(groups["teacher"], prompts[i], i, s.id, budget, budget)
+        limit = run.model_len(s, a.family)
+        tokens, path = run.generate(groups["teacher"], prompts[i], i, s.id, budget, budget, limit)
         servers.discard(path)
         return i, tokens
 

@@ -1,13 +1,11 @@
-import model from "../../content/model.json";
 import start from "../../content/start.json";
 import { fill } from "../../lib/text";
 import { behind, readerName, type KlDemo } from "../../lib/tokens";
 
 const t = start.tokens;
-const versus = model.rounds.q2.versus;
 
 // per benchmark each model's mean KL per token over the held-out steps, on that benchmark's own scale
-export function TokenSummary({ demo }: { demo: KlDemo }) {
+export function TokenSummary({ demo, versus }: { demo: KlDemo; versus: string }) {
   const models = demo.summary_models ?? demo.models;
   return (
     <div className="tok-sum">

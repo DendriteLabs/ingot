@@ -1,19 +1,29 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { usePoll } from "../../hooks/usePoll";
-import { loadBench, loadDownloads, loadLadder, loadLadder9b, loadNoise, loadState } from "../../lib/feed";
+import { useQueryParam } from "../../hooks/useQueryParam";
+import { withExtraRounds } from "../../fixtures/extra-rounds.dev";
+import { withQwen4 } from "../../fixtures/qwen4.dev";
+import { withV8Kings } from "../../fixtures/v8-kings.dev";
+import { PREVIEW_PARAM, withDatasets } from "../../lib/datasets";
+import { loadBench, loadDownloads, loadLadders, loadNoise, loadState } from "../../lib/feed";
 import { FeedContext } from "../../lib/feedContext";
 import { withOpenRounds } from "../../lib/upcoming";
 
 // every open round is on the page even before the feed has a king of it
 const loadFeed = (signal: AbortSignal) => loadState(signal).then((f) => withOpenRounds(f, new Date().toISOString()));
 
-// one poll per feed for the whole page
+// one poll per feed for the whole page; each keeps its last good answer in the browser
 export function FeedProvider({ children }: { children: ReactNode }) {
-  const state = usePoll(loadFeed, 15_000);
-  const bench = usePoll(loadBench, 120_000);
-  const noise = usePoll(loadNoise, 600_000);
-  const downloads = usePoll(loadDownloads, 600_000);
-  const ladder = usePoll(loadLadder, 600_000);
-  const ladder9b = usePoll(loadLadder9b, 600_000);
-  return <FeedContext.Provider value={{ state, bench, noise, downloads, ladder, ladder9b }}>{children}</FeedContext.Provider>;
+  const polled = usePoll(loadFeed, 15_000, "state");
+  // the dataset's versions ride on the feed, so every figure reads them from one place
+  const [asked] = useQueryParam(PREVIEW_PARAM);
+  const state = useMemo(
+    () => (polled.data ? { ...polled, data: withV8Kings(withDatasets(withQwen4(withExtraRounds(polled.data)), asked, Date.now())) } : polled),
+    [polled, asked],
+  );
+  const bench = usePoll(loadBench, 120_000, "bench");
+  const noise = usePoll(loadNoise, 600_000, "noise");
+  const downloads = usePoll(loadDownloads, 600_000, "downloads");
+  const ladders = usePoll(loadLadders, 600_000, "ladders");
+  return <FeedContext.Provider value={{ state, bench, noise, downloads, ladders }}>{children}</FeedContext.Provider>;
 }

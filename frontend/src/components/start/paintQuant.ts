@@ -22,15 +22,16 @@ export interface QuantFrame {
 
 const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
-export function paintQuant(ctx: CanvasRenderingContext2D, f: QuantFrame, ink: Ink, width: number, height: number, cell: number) {
+// dpr: the canvas's pixels per CSS pixel; the grid's corner is put on a whole pixel, so its cells are sharp at any ratio
+export function paintQuant(ctx: CanvasRenderingContext2D, f: QuantFrame, ink: Ink, width: number, height: number, cell: number, dpr = 1) {
   ctx.clearRect(0, 0, width, height);
   const rows = f.w.length;
   const cols = f.w[0]?.length ?? 0;
   const gw = cols * cell;
   const gh = rows * cell;
   const k = f.scale;
-  const ox = (width - gw * k) / 2;
-  const oy = (height - gh * k) / 2;
+  const ox = Math.round(((width - gw * k) / 2) * dpr) / dpr;
+  const oy = Math.round(((height - gh * k) / 2) * dpr) / dpr;
   ctx.save();
   ctx.globalAlpha = f.alpha;
   ctx.translate(ox, oy);

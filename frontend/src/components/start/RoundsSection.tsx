@@ -3,9 +3,9 @@ import start from "../../content/start.json";
 import { useFeed } from "../../hooks/useFeed";
 import { day } from "../../lib/format";
 import { numeral } from "../../lib/kings";
-import { closedRounds, crownedIn, liveRound, roundLabel, roundSpans } from "../../lib/rounds";
+import { closedRounds, crownedIn, openRounds, roundLabel, roundSlug, roundSpans } from "../../lib/rounds";
 import { fill } from "../../lib/text";
-import type { King } from "../../types/feed";
+import type { FeedState, King } from "../../types/feed";
 import { Section } from "../shell/Section";
 import { meta } from "./meta";
 
@@ -39,29 +39,38 @@ function Closed({ kings }: { kings: King[] }) {
   );
 }
 
-// the round on now, its own step, opening the dashboard
-function Live({ kings }: { kings: King[] }) {
-  const live = liveRound(kings);
-  if (!live) return null;
-  const from = roundSpans(kings, [live])[0]?.from;
-  const n = crownedIn(kings, live);
+// the competitions open now in one step, each opening its dashboard
+function Live({ feed }: { feed: FeedState }) {
+  const open = openRounds(feed);
+  if (!open.length) return null;
   return (
     <li className="live">
       <span className="round-dot" aria-hidden="true" />
       <span className="badge">{r.statuses.live}</span>
-      <h3>
-        <a href={page.links.dashboard}>{fill(r.round, { label: roundLabel(live) })}</a>
-      </h3>
-      <p className="num">
-        {from ? fill(r.since, { from: at(from) }) : null}
-        <br />
-        {n ? fill(r.kings, { n }) : r.noKing}
-      </p>
+      <ul className="round-list">
+        {open.map((q) => {
+          const from = roundSpans(feed.kings, [q])[0]?.from;
+          const n = crownedIn(feed.kings, q);
+          return (
+            <li key={q}>
+              <h3>
+                <a href={`${page.links.dashboard}?round=${roundSlug(q)}`}>{fill(r.round, { label: roundLabel(q) })}</a>
+              </h3>
+              <p className="num">
+                {from ? fill(r.since, { from: at(from) }) : null}
+                <br />
+                {n ? fill(r.kings, { n }) : r.noKing}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
     </li>
   );
 }
 
-// the rounds so far from the feed, the closed ones together and the live one, then what comes, named but not dated
+// every round so far from the feed, whatever competition the page shows: the closed ones together, the open ones
+// together, then what comes, named but not dated
 export function RoundsSection() {
   const { state } = useFeed();
   const kings = state.data?.kings ?? [];
@@ -69,7 +78,7 @@ export function RoundsSection() {
     <Section id="rounds" meta={meta("rounds")}>
       <ol className="rounds">
         <Closed kings={kings} />
-        <Live kings={kings} />
+        {state.data ? <Live feed={state.data} /> : null}
         {r.items.map((item) => (
           <li key={item.id} className={item.status}>
             <span className="round-dot" aria-hidden="true" />

@@ -49,13 +49,21 @@ class ServerExited(RuntimeError):
 class Server:
     """One `vllm serve` on one GPU, in its own process group so stopping it stops its workers."""
 
-    def __init__(self, model_dir: Path, gpu: int, share: float, layers: tuple[int, ...]) -> None:
+    def __init__(
+        self,
+        model_dir: Path,
+        gpu: int,
+        share: float,
+        layers: tuple[int, ...],
+        model_len: int = config.MAX_MODEL_LEN,
+    ) -> None:
         self.gpu, self.url = gpu, f"http://127.0.0.1:{config.BASE_PORT + gpu}"
         self.log = settings().eval_work_dir / "vllm" / f"gpu{gpu}.log"
         self.log.parent.mkdir(parents=True, exist_ok=True)
         states_dir = HIDDEN_STATES_DIR / f"gpu{gpu}"
         states_dir.mkdir(parents=True, exist_ok=True)
-        self.command, self.cache_tokens = _command(model_dir, gpu, share, states_dir, layers), 0
+        self.command = _command(model_dir, gpu, share, states_dir, layers, model_len)
+        self.cache_tokens = 0
         # the last run's log stays beside the new one: a server that died is often looked at only
         # after the next eval started its own
         if self.log.exists():
@@ -277,9 +285,10 @@ class Group:
         share: float,
         layers: tuple[int, ...],
         role: str = "model",
+        model_len: int = config.MAX_MODEL_LEN,
     ) -> None:
-        self.model_dir, self.role = model_dir, role
-        self.servers = [Server(model_dir, gpu, share, layers) for gpu in gpus]
+        self.model_dir, self.role, self.model_len = model_dir, role, model_len
+        self.servers = [Server(model_dir, gpu, share, layers, model_len) for gpu in gpus]
         self.admission = Admission(len(self.servers))
 
     def wait_ready(self, deadline: float) -> None:
@@ -413,7 +422,14 @@ class LlamaServer:
     """One llama-states process on one GPU: the gguf model reads forced tokens and writes the
     hidden states of LAYERS as a vLLM server's states file. It takes one request at a time."""
 
-    def __init__(self, model_dir: Path, gpu: int, layers: tuple[int, ...], index: int = 0) -> None:
+    def __init__(
+        self,
+        model_dir: Path,
+        gpu: int,
+        layers: tuple[int, ...],
+        index: int = 0,
+        model_len: int = config.MAX_MODEL_LEN,
+    ) -> None:
         (self.model,) = model_dir.glob("*.gguf")
         self.gpu, self.lock = gpu, threading.Lock()
         self.dir = HIDDEN_STATES_DIR / f"gpu{gpu}"
@@ -432,7 +448,7 @@ class LlamaServer:
                 "--layers",
                 blocks,
                 "-c",
-                str(config.MAX_MODEL_LEN),
+                str(model_len),
                 "-b",
                 str(settings().llama_batch or config.LLAMA_BATCH),
             ],
@@ -513,18 +529,31 @@ class LlamaServer:
             os.killpg(self.process.pid, signal.SIGKILL)
 
 
+def llama_per_gpu(model_dir: Path) -> int:
+    from common.gguf import read_header
+
+    (path,) = model_dir.glob("*.gguf")
+    arch = read_header(path).kv["general.architecture"].value
+    return config.LLAMA_PER_GPU_BY_ARCH.get(arch, config.LLAMA_PER_GPU)
+
+
 class LlamaGroup:
     """A gguf model on several GPUs, LLAMA_PER_GPU llama-states each. It only reads: the answer is
     always the teacher's, so a request is a forced read and returns exactly the forced answer."""
 
     def __init__(
-        self, model_dir: Path, gpus: Sequence[int], layers: tuple[int, ...], role: str = "model"
+        self,
+        model_dir: Path,
+        gpus: Sequence[int],
+        layers: tuple[int, ...],
+        role: str = "model",
+        model_len: int = config.MAX_MODEL_LEN,
     ) -> None:
-        self.model_dir, self.role = model_dir, role
+        self.model_dir, self.role, self.model_len = model_dir, role, model_len
         self.servers = [
-            LlamaServer(model_dir, gpu, layers, k)
+            LlamaServer(model_dir, gpu, layers, k, model_len)
             for gpu in gpus
-            for k in range(settings().llama_per_gpu or config.LLAMA_PER_GPU)
+            for k in range(settings().llama_per_gpu or llama_per_gpu(model_dir))
         ]
         self.waiting = [0] * len(self.servers)
         self.cv = threading.Condition()
@@ -717,6 +746,7 @@ class SplitTeacher:
 
     def __init__(self, local: Group, remote: RemoteGroup, remote_gpus: int) -> None:
         self.local, self.remote, self.model_dir = local, remote, local.model_dir
+        self.model_len = local.model_len
         self.weights = {"local": len(local.servers), "remote": remote_gpus}
         self.inflight = {"local": 0, "remote": 0}
         self.lock = threading.Lock()
@@ -768,16 +798,21 @@ def final_layers(teacher_dir: Path) -> tuple[int, ...]:
     return (cfg.get("text_config", cfg)["num_hidden_layers"],)
 
 
-def serve(models: dict[str, Path], layers: tuple[int, ...]) -> dict[str, Groups]:
-    """Groups serving `models` (role → model dir), healthy. A role whose model changed or whose
-    server died is restarted; the others keep running. With INGOT_TEACHER_URL set the teacher is
-    another box's and takes no GPU here."""
+def serve(
+    models: dict[str, Path], layers: tuple[int, ...], model_len: int = config.MAX_MODEL_LEN
+) -> dict[str, Groups]:
+    """Groups serving `models` (role → model dir) for requests up to `model_len` tokens, healthy.
+    A role whose model or length changed or whose server died is restarted; the others keep
+    running. With INGOT_TEACHER_URL set the teacher is another box's and takes no GPU here: its
+    length is that box's (teacher_server)."""
     remote_teacher = settings().teacher_url
     started = time.monotonic()
     with _serving:
         for role, model_dir in models.items():
             group = _groups.get(role)
-            if group and group.model_dir == model_dir and group.alive():
+            # a remote teacher's length is its own box's
+            length = getattr(group, "model_len", model_len)
+            if group and group.model_dir == model_dir and length == model_len and group.alive():
                 log.info("the {} keeps its servers: {}", role, model_dir)
                 continue
             if group:
@@ -786,7 +821,7 @@ def serve(models: dict[str, Path], layers: tuple[int, ...]) -> dict[str, Groups]
                 gpus = settings().gpus("teacher")
                 clear(gpus)
                 log.info("teacher split: GPUs {} here and {}: {}", gpus, remote_teacher, model_dir)
-                local = Group(model_dir, gpus, config.MEMORY_SHARE[role], layers, role)
+                local = Group(model_dir, gpus, config.MEMORY_SHARE[role], layers, role, model_len)
                 _groups[role] = SplitTeacher(
                     local, RemoteGroup(remote_teacher, model_dir), settings().remote_teacher_gpus
                 )
@@ -804,9 +839,10 @@ def serve(models: dict[str, Path], layers: tuple[int, ...]) -> dict[str, Groups]
             clear(gpus)
             log.info("starting the {} on GPUs {}: {}", role, gpus, model_dir)
             if any(model_dir.glob("*.gguf")) and not GGUF_VLLM:
-                _groups[role] = LlamaGroup(model_dir, gpus, layers, role)
+                _groups[role] = LlamaGroup(model_dir, gpus, layers, role, model_len)
             else:
-                _groups[role] = Group(model_dir, gpus, config.MEMORY_SHARE[role], layers, role)
+                share = config.MEMORY_SHARE[role]
+                _groups[role] = Group(model_dir, gpus, share, layers, role, model_len)
         deadline = time.monotonic() + config.SERVER_START_S
         # waited in turn: a role's time is when it was found ready, at most later than it became so
         for role in models:
@@ -878,7 +914,12 @@ def stop_all() -> None:
 
 
 def _command(
-    model_dir: Path, gpu: int, share: float, states_dir: Path, layers: tuple[int, ...]
+    model_dir: Path,
+    gpu: int,
+    share: float,
+    states_dir: Path,
+    layers: tuple[int, ...],
+    model_len: int,
 ) -> list[str]:
     extract = {
         "method": "extract_hidden_states",
@@ -891,6 +932,8 @@ def _command(
         "kv_connector_extra_config": {"shared_storage_path": str(states_dir)},
     }
     gguf = next(model_dir.glob("*.gguf"), None) if GGUF_VLLM else None
+    cfg = model_dir / "config.json"
+    arch = json.loads(cfg.read_text())["architectures"][0] if cfg.exists() else None
     return [
         GGUF_VLLM if gguf and GGUF_VLLM else str(Path(sys.executable).with_name("vllm")),
         "serve",
@@ -907,11 +950,11 @@ def _command(
         "vllm",
         "--language-model-only",
         "--max-model-len",
-        str(config.MAX_MODEL_LEN),
+        str(model_len),
         # the extractor's supported setup: a whole prompt is one prefill pass, and every row is
         # computed for its own request (prefix-cache reuse is not bit-exact)
         "--max-num-batched-tokens",
-        str(2 * config.MAX_MODEL_LEN if gguf else config.MAX_MODEL_LEN),
+        str(2 * model_len if gguf else model_len),
         "--no-enable-chunked-prefill",
         "--no-enable-prefix-caching",
         "--max-num-seqs",
@@ -927,6 +970,7 @@ def _command(
         json.dumps(extract),
         "--kv-transfer-config",
         json.dumps(connector),
+        *config.VLLM_FLAGS_BY_ARCH.get(arch, []),
     ]
 
 

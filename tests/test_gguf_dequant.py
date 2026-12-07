@@ -14,7 +14,7 @@ from common.gguf import read_header
 from common.gguf.dequant import hadamard, rotation, tensor
 from common.gguf.reader import ARRAY, BOOL, I32, STRING, U32
 from common.gguf.reader import F32 as KV_F32
-from common.gguf.types import BF16, F32, PQ2_0, Q8_0, TYPES
+from common.gguf.types import BF16, F32, PQ2_0, PT3_0, Q8_0, TYPES
 from tests.test_gguf import _str
 
 ALIGN = 32
@@ -77,7 +77,8 @@ def test_every_accepted_type_dequantizes_exactly(tmp_path):
     np.testing.assert_array_equal(tensor(path, g, "q"), q8.astype(np.float32) * 0.25)
     np.testing.assert_array_equal(tensor(path, g, "f"), wide)
     np.testing.assert_array_equal(tensor(path, g, "b"), bf16)
-    assert set(TYPES) == {F32, 1, BF16, Q8_0, PQ2_0}, "a new type needs its dequantizer here"
+    accepted = {F32, 1, BF16, Q8_0, PQ2_0}
+    assert set(TYPES) - {PT3_0} == accepted, "a new type that is read needs its dequantizer"
 
 
 def test_hadamard_is_the_normalized_sylvester_matrix():
@@ -134,6 +135,58 @@ def test_gguf_head_applies_norm_rotation_and_weight(tmp_path):
     want = logits - np.log(np.exp(logits).sum(-1, keepdims=True))
     got = GgufHead(tmp_path, "cpu").logprobs(torch.from_numpy(h)).numpy()
     np.testing.assert_allclose(got, want, atol=1e-5)
+
+
+def test_gguf_head_of_a_mixer_model_skips_the_norm(tmp_path):
+    torch = pytest.importorskip("torch")
+    from eval_service.metrics import GgufHead
+
+    kv = [
+        _kv("general.architecture", STRING, "qwen4exp"),
+        _kv("prism.hadamard.weight_names", ARRAY, ["output.weight"], STRING),
+        _kv("prism.hadamard.block_size", U32, 4),
+        _kv("prism.hadamard.sign_mode", STRING, "explicit"),
+        _kv("prism.hadamard.sign_widths", ARRAY, [8], I32),
+        _kv("prism.hadamard.sign_values", ARRAY, [1, -1, 1, 1, -1, 1, 1, -1], I32),
+    ]
+    w = np.random.default_rng(3).standard_normal((3, 8)).astype(np.float32)
+    path = write(tmp_path / "model.gguf", kv, [("output.weight", F32, (8, 3), w.tobytes())])
+    signs = np.array([1, -1, 1, 1, -1, 1, 1, -1], np.float32)
+    h = np.random.default_rng(4).standard_normal((5, 8)).astype(np.float32)
+    x = ((h * signs).reshape(5, 2, 4) @ hadamard(4)).reshape(5, 8)
+    logits = x @ w.T
+    want = logits - np.log(np.exp(logits).sum(-1, keepdims=True))
+    head = GgufHead(path.parent, "cpu")
+    assert head.norm is None
+    np.testing.assert_allclose(head.logprobs(torch.from_numpy(h)).numpy(), want, atol=1e-5)
+
+
+def test_llama_states_per_gpu_follows_the_architecture(tmp_path):
+    from eval_service import config
+    from eval_service.servers import llama_per_gpu
+
+    for arch, want in (("qwen35", config.LLAMA_PER_GPU), ("qwen4exp", 4)):
+        model_dir = tmp_path / arch
+        model_dir.mkdir()
+        kv = [_kv("general.architecture", STRING, arch)]
+        write(model_dir / "m.gguf", kv, [("w", F32, (4,), np.zeros(4, np.float32).tobytes())])
+        assert llama_per_gpu(model_dir) == want
+
+
+def test_only_the_qwen4_teacher_gets_its_vllm_flags(tmp_path):
+    import json
+
+    from eval_service.servers import _command
+
+    for arch, want in (
+        ("Qwen3_5ForConditionalGeneration", []),
+        ("Qwen4MoeForConditionalGeneration", ["--engram-config", '{"disk_offload": true}']),
+    ):
+        model_dir = tmp_path / arch
+        model_dir.mkdir()
+        (model_dir / "config.json").write_text(json.dumps({"architectures": [arch]}))
+        command = _command(model_dir, 0, 0.9, tmp_path / "states", (40,), 36864)
+        assert command[command.index("--kv-transfer-config") + 2 :] == want
 
 
 class FakeServer:

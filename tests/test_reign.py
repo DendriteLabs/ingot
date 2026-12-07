@@ -58,6 +58,20 @@ def test_shares_beyond_the_emission_are_refused():
         pay([king(1, 1, share=0.6), king(2, 1, share=0.6)], registered(1, 2))
 
 
+THIRD = 0.3333333333
+
+
+def test_three_competitions_pay_a_third_each_and_burn_nothing():
+    kings = [king(1, 1, THIRD), king(2, 1, THIRD), king(3, 1, THIRD)]
+    assert pay(kings, registered(1, 2, 3)) == {1: THIRD, 2: THIRD, 3: THIRD}
+
+
+def test_a_competition_still_on_genesis_burns_its_third():
+    genesis = King(uid=None, hotkey=None, crowned_at=NOW - timedelta(days=1), share=THIRD)
+    kings = [king(1, 1, THIRD), king(2, 1, THIRD), genesis]
+    assert pay(kings, registered(1, 2)) == {1: THIRD, 2: THIRD, 0: 0.333333333}
+
+
 def test_king_names():
     assert [name(n, "27B-FP8") for n in (None, 1, 4, 9, 14, 129)] == [
         "GENESIS",

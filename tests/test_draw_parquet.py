@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from eval_service import dataset
-from eval_service.dataset import OVERDRAW, Sample, _choose, _rank
+from eval_service.dataset import OVERDRAW, Mix, Sample, _choose, _rank
 
 pa = pytest.importorskip("pyarrow")
 pq = pytest.importorskip("pyarrow.parquet")
@@ -46,7 +46,7 @@ def reference(files, seed, samples_per_domain, fits=None):
     by_domain = defaultdict(dict)
     for (domain, language), reservoir in reservoirs.items():
         by_domain[domain][language] = [item[3] for item in reservoir]
-    return _choose(by_domain, seed, samples_per_domain, fits)
+    return _choose(by_domain, seed, Mix(every=samples_per_domain), fits)
 
 
 @pytest.fixture
@@ -81,10 +81,9 @@ def test_the_draw_is_the_full_row_draw(files, seed, per_domain):
     def fits(s: Sample) -> bool:
         return len(s.messages[0]["content"]) % 3 != 0
 
-    assert dataset._draw_parquet(files, seed, per_domain) == reference(files, seed, per_domain)
-    assert dataset._draw_parquet(files, seed, per_domain, fits) == reference(
-        files, seed, per_domain, fits
-    )
+    mix = Mix(every=per_domain)
+    assert dataset._draw_parquet(files, seed, mix) == reference(files, seed, per_domain)
+    assert dataset._draw_parquet(files, seed, mix, fits) == reference(files, seed, per_domain, fits)
     # the eval holds the corpus in memory and draws from that, the same draw
     held = dataset.Dataset([], "x", files, 0, dataset.load_index(files))
-    assert held.draw(seed, per_domain, fits) == reference(files, seed, per_domain, fits)
+    assert held.draw(seed, mix, fits) == reference(files, seed, per_domain, fits)

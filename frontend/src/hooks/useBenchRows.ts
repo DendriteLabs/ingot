@@ -8,6 +8,10 @@ export type Which = "teacher" | "genesis" | "king";
 export interface BenchRow {
   name: string;
   kind: string;
+  // "milestone" for a benchmark run at milestone kings only
+  when?: string;
+  // neither the original, genesis nor the picked king has a score or a run on it yet
+  unrun: boolean;
   teacher: number | null;
   genesis: number | null;
   king: number | null;
@@ -29,19 +33,20 @@ export function useBenchRows(
 ) {
   const options = useMemo(() => {
     if (!spec) return [];
-    const { aa, benchmarks } = spec;
+    const { aa } = spec;
+    // a king's progress counts the benchmarks genesis has a score on
+    const benchmarks = spec.benchmarks.filter((b) => scoreOf(runs, spec.genesisRun, b.name) != null);
     return kings
       .filter((k) => k.submission_id)
       .map((king) => {
         const done = benchmarks.filter((b) => scoreOf(runs, king.name, b.name) != null).length;
-        const going = benchmarks.some((b) => runningOf(runs, king.name, b.name) != null);
-        const full = done === benchmarks.length;
+        const going = spec.benchmarks.some((b) => runningOf(runs, king.name, b.name) != null);
         return {
           king,
           done,
           total: benchmarks.length,
           listed: done > 0 || going,
-          aa: aa && full ? (aaEstimate(runs, king.name, spec.teacherRun, aa)?.aa ?? null) : null,
+          aa: aa ? (aaEstimate(runs, king.name, spec.teacherRun, aa)?.aa ?? null) : null,
         };
       })
       .filter((o) => o.listed)
@@ -49,7 +54,7 @@ export function useBenchRows(
   }, [kings, runs, spec]);
   const rows = useMemo<BenchRow[]>(() => {
     if (!spec) return [];
-    return spec.benchmarks.map(({ name, kind }) => {
+    return spec.benchmarks.map(({ name, kind, when }) => {
       const teacher = scoreOf(runs, spec.teacherRun, name);
       const genesis = scoreOf(runs, spec.genesisRun, name);
       const king = picked ? scoreOf(runs, picked, name) : null;
@@ -64,6 +69,8 @@ export function useBenchRows(
       return {
         name,
         kind,
+        when,
+        unrun: teacher == null && genesis == null && king == null && !Object.keys(running).length,
         teacher,
         genesis,
         king,

@@ -2,6 +2,8 @@ import { useState } from "react";
 import model from "../../content/model.json";
 import start from "../../content/start.json";
 import { useKlDemo } from "../../hooks/useKlDemo";
+import { useRound } from "../../hooks/useRound";
+import { roundModel, roundTitle } from "../../lib/rounds";
 import { int } from "../../lib/format";
 import { fill } from "../../lib/text";
 import { HEAT, passagesOf, readableContext, readerName, worstAt } from "../../lib/tokens";
@@ -15,12 +17,26 @@ import { TokenStream } from "./TokenStream";
 import { TokenSummary } from "./TokenSummary";
 
 const t = start.tokens;
-const versus = model.rounds.q2.versus;
 type Domain = "swe" | "tb";
+type RoundSpec = { versus: string; tokenDemo?: boolean };
 
-// the original's answers to held-out agent steps, read token by token by a king and by the genesis
+// the original's answers to held-out agent steps, read token by token by a king and by the genesis: for the
+// competition whose model the passages were read with, and a line saying so for any other
 export function TokensSection() {
-  const demo = useKlDemo();
+  const { round } = useRound();
+  const spec = model.rounds[round] as RoundSpec;
+  return spec.tokenDemo ? (
+    <TokenFigures key={round} versus={spec.versus} tag={roundTitle(round)} />
+  ) : (
+    <Section id="tokens" meta={meta("tokens")} tag={roundTitle(round)}>
+      <p className="sec-none">{fill(t.none, { model: roundModel(round) })}</p>
+    </Section>
+  );
+}
+
+function TokenFigures({ versus, tag }: { versus: string; tag: string }) {
+  const polled = useKlDemo();
+  const demo = polled.data;
   const [domain, setDomain] = useState<Domain>("swe");
   const [step, setStep] = useState(0);
   const [reader, setReader] = useState<string | null>(null);
@@ -28,8 +44,8 @@ export function TokensSection() {
 
   if (!demo)
     return (
-      <Section id="tokens" meta={meta("tokens")} headline={t.headline}>
-        <Loading height={420} />
+      <Section id="tokens" meta={meta("tokens")} headline={t.headline} tag={tag}>
+        <Loading height={260} phone={514} failed={polled.error != null} />
       </Section>
     );
 
@@ -52,9 +68,9 @@ export function TokensSection() {
   };
 
   return (
-    <Section id="tokens" meta={meta("tokens")} headline={t.headline}>
+    <Section id="tokens" meta={meta("tokens")} headline={t.headline} tag={tag}>
       <Figure label={t.fig} caption={t.caption} panel={false}>
-        <TokenSummary demo={demo} />
+        <TokenSummary demo={demo} versus={versus} />
       </Figure>
       <details className="tok-more">
         <summary>

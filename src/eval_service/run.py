@@ -21,7 +21,7 @@ from loguru import logger as log
 
 from common.config import settings
 from eval_service import config, servers, timing
-from eval_service.dataset import Sample
+from eval_service.dataset import Sample, listed
 
 if TYPE_CHECKING:
     from eval_service.metrics import Sums
@@ -131,7 +131,8 @@ class _Evaluation:
 
         started = time.monotonic()
         self.family = family
-        self.groups = servers.serve(models, servers.final_layers(models["teacher"]))
+        layers = servers.final_layers(models["teacher"])
+        self.groups = servers.serve(models, layers, longest(family))
         serving = time.monotonic()
         self.tokenizer = load_tokenizer(models["teacher"])
         self.eos = _eos(models["teacher"], self.tokenizer)
@@ -167,7 +168,7 @@ class _Evaluation:
 
     def run(self, samples: Sequence[Sample]) -> list[Result]:
         """The results of the samples that went through. A sample that fails is logged and left
-        out; more than MAX_FAILED_SAMPLES of them, or none scored at all, ends the eval. A king
+        out; more than MAX_FAILED_SHARE of them, or none scored at all, ends the eval. A king
         or challenger that left the teacher's answer is marked diverged (self.diverged): the
         sample is left out for every role, so a model could otherwise shed the prompts it does
         worst on, and the king's with them."""
@@ -196,7 +197,7 @@ class _Evaluation:
                     if isinstance(exc, LeftAnswer) and exc.role in ("king", "challenger"):
                         self.diverged.add(exc.role)
                     log.warning("sample {} failed ({} so far): {}", sample.id, failed, exc)
-                    if failed > config.MAX_FAILED_SAMPLES:
+                    if failed > config.MAX_FAILED_SHARE * len(samples):
                         raise RuntimeError(f"{failed} samples failed, the last: {exc}") from exc
         finally:
             stop.set()
@@ -223,7 +224,7 @@ class _Evaluation:
     def _teacher_room(self, prompt: list[int], sample: Sample) -> int:
         """Booked before the teacher answers: its answer rows at the full budget, and the readers'
         prompt rows, which their files hold until they are cut to the answer rows."""
-        teacher = state_bytes(prompt, sample, self.state_bytes, answer_only=True)
+        teacher = state_bytes(prompt, sample, self.state_bytes, self.family, answer_only=True)
         return teacher + 2 * len(prompt) * self.state_bytes
 
     def _reader_room(self, answer: list[int]) -> int:
@@ -255,6 +256,7 @@ class _Evaluation:
                         sample.id,
                         answer_budget(sample),
                         booked_answer(sample, self.family),
+                        model_len(sample, self.family),
                     )
             stack.enter_context(ROOM.reserve(self._reader_room(answer), wait=False))
             with timing.stages.timed("read"):
@@ -365,6 +367,19 @@ def answer_budget(sample: Sample) -> int:
     return config.DOMAIN_MAX_TOKENS.get(sample.domain, config.MAX_TOKENS)
 
 
+def model_len(sample: Sample, family: str) -> int:
+    """Prompt and answer together: MAX_MODEL_LEN, or the family's long length for a sample of
+    one of its long strata."""
+    if listed(config.LONG_STRATA.get(family, {}), sample.domain, sample.language):
+        return config.LONG_MODEL_LEN[family]
+    return config.MAX_MODEL_LEN
+
+
+def longest(family: str) -> int:
+    """The longest request the family's servers take."""
+    return config.LONG_MODEL_LEN[family] if config.LONG_STRATA.get(family) else config.MAX_MODEL_LEN
+
+
 def booked_answer(sample: Sample, family: str) -> int:
     """The answer tokens a teacher request books in its server's cache."""
     expected = config.EXPECTED_ANSWER_TOKENS.get(family, {}).get(sample.domain)
@@ -380,11 +395,12 @@ def generate(
     label: str,
     budget: int,
     booked: int,
+    limit: int = config.MAX_MODEL_LEN,
     prefetch: bool = False,
 ) -> tuple[list[int], str]:
-    """The teacher's answer to `prompt`, at most `budget` tokens, and the states file it wrote;
-    `booked` answer tokens are booked in the server's cache."""
-    room = config.MAX_MODEL_LEN - len(prompt)
+    """The teacher's answer to `prompt`, at most `budget` tokens and `limit` with the prompt, and
+    the states file it wrote; `booked` answer tokens are booked in the server's cache."""
+    room = limit - len(prompt)
     if room < 1:
         raise ValueError(f"{label}: a {len(prompt)}-token prompt leaves no room")
     answer, path = teacher.complete(
@@ -401,7 +417,8 @@ class Prefetch:
 
     def __init__(self, teacher_dir: Path, samples: Sequence[Sample], family: str) -> None:
         layers = servers.final_layers(teacher_dir)
-        self.teacher = servers.serve({"teacher": teacher_dir}, layers)["teacher"]  # the running one
+        # the running one
+        self.teacher = servers.serve({"teacher": teacher_dir}, layers, longest(family))["teacher"]
         self.tokenizer, self.samples, self.family = load_tokenizer(teacher_dir), samples, family
         self.state_bytes = state_bytes_per_token(teacher_dir)
         self.pool = ThreadPoolExecutor(config.WORKERS)
@@ -412,7 +429,7 @@ class Prefetch:
         sample = self.samples[i]
         prompt = _render(self.tokenizer, sample.messages, sample.tools)
         remote = isinstance(self.teacher, servers.RemoteGroup)
-        size = state_bytes(prompt, sample, self.state_bytes, answer_only=remote)
+        size = state_bytes(prompt, sample, self.state_bytes, self.family, answer_only=remote)
         # held until the file is written; from then on /dev/shm's usage counts it
         with ROOM.reserve(size):
             return generate(
@@ -422,6 +439,7 @@ class Prefetch:
                 sample.id,
                 answer_budget(sample),
                 booked_answer(sample, self.family),
+                model_len(sample, self.family),
                 prefetch=True,
             )
 
@@ -446,23 +464,29 @@ def _render(
     return tokenizer.encode(text, add_special_tokens=False)
 
 
-def fits(tokenizer: Any) -> Callable[[Sample], bool]:
-    """Whether a sample's rendered prompt leaves its domain's whole answer budget, for the draw. A
-    byte-level token covers at least one UTF-8 byte, so a prompt that short in bytes fits without
-    rendering."""
+def fits(tokenizer: Any, family: str = "") -> Callable[[Sample], bool]:
+    """Whether a sample's rendered prompt leaves its domain's whole answer budget in the family's
+    length for it, for the draw. A byte-level token covers at least one UTF-8 byte, so a prompt
+    that short in bytes fits without rendering."""
     frame = len(_render(tokenizer, [{"role": "user", "content": ""}]))
 
     def check(sample: Sample) -> bool:
-        limit = config.MAX_MODEL_LEN - answer_budget(sample)
-        size = sum(len(m["content"].encode()) for m in sample.messages)
+        limit = model_len(sample, family) - answer_budget(sample)
+        size = sum(len(_text(m).encode()) for m in sample.messages)
         if size > limit * config.MAX_BYTES_PER_TOKEN:
             return False
         # tool schemas and tool calls render outside the contents, so an agent sample is rendered
-        return (not sample.tools and size + frame * len(sample.messages) <= limit) or (
+        plain = not sample.tools and not any(m.get("tool_calls") for m in sample.messages)
+        return (plain and size + frame * len(sample.messages) <= limit) or (
             len(_render(tokenizer, sample.messages, sample.tools)) <= limit
         )
 
     return check
+
+
+def _text(message: dict[str, Any]) -> str:
+    """The message's content; an assistant turn that only calls tools may have none."""
+    return message.get("content") or ""
 
 
 def _eos(model_dir: Path, tokenizer: Any) -> set[int]:
@@ -474,7 +498,7 @@ def _eos(model_dir: Path, tokenizer: Any) -> set[int]:
 
 
 def _size(sample: Sample) -> int:
-    return sum(len(m["content"]) for m in sample.messages)
+    return sum(len(_text(m)) for m in sample.messages)
 
 
 def _order(sample: Sample) -> tuple[int, int]:
@@ -496,11 +520,11 @@ def _report(stop: threading.Event, total: int) -> None:
 
 
 def state_bytes(
-    prompt: list[int], sample: Sample, per_token: int, *, answer_only: bool = False
+    prompt: list[int], sample: Sample, per_token: int, family: str, *, answer_only: bool = False
 ) -> int:
     """The size of a states file for `prompt` at its domain's full answer budget; every row of the
     request, or from the last prompt row only (llama-states, and a remote teacher)."""
-    rows = min(len(prompt) + answer_budget(sample), config.MAX_MODEL_LEN)
+    rows = min(len(prompt) + answer_budget(sample), model_len(sample, family))
     if answer_only:
         rows -= len(prompt) - 1
     return rows * per_token

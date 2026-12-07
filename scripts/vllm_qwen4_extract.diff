@@ -1,0 +1,40 @@
+diff -ru a/vllm/model_executor/models/config.py b/vllm/model_executor/models/config.py
+--- a/vllm/model_executor/models/config.py	2026-12-07 13:20:13.680191354 +0100
++++ b/vllm/model_executor/models/config.py	2026-12-07 13:20:13.682191368 +0100
+@@ -1671,6 +1671,7 @@
+             "mtp",
+             "ngram",
+             "ngram_gpu",
++            "extract_hidden_states",
+         }:
+             raise NotImplementedError(
+                 "Qwen4Exp speculative decoding supports only its native MTP "
+diff -ru a/vllm/models/qwen4_exp/nvidia/model.py b/vllm/models/qwen4_exp/nvidia/model.py
+--- a/vllm/models/qwen4_exp/nvidia/model.py	2026-12-07 13:20:13.681191361 +0100
++++ b/vllm/models/qwen4_exp/nvidia/model.py	2026-12-07 13:20:13.683191375 +0100
+@@ -33,6 +33,7 @@
+     VocabParallelEmbedding,
+ )
+ from vllm.model_executor.models.interfaces import (
++    EagleModelMixin,
+     HasInnerState,
+     IsHybrid,
+     MambaStateShapes,
+@@ -491,7 +492,7 @@
+             moe.experts.update_expert_map()
+ 
+ 
+-class Qwen4ExpModel(nn.Module):
++class Qwen4ExpModel(nn.Module, EagleModelMixin):
+     hf_to_vllm_mapper = Qwen3_5Model.hf_to_vllm_mapper | _EXTRA_WEIGHTS_MAPPER
+ 
+     def __init__(self, *, vllm_config: VllmConfig, prefix: str = "") -> None:
+@@ -757,6 +758,8 @@
+             # this tensor is needed by the final mixer regardless).
+             num_tokens = multi_hidden.shape[0]
+             self._mtp_hidden_buffer[:num_tokens].copy_(multi_hidden)
++        if self.aux_hidden_state_layers == (self.config.num_hidden_layers,):
++            return sample_hidden_states, [sample_hidden_states.clone()]
+         return sample_hidden_states
+ 
+     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

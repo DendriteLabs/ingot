@@ -1,36 +1,66 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { go } from "../../hooks/useRoute";
 import model from "../../content/model.json";
+import page from "../../content/page.json";
 import start from "../../content/start.json";
 import { useCanvas } from "../../hooks/useCanvas";
 import { useNow } from "../../hooks/useNow";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { day, hubUrl } from "../../lib/format";
-import { fitView, heightFor, pick, placesOf, slicesOf, type View } from "../../lib/ingot";
-import { replay, scanOfTime, spotsOf, stepPulls, timeOfScan } from "../../lib/scan";
-import { genesisTag } from "../../lib/kings";
-import { closedRounds, liveRound } from "../../lib/rounds";
+import { barOf, castAt, endsOf, fitView, pick, placesOf, slicesOf, spanOf, type View } from "../../lib/ingot";
+import { replay, scanOfTime, timeOfScan } from "../../lib/scan";
+import { baselineOf, genesisTag } from "../../lib/kings";
+import { closedRounds, liveRound, roundSlug } from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import { colors, isDark } from "../../lib/theme";
-import type { King, Quant } from "../../types/feed";
+import type { Dataset, King, Quant } from "../../types/feed";
 import { IngotLine } from "./IngotLine";
 import { IngotTimeline } from "./IngotTimeline";
-import { newLayers } from "./ingotLayers";
-import { paintIngot } from "./paintIngot";
+import { newLayers, paintIngot } from "./paintIngot";
 
 const ORIGINAL = model.sizes[0].repo;
 const LEGEND = ["genesis", "king", "original"] as const;
-// how much of the bar must be in view for the scan to start
+// with a closed dataset chapter in the bar, its kings are named before the newest chapter's
+const LEGEND_ERA = ["genesis", "era", "king", "original"] as const;
+// how much of the bar must be in view for the casting to start
 const START_AT = 0.6;
+// a light crosses the metal once every PERIOD, taking PASS; between passes nothing is painted
+// a pointed king's blocks rise this far, in this long
+const RISE_PX = 6;
+const RISE_MS = 180;
+const PERIOD = 9000;
+const PASS = 3200;
 
-// a round as one bar the scanner writes king by king toward the BF16 original; a line under it names the king, a
-// timeline under that runs the scan back and forth. n is the next king's mould, n + 1 the original. The live round
-// is cast in brass and ends in the mould; a closed round, in silver, ends where it closed.
-export function KingIngot({ kings, margin, round }: { kings: King[]; margin: number; round?: Quant }) {
+// a round as one bar of blocks cast king by king toward the BF16 original, which is the whole bar; a line under it
+// names the king, a timeline under that runs the casting back and forth. n is the next king's blocks, n + 1 the
+// original. The live round is cast in brass; a closed round, in silver, ends where it closed. In a round that started
+// again on a new dataset the kings of the dataset before are one silver slice, which opens the lineage.
+// settled: the bar stands cast from the start, with no pour to watch (a bar switched to)
+export function KingIngot({
+  kings,
+  margin,
+  round,
+  datasets,
+  settled = false,
+  zoom = false,
+}: {
+  kings: King[];
+  margin: number;
+  round?: Quant;
+  datasets?: Dataset[];
+  settled?: boolean;
+  // the bar as the first part of the way to the original, the part named under it, in place of the whole way
+  zoom?: boolean;
+}) {
   const live = liveRound(kings);
   const quant = round ?? live ?? undefined;
   const closedAt = quant && quant !== live ? (closedRounds(kings).find((r) => r.quant === quant)?.closed ?? null) : null;
-  const slices = useMemo(() => slicesOf(kings, quant), [kings, quant]);
+  const slices = useMemo(() => slicesOf(kings, quant, datasets), [kings, quant, datasets]);
+  const era = slices.find((s) => s.era);
+  // the scale is said under a bar that started again on a new dataset, where the fill is short; a zoomed bar's span
+  // follows the reigning king's gain
+  const span = zoom ? spanOf(slices.at(-1)?.gain ?? 0) : 100;
+  const scale = era || span < 100 ? { span, gain: slices.at(-1)?.gain ?? 0, genesis: baselineOf(quant) } : null;
   const n = slices.length;
   const places = useMemo(() => placesOf(n), [n]);
   const times = useMemo(() => slices.map((s) => s.at), [slices]);
@@ -39,12 +69,11 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
   const run = useMemo(() => replay(times, places.end, last), [times, places.end, last]);
   const still = useReducedMotion();
   const [hover, setHover] = useState<number | null>(null);
-  const [scan, setScan] = useState(still ? places.end : 0);
-  const col = useRef<HTMLDivElement>(null);
+  const [scan, setScan] = useState(still || settled ? places.end : 0);
   const track = useRef<HTMLDivElement>(null);
   const layers = useRef(newLayers());
   // the drawing's own state, kept out of React's renders: where the scan is, a replay's start or a glide's target,
-  // and how far each king is pulled out
+  // the view and how many blocks each king fills in it
   const st = useRef({
     n,
     places,
@@ -52,13 +81,13 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
     playing: null as number | null,
     target: null as number | null,
     hover,
-    pulls: new Map<number, number>(),
     view: null as View | null,
+    ends: [0] as number[],
+    lifts: new Map<number, number>(),
+    last: 0,
   });
 
   const { box, canvas, kick } = useCanvas({
-    // as tall as the bar needs at the column's width, so a phone shows no empty band above it
-    heightFor: (w) => heightFor(col.current?.getBoundingClientRect().width ?? w, st.current.places.length),
     draw: ({ ctx, w, h, dpr, now }) => {
       const s = st.current;
       const end = s.places.end;
@@ -74,25 +103,42 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
         if (s.scan === s.target) s.target = null;
         else busy = true;
       }
-      if (stepPulls(s.pulls, s.hover, s.scan >= s.n ? s.n - 1 : null, s.n, still)) busy = true;
-      const c = col.current?.getBoundingClientRect();
-      const b = box.current?.getBoundingClientRect();
-      s.view = fitView(c && b ? c.left - b.left : 0, c?.width ?? w, h, s.places.length);
+      // the pointed king rises and the others sink back, RISE_MS each way; at once with less motion
+      // a frame after a pause counts as one frame, so a rise never starts with a jump
+      const step = still ? 1 : Math.min(40, Math.max(0, now - s.last)) / RISE_MS;
+      s.last = now;
+      if (s.hover != null && s.hover < s.n && !s.lifts.has(s.hover)) s.lifts.set(s.hover, 0);
+      s.lifts.forEach((t, k) => {
+        const next = k === s.hover ? Math.min(1, t + step) : Math.max(0, t - step);
+        if (next <= 0) s.lifts.delete(k);
+        else s.lifts.set(k, next);
+        if (next > 0 && next < 1) busy = true;
+      });
+      s.view = fitView(w, h, dpr);
+      const bar = barOf(s.view.cols);
+      s.ends = endsOf(slices, bar, span);
+      const phase = (now % PERIOD) / PASS;
+      const light = still || phase >= 1 ? null : -0.2 + 1.4 * (phase * phase * (3 - 2 * phase));
+      if (light != null) busy = true;
       paintIngot(ctx, {
         view: s.view,
+        bar,
         w,
         h,
         dpr,
         slices,
-        scan: s.scan,
-        places: s.places,
+        ends: s.ends,
+        cast: castAt(s.scan, s.ends),
+        pouring: s.scan < s.n,
         hover: s.hover,
-        pulls: s.pulls,
+        lifts: s.lifts,
+        risePx: still ? 0 : Math.min(RISE_PX, s.view.s * 0.4),
         dark: isDark(),
         beam: colors().beam,
-        layers: layers.current,
         metal: closedAt ? "silver" : "king",
         closed: closedAt != null,
+        light,
+        layers: layers.current,
       });
       // the timeline's handle follows every frame on its own; React hears only when the king under the scan changes
       const first = times[0] ?? last;
@@ -103,7 +149,14 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
     },
   });
 
-  // a new king crowned while the page is open: the scanner steps back to it and writes it
+  // the light's next pass
+  useEffect(() => {
+    if (still) return;
+    const timer = window.setInterval(kick, 500);
+    return () => window.clearInterval(timer);
+  }, [still, kick]);
+
+  // a new king crowned while the page is open: the casting steps back to it and pours it
   useEffect(() => {
     const s = st.current;
     if (n > s.n && s.playing == null && !still) {
@@ -118,7 +171,7 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
   // the scan starts once most of the bar is in view, so a phone that opens above it does not miss the start
   useEffect(() => {
     const el = box.current;
-    if (!el || still) return;
+    if (!el || still || settled) return;
     const io = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting || e.intersectionRatio < START_AT) return;
@@ -130,7 +183,7 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [box, still, kick]);
+  }, [box, still, settled, kick]);
 
   const point = (i: number | null) => {
     st.current.hover = i;
@@ -138,11 +191,11 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
     kick();
   };
   const under = (e: PointerEvent<HTMLDivElement>) => {
-    const { view, scan: at } = st.current;
+    const { view, scan: at, ends } = st.current;
     const r = e.currentTarget.getBoundingClientRect();
-    return view ? pick(view, e.clientX - r.left, e.clientY - r.top, spotsOf(n, at, places)) : null;
+    return view ? pick(view, barOf(view.cols), e.clientX - r.left, e.clientY - r.top, ends, castAt(at, ends)) : null;
   };
-  // a mouse points by moving; a finger by tapping: the first tap on a king pulls it out, a second opens it
+  // a mouse points by moving; a finger by tapping: the first tap on a king lights it, a second opens it
   const tapped = useRef(false);
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "touch") return;
@@ -161,7 +214,8 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
       if (!closedAt) go(start.ingot.mouldHref);
     } else if (i === n + 1) {
       if (ORIGINAL) window.open(hubUrl(ORIGINAL), "_blank", "noopener");
-    } else if (slices[i]?.evalId != null) go(`/eval/${slices[i].evalId}`);
+    } else if (slices[i]?.era && quant) go(`${page.links.dashboard}?round=${roundSlug(quant)}#lineage`);
+    else if (slices[i]?.evalId != null) go(`/eval/${slices[i].evalId}`);
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -176,9 +230,10 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
     kick();
   };
 
-  const shown = hover ?? (scan > 0 ? Math.min(n - 1, Math.floor(scan - 1e-9)) : null);
+  // the line names what is pointed at, or the king being cast; a bar at rest says nothing
+  const shown = hover ?? (scan > 0 && scan < n ? Math.floor(scan - 1e-9) : null);
   return (
-    <div className="king-ingot">
+    <div className={settled ? "king-ingot settled" : "king-ingot"} data-span={span}>
       <div
         className={`ingot${hover != null ? " pointing" : ""}`}
         ref={box}
@@ -197,23 +252,28 @@ export function KingIngot({ kings, margin, round }: { kings: King[]; margin: num
       >
         <canvas ref={canvas} aria-hidden="true" />
       </div>
-      <div className="ingot-under" ref={col}>
+      <div className="ingot-under">
         <span className="ingot-line" aria-live="polite">
           <IngotLine
             slice={shown != null && shown < n ? slices[shown] : null}
-            place={shown === n ? "mould" : shown === n + 1 ? "original" : "king"}
+            place={shown === n ? "next" : shown === n + 1 ? "original" : "king"}
             writing={hover == null && scan < n}
             margin={margin}
-            reigning={slices.at(-1)?.numeral ?? "the king"}
             closedAt={closedAt}
             genesis={genesisTag(quant)}
+            scale={scale}
           />
         </span>
         <span className="ingot-key">
-          {LEGEND.map((k) => (
+          {(era ? LEGEND_ERA : LEGEND).map((k) => (
             <span key={k}>
-              <i className={k === "king" && closedAt ? "king silver" : k} />
-              {fill(start.ingot.legend[k], { genesis: genesisTag(quant) })}
+              <i className={(k === "king" && closedAt) || (k === "era" && !closedAt) ? "king silver" : k === "era" ? "king" : k} />
+              {k === "era"
+                ? fill(start.ingot.eraKey, { was: era?.era?.was ?? "" })
+                : k === "original" && span < 100
+                  ? // a zoomed bar's outline ends short of the original
+                    fill(page.dataset.barEnd, { span })
+                  : `${start.ingot.legend[k]}${k === "king" && era?.on ? ` ${fill(page.dataset.on, { dataset: era.on })}` : ""}`}
             </span>
           ))}
         </span>

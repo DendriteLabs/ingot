@@ -1,7 +1,7 @@
 /* Before the app and its styles load (a page opened from outside): the page's colour, and the text for agents kept
    off screen, so a visit never starts on a white page of plain text. A file, so the CSP needs no inline style. */
 html[data-theme="dark"] {
-  background: #1b1917;
+  background: #141211;
   color-scheme: dark;
 }
 html[data-theme="light"] {

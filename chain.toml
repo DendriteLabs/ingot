@@ -4,7 +4,7 @@
 # model_validation/families/<family> pins the architecture
 # The one quantization open to miners. Activations for any other get no credentials; its kings
 # keep their reign until newer kings push them out of the paid slots.
-open = ["qwen38_27b.q2", "qwen35_9b.q2"]
+open = ["qwen38_27b.q2", "qwen35_9b.q2", "qwen4_35b.q2"]
 
 # One competition per quantization a miner may declare. upload_limit is the largest upload
 # (bytes, all files); a crowned king is Ingot-<roman numeral>-<king_name>, numbered per quant.
@@ -37,8 +37,8 @@ vision_repo = "prism-ml/Ternary-Bonsai-2-27B-gguf@b072e1d3b35a0a630cece372c21275
 vision_files = ["Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf", "Ternary-Bonsai-2-27B-mmproj-BF16.gguf"]
 upstream = { repo = "prism-ml/Ternary-Bonsai-2-27B-gguf", author = "Prism ML", name = "Ternary Bonsai 2 27B", short = "Bonsai 2" }
 kl_margin = 0.015
-emission_share = 0.5
-slots = 2
+emission_share = 0.3333333333
+slots = 1
 
 [quants.qwen35_9b.q2]
 format = "gguf"
@@ -54,9 +54,26 @@ publish_files = ["LICENSE", "NOTICE.txt"]
 vision_repo = "prism-ml/Ternary-Bonsai-2-9B-gguf@82265ccc78ddaac4700286a35e9badcc32376dd9"
 vision_files = ["Ternary-Bonsai-2-9B-mmproj-Q8_0.gguf", "Ternary-Bonsai-2-9B-mmproj-BF16.gguf"]
 upstream = { repo = "prism-ml/Ternary-Bonsai-2-9B-gguf", author = "Prism ML", name = "Ternary Bonsai 2 9B", short = "Bonsai 2" }
-kl_margin = 0.04
-emission_share = 0.5
-slots = 2
+kl_margin = 0.03
+emission_share = 0.3333333333
+slots = 1
+
+[quants.qwen4_35b.q2]
+format = "gguf"
+genesis_repo = "dendriteholdings/Ingot-genesis-35B-Q2"
+genesis_revision = "a07ee8476d10a82f390a2714537cb53fa9f01c37"
+genesis_file = "Ingot-genesis-35B-Q2.gguf"
+upload_limit = 20_100_000_000
+weight_limit = 18_062_764_608
+king_name = "35B-Q2"
+king_packing = "PQ2_0"
+dedup = "hash"
+publish_files = ["LICENSE"]
+vision_repo = "dendriteholdings/Ingot-genesis-35B-Q2@a07ee8476d10a82f390a2714537cb53fa9f01c37"
+vision_files = ["Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf", "Ingot-genesis-35B-Q2-mmproj-BF16.gguf"]
+kl_margin = 0.06
+emission_share = 0.3333333333
+slots = 1
 
 [teachers.qwen38_27b]
 repo = "Qwen/Qwen3.8-27B"
@@ -66,10 +83,14 @@ revision = "main"
 repo = "Qwen/Qwen3.5-9B"
 revision = "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
 
+[teachers.qwen4_35b]
+repo = "Qwen/Qwen4-35B-A3B"
+revision = "c06f0c19d9411aba77f8d5948f69ae825c7161cb"
+
 [dataset]
 # Hugging Face Parquet dataset and split. Empty repo = the local JSONL at INGOT_DATASET_PATH.
-repo = "dendriteholdings/ingot_corpus"
-revision = "2eb16488f0f1064a4fca33d74a1b2463c0d81093"
+repo = "dendriteholdings/ingot_dataset"
+revision = "6b1c916f2ca24818ba9f6886221b3007fa93599f"
 split = "chungus"
 
 [dataset.extra]

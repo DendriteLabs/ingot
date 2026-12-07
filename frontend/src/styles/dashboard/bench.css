@@ -18,7 +18,7 @@
   text-align: right;
 }
 .dots-row {
-  padding: 13px 0;
+  padding: var(--s-4) 0;
   border-top: 1px solid var(--grid);
 }
 .dots-row .name {
@@ -35,8 +35,14 @@
 .dots-row .t {
   color: var(--muted);
 }
+/* the picked king's score is the column to read; the others step back */
 .dots-row .k {
+  font-size: 16px;
   font-weight: 500;
+  color: var(--fg);
+}
+.dots-row .g {
+  color: var(--fg-2);
 }
 .dots-row .d.up {
   color: var(--good);
@@ -126,6 +132,9 @@
   .dots-row {
     grid-template-columns: minmax(0, 1fr) 64px 64px 56px;
   }
+  .dots-row .kind {
+    display: block;
+  }
   .dots-head span:nth-child(2),
   .dots-row .track,
   .dots-head span:nth-child(3),
@@ -156,4 +165,16 @@
 }
 .dot-tip b {
   font-weight: 500;
+}
+@media (max-width: 600px) {
+  .dots-head,
+  .dots-row {
+    grid-template-columns: minmax(0, 1fr) 46px 50px 44px;
+    gap: 0 10px;
+  }
+}
+
+/* a benchmark no model has run yet: listed, quiet */
+.dots-row.unrun .name {
+  color: var(--muted);
 }

@@ -15,3 +15,23 @@
     animation: none;
   }
 }
+/* a placeholder that has waited long enough says so, in the same frame and without the shimmer */
+.loading.said {
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  animation: none;
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+/* a placeholder that stands for a section's whole figure keeps the figure's distance from what is over it */
+.sec > .loading {
+  margin-top: var(--s-5);
+}
+@media (max-width: 600px) {
+  .loading {
+    height: var(--h-phone, var(--h, 160px));
+  }
+}

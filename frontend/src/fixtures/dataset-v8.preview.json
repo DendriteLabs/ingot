@@ -1,0 +1,13 @@
+{
+  "about": "PREVIEW FIXTURE, not live data. The site as it reads after the switch to dataset v8, shown only with ?dataset=v8 in the address. The baselines are one calibration duel per competition; started_at is a stand-in for the switch time, which the validator's feed will carry.",
+  "param": "v8",
+  "dataset": {
+    "id": "v8",
+    "name": "Dataset v8",
+    "started_at": "2026-12-04T00:00:00+00:00",
+    "baselines": [
+      { "family": "qwen38_27b", "quant": "q2", "genesis_kl": 0.09863, "king_kl": 0.09045, "king": "Ingot-XLIII-27B-Q2" },
+      { "family": "qwen35_9b", "quant": "q2", "genesis_kl": 0.08701, "king_kl": 0.07969, "king": "Ingot-XIII-9B-Q2" }
+    ]
+  }
+}

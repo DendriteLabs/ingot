@@ -1,3 +1,4 @@
+import https from "node:https";
 import { defineConfig, loadEnv, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -5,7 +6,12 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ["INGOT_", "VITE_"]);
   // the validator's feed; in dev and preview the live site stands in for it
   const feed = env.INGOT_FEED_URL || "https://theingot.ai";
-  const upstream: ProxyOptions = { target: feed, changeOrigin: true, secure: true };
+  // kept-alive connections to the feed instead of a new one per request, and room for a slow connect: Node gives
+  // each address of the host 250 ms by default, and a burst of requests that all miss it comes back as a 500 from
+  // the proxy. No cap on the connections: a request the browser gave up on can hold its own a while, and a capped
+  // pool then starves the next ones
+  const agent = new https.Agent({ keepAlive: true, timeout: 20_000, autoSelectFamilyAttemptTimeout: 3000 } as https.AgentOptions);
+  const upstream: ProxyOptions = { target: feed, changeOrigin: true, secure: true, agent, timeout: 20_000, proxyTimeout: 20_000 };
   const proxy = { "/api": upstream, "/data": upstream, "/llms.txt": upstream };
 
   return {

@@ -18,7 +18,8 @@ export interface BenchSpec {
   topK: number;
   teacherRun: string;
   genesisRun: string;
-  benchmarks: { name: string; kind: string }[];
+  // `when: "milestone"`: run at milestone kings only, not for every king
+  benchmarks: { name: string; kind: string; when?: string }[];
   aa: AaConfig | null;
 }
 
@@ -73,8 +74,10 @@ export function kingBench(runs: BenchRun[], benchmarks: string[], model: string,
   };
 }
 
-// the best model on the full suite by summed points over genesis; null until one has a full suite
+// the best model on the full suite by summed points over genesis; null until one has a full suite, or while the
+// suite has no benchmark to rank on
 export function bestOnBenchmarks(runs: BenchRun[], benchmarks: string[], models: string[], genesisRun: string) {
+  if (!benchmarks.length) return null;
   const full = models
     .map((model) => ({ model, ...kingBench(runs, benchmarks, model, genesisRun) }))
     .filter((r) => r.done === benchmarks.length);

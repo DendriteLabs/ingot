@@ -1,8 +1,9 @@
-/* Miner lookup and timeline; the lookup sits on a panel beside the registration cost. */
+/* Miner lookup and timeline. The lookup and the registration cost are two panels of one height; the lookup is a
+   search row as wide as its panel, the button joined to the field, and under it what a result holds, empty. */
 .miner-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 0 24px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 0 var(--s-3);
 }
 .miner-row .fig {
   display: flex;
@@ -12,14 +13,10 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
 }
-/* in the narrower column the field and its button stay on one line */
-.miner-row .lookup {
-  flex-wrap: nowrap;
-}
-.miner-row .lookup label {
-  flex: 1 1 auto;
+/* a form sits on a plain panel: the dots are for data */
+.lookup-fig .fig-body {
+  background-image: none;
 }
 @media (max-width: 960px) {
   .miner-row {
@@ -28,21 +25,24 @@
 }
 .lookup {
   display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
 }
 .lookup label {
-  flex: 1 1 420px;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 14px;
   height: 52px;
   padding: 0 16px;
   border: 1px solid var(--line-strong);
+  border-right: 0;
   background: var(--input);
 }
 .lookup label:focus-within {
   border-color: var(--fg-2);
+}
+.lookup label .label {
+  white-space: nowrap;
 }
 .lookup input {
   flex: 1;
@@ -54,7 +54,62 @@
   font-size: 15px;
 }
 .lookup .btn {
+  flex: none;
   height: 52px;
+}
+.lookup .btn + .btn {
+  border-left: 0;
+}
+.lookup-hint {
+  margin-top: var(--s-3);
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+.lookup-hint button {
+  color: var(--fg-2);
+}
+.lookup-hint button:hover {
+  color: var(--fg);
+}
+/* what a result holds, before there is one */
+.miner-sum.ghost {
+  margin-top: auto;
+  padding-top: var(--s-5);
+  gap: var(--s-4);
+  opacity: 0.55;
+}
+.miner-sum.ghost .v {
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .lookup label .label {
+    display: none;
+  }
+}
+/* the registration cost: the cost now in large type, the day's line under it, its low and high in words */
+.reg-now {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.reg-now .v {
+  font-family: var(--sans);
+  font-size: var(--t-value);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.reg-now .when {
+  color: var(--muted);
+}
+.reg-range {
+  margin-top: var(--s-2);
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--muted);
 }
 .miner-sum {
   display: grid;

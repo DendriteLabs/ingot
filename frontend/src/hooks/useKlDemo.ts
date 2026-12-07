@@ -1,16 +1,7 @@
-import { useEffect, useState } from "react";
 import { loadKlDemo } from "../lib/feed";
-import type { KlDemo } from "../lib/tokens";
+import { usePoll } from "./usePoll";
 
-// the token by token passages, fetched once when the figure mounts; null until they arrive or if they cannot
+// the token by token passages: a fixed file, fetched once (and again until it arrives), kept for the next visit
 export function useKlDemo() {
-  const [demo, setDemo] = useState<KlDemo | null>(null);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    loadKlDemo(ctrl.signal).then(setDemo, (err: Error) => {
-      if (err.name !== "AbortError") console.warn("token demo:", err.message);
-    });
-    return () => ctrl.abort();
-  }, []);
-  return demo;
+  return usePoll(loadKlDemo, null, "kl-demo");
 }

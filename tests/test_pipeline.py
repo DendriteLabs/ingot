@@ -1021,14 +1021,14 @@ def test_a_mixed_queue_runs_in_order_each_with_its_own_teacher_and_margin(conn, 
     assert [e["king_sid"] for e in evals] == [None, None, sids[0]], "each faces its own king"
 
 
-def test_the_newest_two_kings_of_each_competition_earn_a_quarter_each(conn, s, spec):
-    for family in ("qwen38_27b", "qwen35_9b"):
+def test_the_newest_king_of_each_competition_earns_a_third(conn, s, spec):
+    for family in ("qwen38_27b", "qwen35_9b", "qwen4_35b"):
         conn.execute(
             "INSERT INTO kings (model_uri, family, quant) VALUES ('g', %s, 'q2')", (family,)
         )
     crowned = []
     for i, family in enumerate(
-        ["qwen38_27b", "qwen38_27b", "qwen38_27b", "qwen35_9b", "qwen35_9b"]
+        ["qwen38_27b", "qwen38_27b", "qwen38_27b", "qwen35_9b", "qwen35_9b", "qwen4_35b"]
     ):
         sid = submit(conn, hotkey=f"hk-{i}", uid=i + 1)
         conn.execute(
@@ -1042,11 +1042,7 @@ def test_the_newest_two_kings_of_each_competition_earn_a_quarter_each(conn, s, s
         crowned.append(i + 1)
     chain = FakeChain(block=1000, hotkeys={uid: f"hk-{uid - 1}" for uid in crowned})
     assert weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=spec)
-    assert chain.calls == [([2, 3, 4, 5], [0.25, 0.25, 0.25, 0.25])], "the oldest 27B king is out"
+    third = 0.3333333333
+    assert chain.calls == [([3, 5, 6], [third, third, third])], "nothing burns"
     paid = [(r["family"], r["uid"]) for r in db.paid_kings(conn, spec)]
-    assert sorted(paid) == [
-        ("qwen35_9b", 4),
-        ("qwen35_9b", 5),
-        ("qwen38_27b", 2),
-        ("qwen38_27b", 3),
-    ]
+    assert sorted(paid) == [("qwen35_9b", 5), ("qwen38_27b", 3), ("qwen4_35b", 6)]

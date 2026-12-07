@@ -11,7 +11,7 @@
   padding: 0 10px 8px;
   text-align: left;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -19,7 +19,7 @@
   white-space: nowrap;
 }
 .tbl td {
-  padding: 10px;
+  padding: 12px 10px;
   border-top: 1px solid var(--grid);
   white-space: nowrap;
   vertical-align: middle;
@@ -80,7 +80,7 @@
 .tag {
   margin-left: 10px;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink);
 }
 .tbl .sample-id {

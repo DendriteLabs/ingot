@@ -2,9 +2,11 @@
 
 import model from "../content/model.json";
 import type { FeedState, King, Loser, Quant } from "../types/feed";
-import { roundOf, withGains, type RankedKing } from "./kings";
+import { chaptersOf, roundStart } from "./datasets";
+import { relIn, roundOf, standingOf, withGains, type RankedKing, type Standing } from "./kings";
+import type { Dataset } from "../types/feed";
 
-type RoundSpec = { label: string; short?: string; slug?: string; open: boolean; start?: boolean; teacher?: string };
+type RoundSpec = { label: string; short?: string; slug?: string; open: boolean; start?: boolean; teacher?: string; bits?: string };
 const ROUNDS = model.rounds as Record<Quant, RoundSpec>;
 const KEYS = Object.keys(ROUNDS) as Quant[];
 
@@ -22,6 +24,36 @@ export function openRounds(feed: FeedState | null): Quant[] {
 export const roundSlug = (q: Quant) => ROUNDS[q]?.slug ?? q;
 export const roundOfSlug = (slug: string): Quant | null => KEYS.find((q) => roundSlug(q) === slug) ?? null;
 export const roundShort = (q: Quant) => ROUNDS[q]?.short ?? roundLabel(q);
+
+// the model a round shrinks, by the name people know it under (Qwen3.8-27B), and the round as a section names it
+// (Qwen3.8-27B · 1.75-bit); both from the content, so they read the same before the feed arrives
+export const roundModel = (q: Quant) => ROUNDS[q]?.teacher?.split("/").pop() ?? roundShort(q);
+export const roundTitle = (q: Quant) => (ROUNDS[q]?.bits ? `${roundModel(q)} · ${ROUNDS[q].bits}` : roundModel(q));
+
+// the competition last picked, kept across pages and visits; an address that names one (?round=9b) comes first
+const PICKED = "ingot-round";
+const heard = new Set<() => void>();
+let picked: string | null = null;
+try {
+  picked = window.localStorage.getItem(PICKED);
+} catch {
+  picked = null;
+}
+export const pickedRound = () => picked;
+export function rememberRound(q: Quant) {
+  if (picked === q) return;
+  picked = q;
+  try {
+    window.localStorage.setItem(PICKED, q);
+  } catch {
+    // without storage the pick lasts for this page
+  }
+  heard.forEach((f) => f());
+}
+export function onPickedRound(f: () => void) {
+  heard.add(f);
+  return () => void heard.delete(f);
+}
 
 export interface RoundSpan {
   quant: Quant;
@@ -80,6 +112,50 @@ export function closedRounds(allKings: King[]): ClosedRound[] {
     .reverse();
 }
 
+// a closed chapter of a round: its kings up to the switch to the next dataset, by the dataset their figures are on.
+// The round goes on; the chapter's lineage is in the archive under its own address (/archive/27b-v7)
+export interface ClosedChapter {
+  quant: Quant;
+  // its place in the round's chapters, and its address
+  chapter: number;
+  slug: string;
+  dataset: Dataset;
+  next: Dataset;
+  from: string | null;
+  closed: string;
+  kings: number;
+  final: string | null;
+  // where its figure stood when it closed, in %
+  gain: number | null;
+}
+
+export function closedChapters(feed: FeedState): ClosedChapter[] {
+  const out: ClosedChapter[] = [];
+  for (const quant of KEYS) {
+    const ranked = withGains(feed.kings, quant, feed.datasets);
+    const chapters = chaptersOf(feed.datasets, quant, roundStart(ranked));
+    if (chapters.length < 2) continue;
+    for (let c = chapters.length - 2; c >= 0; c--) {
+      const own = ranked.filter((k) => k.submission_id && k.chapter <= c);
+      const last = own.at(-1);
+      if (!last) continue;
+      out.push({
+        quant,
+        chapter: c,
+        slug: `${roundSlug(quant)}-${chapters[c].dataset.id}`,
+        dataset: chapters[c].dataset,
+        next: chapters[c + 1].dataset,
+        from: ranked[0]?.crowned_at ?? null,
+        closed: new Date(chapters[c + 1].from).toISOString(),
+        kings: own.filter((k) => k.chapter === c).length,
+        final: last.name,
+        gain: 100 * (1 - relIn(last, chapters, c)),
+      });
+    }
+  }
+  return out;
+}
+
 // the models a round evaluated: every duel its kings won or held, counted from the lost challenges and the crowns
 export function evaluatedIn(kings: King[], losers: Loser[], quant: Quant) {
   const own = new Set(kings.filter((k) => roundOf(k) === quant).map((k) => k.id));
@@ -108,12 +184,14 @@ export interface RoundFacts {
   kingShare: number;
   king: RankedKing | null;
   kings: number;
+  // how far the round has come on the dataset live now; null before its first king
+  standing: Standing | null;
 }
 
 // what a round's tab and its sections say about it: the teacher, the rules, its reigning king and how far it has come
 export function roundFacts(feed: FeedState, round: Quant): RoundFacts {
   const c = competitionOf(feed, round);
-  const ranked = withGains(feed.kings, round);
+  const ranked = withGains(feed.kings, round, feed.datasets);
   const crowned = ranked.filter((k) => k.submission_id);
   return {
     round,
@@ -121,8 +199,9 @@ export function roundFacts(feed: FeedState, round: Quant): RoundFacts {
     margin: c?.margin ?? feed.margins.kl,
     share: c?.share ?? null,
     paid: slotsPerRound(feed, round),
-    kingShare: feed.reign.share,
+    kingShare: c?.share != null ? c.share / Math.max(1, c.slots ?? 1) : feed.reign.share,
     king: crowned.at(-1) ?? null,
     kings: crowned.length,
+    standing: standingOf(ranked, round, feed.datasets),
   };
 }

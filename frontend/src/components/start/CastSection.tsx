@@ -1,12 +1,15 @@
 import start from "../../content/start.json";
+import { useRound } from "../../hooks/useRound";
+import { roundTitle } from "../../lib/rounds";
 import { Section } from "../shell/Section";
 import { QuantCast } from "./QuantCast";
 import { meta } from "./meta";
 
 export function CastSection() {
   const c = start.cast;
+  const { round } = useRound();
   return (
-    <Section id="cast" meta={meta("cast")} headline={c.headline}>
+    <Section id="cast" meta={meta("cast")} headline={c.headline} tag={roundTitle(round)}>
       <div className="cast">
         <div className="cast-text">
           <ol className="cast-steps">
@@ -19,13 +22,11 @@ export function CastSection() {
               </li>
             ))}
           </ol>
-          <div className="cast-cta">
-            <a className="btn" href={c.ctaHref}>
-              {c.cta}
-            </a>
-          </div>
+          <a className="btn cast-cta" href={c.ctaHref}>
+            {c.cta}
+          </a>
         </div>
-        <QuantCast />
+        <QuantCast key={round} round={round} />
       </div>
     </Section>
   );

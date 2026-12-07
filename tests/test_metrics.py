@@ -38,3 +38,38 @@ def test_logits_are_not_rounded_to_bf16(tmp_path: Path):
     assert abs((lp[0, 1] - lp[0, 0]).item() - 0.0625) < 1e-4
     rounded = (h @ head.cuda().T).float()  # in bf16 both logits would read 25.0
     assert rounded[0, 1] == rounded[0, 0]
+
+
+def _checkpoint(path: Path, text_config: dict, norm: bool) -> Path:
+    path.mkdir()
+    head = torch.tensor([[1.0, 2.0], [0.5, -1.0], [3.0, 0.25]], dtype=torch.bfloat16)
+    raw = lambda t: t.view(torch.int16).numpy().tobytes()  # noqa: E731
+    tensors = {"lm_head.weight": ("BF16", [3, 2], raw(head))}
+    if norm:
+        tensors["model.norm.weight"] = ("BF16", [2], raw(torch.zeros(2, dtype=torch.bfloat16)))
+    shard(path / "a.safetensors", tensors)
+    (path / "config.json").write_text(json.dumps({"text_config": text_config}))
+    weight_map = {name: "a.safetensors" for name in tensors}
+    (path / "model.safetensors.index.json").write_text(json.dumps({"weight_map": weight_map}))
+    return path
+
+
+def test_a_hyper_connection_teacher_has_no_final_norm(tmp_path: Path):
+    from eval_service.metrics import FinalHead
+
+    mixer = FinalHead(_checkpoint(tmp_path / "q4", {"hc_count": 4}, norm=False), "cpu")
+    plain = FinalHead(_checkpoint(tmp_path / "q35", {"rms_norm_eps": 1e-6}, norm=True), "cpu")
+    assert mixer.norm is None and plain.norm is not None
+    assert mixer.same(mixer) and not mixer.same(plain) and not plain.same(mixer)
+
+
+@pytest.mark.gpu
+def test_a_hyper_connection_teacher_applies_the_head_alone(tmp_path: Path):
+    from eval_service.metrics import FinalHead
+
+    path = _checkpoint(tmp_path / "q4", {"hc_count": 4}, norm=False)
+    h = torch.tensor([[2.0, -1.0]], dtype=torch.bfloat16, device="cuda")
+    head = torch.tensor([[1.0, 2.0], [0.5, -1.0], [3.0, 0.25]], device="cuda")
+    want = torch.log_softmax(h.float() @ head.T, -1)
+    got = FinalHead(path, "cuda").logprobs(h)
+    torch.testing.assert_close(got, want, atol=1e-5, rtol=0)

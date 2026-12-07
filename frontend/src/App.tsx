@@ -4,10 +4,11 @@ import { KingsSection } from "./components/sections/KingsSection";
 import { MethodSection } from "./components/sections/MethodSection";
 import { MinerSection } from "./components/sections/MinerSection";
 import { EvalPage } from "./components/eval/EvalPage";
+import { DatasetNotice } from "./components/shell/DatasetNotice";
 import { FeedProvider } from "./components/shell/FeedProvider";
 import { Footer } from "./components/shell/Footer";
 import { Header } from "./components/shell/Header";
-import { RoundTabs } from "./components/shell/RoundTabs";
+import { RoundHead } from "./components/shell/RoundHead";
 import { SectionIndex } from "./components/shell/SectionIndex";
 import { ArchivePage } from "./components/archive/ArchivePage";
 import { StartPage } from "./components/start/StartPage";
@@ -27,7 +28,8 @@ function Dashboard() {
     <div className="shell">
       <SectionIndex />
       <main id="main">
-        <RoundTabs />
+        <DatasetNotice />
+        <RoundHead />
         <KingsSection />
         <DuelsSection />
         <MinerSection />

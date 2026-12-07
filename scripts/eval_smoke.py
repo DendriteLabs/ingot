@@ -51,7 +51,8 @@ def main() -> None:
         genesis = models.fetch(models.genesis_uri(pair), settings().model_cache_dir)
         king, challenger = king or genesis, challenger or genesis
     if args.dataset:
-        samples = dataset.draw(dataset.load(args.dataset).samples, args.seed, args.samples)
+        mix = dataset.Mix(every=args.samples)
+        samples = dataset.draw(dataset.load(args.dataset).samples, args.seed, mix)
     else:
         samples = [
             Sample(f"s{i}", [{"role": "user", "content": PROMPTS[i % len(PROMPTS)]}])

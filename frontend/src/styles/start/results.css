@@ -34,6 +34,16 @@
 .results .stats.trio {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.results .stats.trio.n2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* a figure the competition has no measurement for: the tile stays, quiet */
+.results .stats.trio > div.none dd:not(.stat-note) {
+  color: var(--muted);
+}
+.results .stats.trio > div.none::after {
+  background: var(--line-strong);
+}
 .results .stats.trio > div {
   position: relative;
   display: flex;

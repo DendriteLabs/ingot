@@ -19,10 +19,12 @@
     "connecting": "Connecting to the validator…",
     "noKing": "no king yet",
     "unreachable": "Feed unreachable",
+    "offline": "no feed",
+    "stale": "feed unreachable · data from {time}",
     "more": "The live round's numbers and past rounds",
     "live": "Open rounds",
     "liveTag": "Live",
-    "liveLine": "KL {kl} · {gain} below genesis{genesis} · {n} kings",
+    "liveLine": "KL {kl} · {gain} lower KL than {genesis} · {n} kings",
     "liveFresh": "Opened {from} · no king yet",
     "past": "Past rounds",
     "round": "{label} round",
@@ -47,7 +49,7 @@
     },
     {
       "id": "method",
-      "n": "",
+      "n": "04",
       "title": "Method"
     }
   ],
@@ -68,7 +70,7 @@
     "hint": "Click a point to open its eval; drag to zoom, double-click to reset.",
     "challengers": "Lost challengers",
     "earning": "Earning now",
-    "earningNote": "{slots} newest kings · {share}% each · {days} days",
+    "earningNote": "{slots} newest kings · {share} each · {days} days",
     "table": "All kings",
     "search": "Search name, uid or hotkey",
     "empty": "No king matches.",
@@ -76,19 +78,28 @@
     "captionDomains": "Mean KL to the original per prompt domain, in the duel that crowned {king}: the king it beat against it. Longer bars are further from the original.",
     "figDistance": "Distance to the original",
     "captionDistance": "KL to {teacher} on 236 agent steps held out from the eval (150 SWE-bench Multilingual, 86 Terminal-Bench 2.1). A king joins the line once it is measured; the genesis stands in until then.",
-    "earningRounds": "{n} newest kings per competition · {share}% each · {days} days",
-    "burns": "no king: its share burns",
+    "earningRounds": "{n} newest kings per competition · {share} each · {days} days",
+    "burns": "no king yet: its share burns",
     "beat": {
       "label": "King to beat",
       "meta": "uid {uid} · crowned {ago}",
       "genesis": "No king yet: the genesis holds the round",
       "win": "To take the crown",
-      "need": "{margin}% lower KL"
-    }
+      "need": "{margin}% lower KL",
+      "how": "How to participate",
+      "genesisGain": "no king yet · genesis reigns"
+    },
+    "earningOne": "the newest king of each competition · {share} each · {days} days",
+    "noKing": "No king crowned yet: genesis reigns",
+    "noKingTarget": "beats genesis: {value}",
+    "payEnded": "its {days} days of pay ended {date} UTC",
+    "payStopped": "not paid now",
+    "shareBurns": "the share burns until a new king"
   },
   "duels": {
     "figReg": "Registration cost",
     "regNow": "current",
+    "regRange": "24 h low {lo} τ · high {hi} τ",
     "table": "History",
     "search": "Search uid, hotkey or king",
     "empty": "Nothing matches.",
@@ -125,7 +136,14 @@
     "prompt": "Paste a hotkey or a uid to see what happened to its submissions.",
     "none": "Nothing for {q} in the recent duels, failures or the queue.",
     "window": "From the last {duels} duels, the failure log and the queue.",
-    "lookupLabel": "Look up a miner"
+    "lookupLabel": "Look up a miner",
+    "try": "Try uid {uid}, {king}",
+    "ghost": [
+      "UID",
+      "Hotkey",
+      "Best lead",
+      "Now"
+    ]
   },
   "method": {
     "title": "Method",
@@ -133,22 +151,26 @@
       {
         "n": "1",
         "title": "Submission",
+        "key": "A GGUF file in the genesis's format",
         "text": "You submit a GGUF file that needs to be the same format as the genesis and is checked by our validation."
       },
       {
         "n": "2",
         "title": "Evaluation",
+        "key": "KL divergence to the original",
         "text": "Your model is run alongside the unquantized original and we measure its outputs' KL divergence on our {dataset}."
       },
       {
         "n": "3",
         "title": "Crowning",
-        "text": "If your KL divergence is lower than the king's by the margin (currently {margin}%), your model becomes the new king and gets {share}% of the emission for {days} days."
+        "key": "{margin}% lower KL takes the crown and {share} of the emission for {days} days",
+        "text": "If your KL divergence is lower than the king's by the margin (currently {margin}%), your model becomes the new king and gets {share} of the emission for {days} days."
       }
     ],
     "dataset": "dataset",
-    "repo": "Subnet repo:",
-    "agents": "Version for agents:"
+    "repo": "Subnet repo",
+    "agents": "Version for agents",
+    "settings": "Settings"
   },
   "footer": "Open models, cast small.",
   "domains": {
@@ -247,7 +269,7 @@
       "lastedNote": "{from} to {to}",
       "count": "Kings",
       "countNote": "of {n} models evaluated",
-      "gain": "Below genesis{genesis}"
+      "gain": "Lower KL than {genesis}"
     },
     "sections": [
       {
@@ -274,18 +296,55 @@
   },
   "info": "What you see",
   "gain": {
-    "label": "Below genesis{genesis}",
-    "short": "Below genesis{genesis}",
-    "note": "KL on eval samples",
-    "title": "How far below its round's starting point, genesis{genesis}, a king's KL is on the eval samples, chained through the duels that crowned each king",
-    "status": "below genesis{genesis} on eval samples"
+    "label": "Lower KL than {genesis}",
+    "short": "Lower KL than {genesis}",
+    "note": "on eval samples",
+    "title": "How far below its round's starting point, {genesis}, a king's KL is on the eval samples, chained through the duels that crowned each king",
+    "status": "lower KL than {genesis} on eval samples"
   },
   "roundTabs": {
     "label": "Competitions",
-    "noKing": "No king yet",
-    "gain": "{gain} below genesis{genesis}",
-    "fresh": "starts from genesis{genesis}",
+    "noKing": "No king yet · genesis reigns",
+    "fresh": "genesis reigns",
     "teacher": "vs {teacher}",
-    "rules": "{margin}% margin"
+    "king": "King {king}",
+    "below": "lower KL than {genesis}",
+    "samples": "on the competition's eval samples",
+    "tabGain": "{gain} lower KL",
+    "file": "{model} · {size}",
+    "takes": "{margin}% lower KL takes the crown",
+    "open": "Open the {label} competition on the dashboard",
+    "freshFigure": "No king yet",
+    "freshNote": "{margin}% lower KL than genesis takes the crown"
+  },
+  "dataset": {
+    "on": "on {dataset}",
+    "tabGain": "{gain} lower KL on {dataset}",
+    "liveLine": "KL {kl} · {gain} lower KL than {genesis} on {dataset} · {n} kings",
+    "column": "Dataset",
+    "columnTitle": "The dataset version the duel that crowned it drew its samples from; the chained figure compares within one version",
+    "notice": "{name} is live: evals draw from new samples. Figures restart from the {short} baseline.",
+    "noticeLink": "Method",
+    "dismiss": "Dismiss this notice",
+    "method": "Dataset",
+    "methodText": "The eval dataset is versioned, and figures compare within one version only. The current one is {dataset}.",
+    "chartNote": "The line starts where the reigning king stood when {dataset} took over, measured on its samples; figures compare within one dataset only.",
+    "chartOpening": "King {king} at the start of {dataset}",
+    "chartNone": "No king crowned on {dataset} yet",
+    "chartTarget": "takes the crown: {value}",
+    "earlier": "Earlier kings, on {dataset} →",
+    "chapter": "{label} · {dataset}",
+    "chapterLine": "{n} kings · {gain} on its own samples",
+    "chapterClosed": "Closed {date}, when {next} took over. Figures here are on {dataset}'s samples and do not compare with the live ones.",
+    "chapterGain": "Lower KL than {genesis}, on {dataset}",
+    "barTrue": "bar: the whole way from {genesis} to the original",
+    "barZoom": "bar: the first {span}% of the way to the original",
+    "barZoomTitle": "The bar is the first {span}% of the way from {genesis} to the original; the strip shows that part on the whole way.",
+    "barEnd": "{span}% of the way",
+    "barEndNote": "the original is past the end of this bar"
+  },
+  "loading": {
+    "slow": "Still loading…",
+    "failed": "Could not load. Retrying…"
   }
 }

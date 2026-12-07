@@ -130,10 +130,10 @@ def rebuild(ids: list[str], seen: dict, out: Path, family: str) -> None:
         raise SystemExit("the eval's corpus is not a parquet dataset")
     where = {
         sid: (serial, domain, source, language)
-        for (domain, language), (sids, serials, sources) in index.rows.items()
+        for (domain, language), (sids, serials, sources, _lines) in index.rows.items()
         for sid, serial, source in zip(sids, serials, sources, strict=True)
     }
-    fits, rows, missing = run.fits(tok), [], 0
+    fits, rows, missing = run.fits(tok, family), [], 0
     for sid in ids:
         if sid not in where:
             missing += 1  # drawn from an earlier corpus revision

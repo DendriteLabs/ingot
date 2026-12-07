@@ -2,20 +2,33 @@ import model from "../../content/model.json";
 import start from "../../content/start.json";
 import { useCopy } from "../../hooks/useCopy";
 import { useModel } from "../../hooks/useModel";
+import { competitionOf } from "../../lib/rounds";
+import type { Quant } from "../../types/feed";
 import { Loading } from "../ui/Loading";
 
-// the two commands that download the recommended king and serve it
-export function RunIt() {
-  const { recommended, runs } = useModel("q2");
+// what a round's files and run command are, where they differ from the usual: the packing its kings are published
+// in, extra llama-server flags, and its genesis's file
+type RoundSpec = { packing?: string; serveFlags?: string; genesisFile?: string };
+
+// the two commands that download the competition's reigning king and serve it; the file is named after the king.
+// Before the first king they are the genesis's
+export function RunIt({ round }: { round: Quant }) {
+  const { king, feed } = useModel(round);
   const { copied, copy } = useCopy();
   const t = start.devices.run;
-  // the recommended king is known once the benchmarks are in; until then no command names a king
-  if (!recommended || !runs.length) return <Loading height={120} />;
-  const file = `${recommended.name.replace(/-Q2$/, "")}${model.fileSuffix}`;
-  const commands = [`hf download ${recommended.hf_repo} ${file} --local-dir .`, `llama-server -m ${file} -ngl 99 -fa on --jinja`];
+  if (!feed) return <Loading height={177} />;
+  const spec = model.rounds[round] as RoundSpec;
+  const genesis = competitionOf(feed, round)?.genesis;
+  const repo = king ? king.hf_repo : genesis;
+  const file = king
+    ? `${king.name.replace(/-Q\d+$/, "")}${spec.packing ? `-${spec.packing}.gguf` : model.fileSuffix}`
+    : (spec.genesisFile ?? (genesis ? `${genesis.split("/").pop()}.gguf` : null));
+  if (!repo || !file) return null;
+  const flags = ["-ngl 99 -fa on --jinja", spec.serveFlags ?? ""].join(" ").trim();
+  const commands = [`hf download ${repo} ${file} --local-dir .`, `llama-server -m ${file} ${flags}`];
   return (
     <div className="run" id="run">
-      <div className="label">{t.label}</div>
+      <div className="label">{king ? t.label : t.genesis}</div>
       <div className="code">
         <div className="code-lines">
           {commands.map((c) => (

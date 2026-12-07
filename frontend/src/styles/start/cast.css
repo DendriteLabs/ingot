@@ -1,58 +1,78 @@
-/* 03 Your model, cast small: the compression figure. */
+/* 04 Making your model small: the steps beside the compression figure, on one grid. The figure is three rows, its
+   label, its panel and its key; the steps start level with the label, are spread over the label and the panel, and
+   the button's foot stands on the panel's foot. */
 .cast {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 32px 48px;
-  margin-top: 32px;
-  align-items: start;
+  grid-template-rows: auto auto auto;
+  gap: 0 var(--s-7);
+  margin-top: var(--s-5);
+}
+.cast-text {
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.quant {
+  grid-row: 1 / span 3;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
 }
 .cast-steps {
+  flex: 1;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 14px;
+  grid-auto-rows: 1fr;
 }
 .cast-steps li {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-columns: var(--s-6) minmax(0, 1fr);
+  align-content: start;
+}
+.cast-steps li + li {
+  border-top: 1px solid var(--line);
+}
+/* a step's line is as tall as the figure's label row, so the first step and the label share one line */
+.cast-steps .num,
+.cast-steps h3 {
+  line-height: 32px;
 }
 .cast-steps .num {
   font-size: 12px;
-  line-height: 26px;
   color: var(--ink);
 }
 .cast-steps h3 {
   font-size: 17px;
   font-weight: 500;
 }
-.cast-steps p {
-  margin-top: 4px;
-  font-size: 15px;
-  color: var(--fg-2);
+.cast-steps li + li .num,
+.cast-steps li + li h3 {
+  padding-top: var(--s-2);
 }
 .cast-cta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  margin-top: 36px;
+  align-self: flex-start;
 }
 .quant-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: var(--s-4);
+  height: 32px;
+  margin-bottom: var(--s-3);
 }
 .quant-size {
   font-size: 24px;
   font-weight: 300;
+  line-height: 32px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .quant-box {
   padding: 4px 0;
-  border: 1px solid var(--line);
   background-color: var(--panel);
   background-image: radial-gradient(circle, var(--panel-dot) 0.8px, transparent 1.2px);
   background-size: 14px 14px;
@@ -99,5 +119,27 @@
 @media (max-width: 960px) {
   .cast {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    gap: var(--s-6);
+  }
+  .cast-text,
+  .quant {
+    grid-row: auto;
+  }
+  .quant {
+    display: block;
+  }
+  .quant-head {
+    height: auto;
+    min-height: 32px;
+  }
+  .cast-steps {
+    grid-auto-rows: auto;
+  }
+  .cast-steps li {
+    padding-bottom: var(--s-2);
+  }
+  .cast-cta {
+    margin-top: var(--s-5);
   }
 }

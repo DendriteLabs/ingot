@@ -1,7 +1,7 @@
 # The commit of the Dendrite llama.cpp fork (DendriteLabs/llama.cpp, PrismML's fork plus our
 # changes) that runs q2 (gguf) models: llama-prism is checked out here, so a bump moves both
 # together.
-LLAMA_CPP_COMMIT = "9991ae551cc08c354971ebbe739931c1f9dcfcc8"
+LLAMA_CPP_COMMIT = "61c84bc9aed0f84a59abdedf13bc964fef36b22b"
 # A gguf model reads the teacher's answer in llama-states (scripts/build_llama.sh builds both),
 # LLAMA_PER_GPU processes per GPU, each one request at a time, in passes of LLAMA_BATCH tokens.
 LLAMA_STATES = "build/llama_states/llama-states"
@@ -9,6 +9,10 @@ LLAMA_BATCH = 2048
 # llama-states processes per GPU per role: a read mostly writes its states file, so several
 # share a GPU
 LLAMA_PER_GPU = 6
+LLAMA_PER_GPU_BY_ARCH = {"qwen4exp": 4}
+VLLM_FLAGS_BY_ARCH = {
+    "Qwen4MoeForConditionalGeneration": ["--engram-config", '{"disk_offload": true}'],
+}
 # A read that takes longer than LLAMA_READ_S plus LLAMA_S_PER_1K per thousand tokens is a hung
 # process: it is stopped and blamed on its GPU's model.
 LLAMA_READ_S = 120
@@ -18,35 +22,191 @@ LEASE_S = 4 * 3600
 MAX_ATTEMPTS = 3
 IDLE_S = 5.0
 
+# The development JSONL's draw per domain (no Parquet corpus configured).
 SAMPLES_PER_DOMAIN = 40
-DOMAIN_SAMPLES = {"terminal": 330, "swe": 250, "reasoning": 100, "science": 100, "math": 20}
-# shares of a domain's draw per stratum; a domain not listed splits evenly
-STRATUM_WEIGHTS = {
-    "terminal": {"rollout": 30, "long": 20, "science": 20, "fix": 20, "help": 10},
-    # c_cpp has few runs, so it is drawn less to keep it from being fitted
-    "swe": {
-        "c_cpp": 7,
-        "go": 19,
-        "java": 19,
-        "js": 19,
-        "php": 19,
-        "python": 19,
-        "rust": 19,
-        "ts": 19,
+# An eval's samples per family, and each domain's share of them in percent. A domain at 0 is not
+# drawn; one the corpus holds and the family's table does not name is not drawn either.
+DRAW_SIZE = {"qwen38_27b": 800, "qwen35_9b": 1760, "qwen4_35b": 800}
+DOMAIN_SHARES = {
+    "qwen38_27b": {
+        "function_calling": 17.5,
+        "policy_tool_use": 27.5,
+        "instruction_following": 5,
+        "long_context": 7.5,
+        "date_time": 2.5,
+        "math": 2.5,
+        "knowledge": 5,
+        "science_hard": 7.5,
+        "competitive_coding": 0,
+        "reasoning": 7.5,
+        "terminal": 12.5,
+        "swe": 5,
+    },
+    "qwen35_9b": {
+        "function_calling": 17.5,
+        "policy_tool_use": 12.5,
+        "instruction_following": 10,
+        "long_context": 10,
+        "date_time": 5,
+        "math": 8.75,
+        "knowledge": 8.75,
+        "science_hard": 5,
+        "competitive_coding": 2.5,
+        "reasoning": 7.5,
+        "terminal": 7.5,
+        "swe": 5,
+    },
+    "qwen4_35b": {
+        "function_calling": 17.5,
+        "policy_tool_use": 25,
+        "instruction_following": 10,
+        "long_context": 10,
+        "date_time": 2.5,
+        "math": 2.5,
+        "knowledge": 5,
+        "science_hard": 5,
+        "competitive_coding": 0,
+        "reasoning": 7.5,
+        "terminal": 10,
+        "swe": 5,
     },
 }
-# trajectories of these sources are cut later in the run (dataset._cut)
-LATE_CUT_SOURCES = frozenset(
-    {
-        "swe_traces",
-        "term_rollouts",
-        "term_rollouts_b",
-        "term_long",
-        "term_science",
-        "term_help",
-        "term_fix",
-    }
-)
+# The corpus's `line` value of rows only this family draws; a row of another family's line is
+# left out, any other row (no value, no column) is everyone's.
+LINE = {"qwen38_27b": "27b", "qwen35_9b": "9b", "qwen4_35b": "35b"}
+# In a table of strata: every stratum of the domain (LATE_CUT, LONG_STRATA); in a weight table,
+# the strata no other key matches.
+ALL = REST = "*"
+# A domain's whole weight table: each stratum weighs its row count.
+BY_ROWS = "rows"
+# Shares of a domain's draw per stratum (the row's `language`), relative within the table. A key
+# is a stratum or a glob of strata, the first match in table order counts, and the strata a key
+# matches share its weight evenly. A stratum no key matches weighs the mean of the matched ones.
+# A domain without a table splits evenly.
+_TERMINAL = {"rollout": 30, "long": 20, "science": 20, "fix": 20, "help": 10}
+_FUNCTION_CALLING = {
+    "multi_turn": 60,
+    "irrelevance": 15,
+    "single": 10,
+    "parallel": 10,
+    "multilingual": 5,
+}
+_INSTRUCTION_FOLLOWING = {"c1": 40, "c2_3": 40, REST: 20}
+# the four-option strata, the benchmark's form, before the rest
+_SCIENCE_HARD = {"*_mc4": 60, REST: 40}
+STRATUM_WEIGHTS = {
+    "qwen38_27b": {
+        "function_calling": _FUNCTION_CALLING,
+        "policy_tool_use": {
+            "kb_agent": 2.02,
+            "policy_chat": 16.71,
+            "workflow": 8.56,
+            "workflow_long": 0.22,
+        },
+        "instruction_following": _INSTRUCTION_FOLLOWING,
+        "long_context": {
+            "chat_history": 7.63,
+            "doc_qa": 7.63,
+            "inbox_digest": 7.63,
+            "mc_code_repo": 5.73,
+            "mc_code_repo_long": 7.34,
+            "mc_dialogue": 5.73,
+            "mc_financial": 5.73,
+            "mc_financial_long": 6.92,
+            "mc_many_shot": 5.73,
+            "mc_many_shot_long": 4.29,
+            "mc_multi_doc": 5.73,
+            "mc_single_doc": 5.73,
+            "mc_table": 5.73,
+            "mc_user_guide": 5.73,
+            "mc_user_guide_long": 5.12,
+            "summarise_extract": 7.63,
+        },
+        "date_time": {"chain_*": 75, REST: 25},
+        "science_hard": {
+            "bio_mc4": 12.81,
+            "bio_open": 8.72,
+            "chem_longctx": 8.72,
+            "chem_mc4": 21.8,
+            "chem_open": 8.72,
+            "grad_mc10": 8.72,
+            "phys_mc4": 21.8,
+            "phys_open": 8.72,
+        },
+        "terminal": {
+            "fix": 28.06,
+            "help": 14.03,
+            "long": 17.79,
+            "rollout": 20.12,
+            "science": 20,
+        },
+        "swe": BY_ROWS,
+    },
+    "qwen35_9b": {
+        "function_calling": {
+            "irrelevance": 15.22,
+            "multi_turn": 60.88,
+            "multilingual": 3.6,
+            "parallel": 10.15,
+            "single": 10.15,
+        },
+        "policy_tool_use": {"kb_agent": 1.48, "policy_chat": 19.75, "workflow": 6.27},
+        "instruction_following": {"c1": 35.07, "c2_3": 42.88, "c4_5": 11.02, "multi_turn": 11.02},
+        "long_context": BY_ROWS,
+        "date_time": {
+            "business_recurring": 5.3,
+            "chain_business": 12.92,
+            "chain_calendar": 12.92,
+            "chain_duration": 12.92,
+            "chain_recurring": 12.92,
+            "chain_timezone": 12.92,
+            "chain_weekday": 12.92,
+            "date_arithmetic": 5.3,
+            "durations": 5.19,
+            "scheduling": 2.22,
+            "timezones_dst": 4.5,
+        },
+        "math": {
+            "ar": 15.81,
+            "de": 9.34,
+            "en": 15.81,
+            "ja": 15.81,
+            "other": 15.81,
+            "ru": 11.59,
+            "zh": 15.81,
+        },
+        "science_hard": {
+            "bio_mc4": 6.41,
+            "bio_open": 11.12,
+            "chem_longctx": 7.21,
+            "chem_mc4": 19.79,
+            "chem_open": 11.12,
+            "grad_mc10": 11.12,
+            "phys_mc4": 22.11,
+            "phys_open": 11.12,
+        },
+        "competitive_coding": {
+            "atcoder_style": 12.14,
+            "func_leetcode": 14.64,
+            "func_other": 14.64,
+            "stdin_easy": 14.64,
+            "stdin_hard": 14.64,
+            "stdin_medium": 14.64,
+            "stdin_synthetic": 14.64,
+        },
+        "terminal": {
+            "fix": 39.29,
+            "help": 19.65,
+            "long": 9.89,
+            "rollout": 11.18,
+            "science": 20,
+        },
+        "swe": BY_ROWS,
+    },
+}
+STRATUM_WEIGHTS["qwen4_35b"] = STRATUM_WEIGHTS["qwen38_27b"]
+# Long agent runs, by domain and strata: cut later in the run (dataset._cut).
+LATE_CUT = {"swe": ALL, "terminal": ALL}
 # Threads a draw renders its long candidates with, and the corpus is read with at startup.
 DRAW_THREADS = 32
 # A win needs the challenger closer to the teacher on KL by this share of the king's own KL in
@@ -72,25 +232,66 @@ GPUS_CLEAR_S = 60
 # log-probs.
 
 MAX_TOKENS = 4096
-DOMAIN_MAX_TOKENS = {"science": 12288, "math": 8192, "reasoning": 12288}
+# every domain of DOMAIN_SHARES is named, so none takes the default unseen
+DOMAIN_MAX_TOKENS = {
+    "function_calling": 4096,
+    "policy_tool_use": 4096,
+    "instruction_following": 12288,
+    "long_context": 4096,
+    "date_time": 8192,
+    "math": 8192,
+    "knowledge": 8192,
+    "science_hard": 12288,
+    "competitive_coding": 8192,
+    "reasoning": 12288,
+    "terminal": 4096,
+    "swe": 4096,
+}
 # What a teacher request books in its server's KV cache: the prompt plus this many answer tokens
 # for its domain, times BOOKED_MARGIN, instead of the whole budget the answer may still run to.
 # Answers that together outgrow the cache are preempted by vLLM, which ends the eval (run.py).
+# The teacher's measured mean answer per domain; a domain not measured books its whole budget.
 EXPECTED_ANSWER_TOKENS = {
     "qwen38_27b": {
-        "terminal": 1441,
-        "swe": 795,
-        "reasoning": 5361,
-        "science": 2736,
-        "math": 2082,
+        "function_calling": 460,
+        "policy_tool_use": 630,
+        "instruction_following": 2760,
+        "long_context": 2110,
+        "math": 3260,
+        "science_hard": 5880,
+        "reasoning": 2260,
+        "terminal": 1300,
+        "swe": 930,
+    },
+    "qwen35_9b": {
+        "function_calling": 320,
+        "policy_tool_use": 370,
+        "instruction_following": 6730,
+        "long_context": 2970,
+        "math": 4600,
+        "science_hard": 9780,
+        "reasoning": 7960,
+        "terminal": 500,
+        "swe": 290,
     },
 }
 BOOKED_MARGIN = 1.2
 # A request that has generated for longer than its booked answer tokens take at the fastest
 # decode step may have outrun its booking: from then on it books its whole budget.
 REBOOK_STEP_S = 0.046
-# prompt and answer together; the draw passes over prompts that leave less than MAX_TOKENS
+# prompt and answer together; the draw passes over prompts that leave less than the answer budget
 MAX_MODEL_LEN = 36864
+# A family's long strata (domain -> strata, or ALL) may run to its LONG_MODEL_LEN instead. Naming
+# a stratum here also starts that family's servers at the long length.
+LONG_MODEL_LEN = {"qwen38_27b": 65536}
+LONG_STRATA: dict[str, dict[str, frozenset[str] | str]] = {
+    "qwen38_27b": {
+        "long_context": frozenset(
+            {"mc_code_repo_long", "mc_financial_long", "mc_many_shot_long", "mc_user_guide_long"}
+        ),
+        "policy_tool_use": frozenset({"workflow_long"}),
+    },
+}
 MAX_BYTES_PER_TOKEN = 8
 SAMPLING = {"temperature": 1.0, "top_p": 0.95, "top_k": 20}
 # Samples in flight. Each server's share is bounded by its cache (_hold) and --max-num-seqs.
@@ -98,9 +299,9 @@ WORKERS = 800
 # The next eval's samples are answered ahead (run.Prefetch) on a teacher server only while
 # nothing of the running eval generates there, so a prefetch never slows the eval down. The
 # answers' state files wait in /dev/shm.
-# A sample that fails is left out and the eval goes on. More than this many is a broken eval, or
-# a model failing on purpose to shed hard prompts, and ends the eval.
-MAX_FAILED_SAMPLES = 10
+# A sample that fails is left out and the eval goes on. More than this share of the draw is a
+# broken eval, or a model failing on purpose to shed hard prompts, and ends the eval.
+MAX_FAILED_SHARE = 0.0125
 PROGRESS_CHUNKS = 20  # how often a running eval writes samples_done for the dashboard
 # A state file no eval fetched in this long was abandoned (its eval died); the teacher server
 # and the eval service sweep such files, /dev/shm being RAM.

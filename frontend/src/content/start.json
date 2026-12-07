@@ -1,37 +1,40 @@
 {
   "hero": {
     "eyebrow": "Bittensor · Subnet 97",
-    "title": "Qwen3.8-27B,",
-    "titleAccent": "cast in 5.95 GB.",
+    "title": "Big open models,",
+    "titleAccent": "on your own device.",
     "primary": "How to participate",
     "primaryHref": "/dashboard#method",
     "secondary": "Get the model",
-    "lede": "Ingot improves ternary models through open competition, bringing results of small, quantized models as close to their full versions as possible.",
-    "detail": "Join the competition to improve the model and earn rewards or get the best version to use on your hardware."
+    "lede": "Qwen models in ternary, kept close to their originals by an open competition."
   },
   "heroRounds": {},
   "ingot": {
-    "aria": "The live round's {n} kings as one bar, oldest first, ending in the BF16 original. Arrow keys move between them, Enter opens one.",
+    "aria": "The live round's {n} kings as one bar of blocks, oldest first; the whole bar is the BF16 original. Arrow keys move between them, Enter opens one.",
     "legend": {
-      "genesis": "Genesis{genesis}",
+      "genesis": "Genesis",
       "king": "Kings",
-      "original": "BF16 original"
+      "original": "Original"
     },
-    "writing": "Writing",
-    "genesisNote": "the round's start · 1 of {all} blocks",
-    "king": "{cells} of {all} blocks",
-    "gain": "{gain} below genesis{genesis}",
+    "writing": "Casting",
+    "genesisNote": "the round's start",
+    "gain": "{gain} lower KL than genesis, on eval samples",
+    "gainOn": "{gain} lower KL than genesis, on {dataset}",
+    "era": "Kings {first}–{last}",
+    "eraOne": "King {first}",
+    "eraNote": "crowned on {was} · {gain} lower KL than genesis on {dataset}",
+    "eraKey": "Kings on {was}",
     "mould": "Next king",
-    "mouldNote": "{margin}% lower KL than {king} takes the crown",
+    "mouldNote": "{margin}% lower KL takes the crown",
     "mouldHref": "/dashboard#method",
     "closed": "Round closed",
-    "closedNote": "{date} · King {king} stayed king to the end",
-    "ariaClosed": "A closed round's {n} kings as one bar, oldest first, ending in the BF16 original. Arrow keys move between them, Enter opens one.",
+    "closedNote": "{date}",
+    "ariaClosed": "A closed round's {n} kings as one bar of blocks, oldest first; the whole bar is the BF16 original. Arrow keys move between them, Enter opens one.",
     "original": "BF16 original",
-    "originalNote": "54.7 GB · {all} of {all} blocks · what every king is read against",
-    "replay": "Replay the scan",
+    "originalNote": "54.7 GB",
+    "replay": "Replay the casting",
     "now": "now",
-    "waiting": "{label} round open since {from}"
+    "waiting": "No king yet: genesis reigns · {margin}% lower KL takes the crown · open since {from}"
   },
   "sections": [
     {
@@ -66,18 +69,6 @@
     }
   ],
   "results": {
-    "q2": {
-      "label": "27B 1.75-bit round · open",
-      "closer": {
-        "label": "Closer than {versus}",
-        "note": "King {king}, same size · KL to the original on 236 held-out agent steps"
-      },
-      "aa": {
-        "label": "AA Intelligence Index",
-        "note": "King {king} · the original scores {teacher} · our estimate",
-        "href": "#benchmarks"
-      }
-    },
     "fp8": {
       "label": "27B 8-bit round · closed",
       "source": "Ingot-V-27B-FP8, the round's final king, against Qwen's own FP8, on the BF16 model's transcripts from six benchmarks.",
@@ -88,6 +79,22 @@
         "value": 13,
         "note": "in next-token predictions against the BF16 original, at the same 30.9 GB as Qwen's FP8",
         "unit": "%"
+      },
+      "family": "qwen38_27b"
+    },
+    "round": {
+      "label": "{label} round · open",
+      "closer": {
+        "label": "Closer than {versus}",
+        "note": "King {king}, same size · KL to the original on 236 held-out agent steps",
+        "noteEstimated": "King {king}, same size · ≈ from King {measured}'s KL to the original on 236 held-out agent steps",
+        "none": "Not measured for {model} yet"
+      },
+      "aa": {
+        "label": "AA Intelligence Index",
+        "note": "King {king} · the original scores {teacher} · our estimate",
+        "href": "#benchmarks",
+        "none": "Not estimated for {model}"
       }
     }
   },
@@ -106,7 +113,8 @@
       "head": "AA Intelligence Index, our estimate",
       "recommended": "recommended",
       "done": "{done}/{total} done"
-    }
+    },
+    "none": "No benchmark suite for {model} yet."
   },
   "tokens": {
     "headline": "Each model reads the original's answer and guesses every next token.",
@@ -133,7 +141,8 @@
     "viewer": "The original's answer",
     "intro": "The end of the original's thinking through its first tool call, each token shaded by the chosen model's KL there. Point at a token to see the original's five likeliest next tokens beside each model's.",
     "exitCode": "exit code {code}",
-    "decoded": "Shown decoded. The model reads this output as JSON, with escapes such as \\u003c for <."
+    "decoded": "Shown decoded. The model reads this output as JSON, with escapes such as \\u003c for <.",
+    "none": "Not measured for {model} yet: the held-out steps were read token by token for Qwen3.8-27B only."
   },
   "cast": {
     "headline": "Miners compete to make it smaller while keeping it close to the original.",
@@ -155,71 +164,83 @@
     "ctaHref": "mailto:ingot@dendrite.holdings",
     "fig": {
       "before": "BF16 · 16 bits per weight",
-      "after": "Ternary · 1.75 bits per weight",
-      "legend": ["+1", "0", "−1", "block scale"],
-      "aria": "Weights at full precision snap, one by one, to −1, 0 or +1 with one shared scale per block, and the file shrinks from 54.66 GB to 5.95 GB."
+      "after": "Ternary · {bits} bits per weight",
+      "legend": [
+        "+1",
+        "0",
+        "−1",
+        "block scale"
+      ],
+      "aria": "Weights at full precision snap, one by one, to −1, 0 or +1 with one shared scale per block, and the file shrinks from {from} GB to {to} GB."
     }
   },
   "devices": {
     "label": "Generation speed",
-    "headline": "One {gb} GB file. About 7 GB of memory with a 16k context.",
+    "headline": "One {gb} file.",
     "unit": "tokens/s",
-    "rows": [
-      {
-        "device": "NVIDIA RTX PRO 6000",
-        "via": "llama.cpp",
-        "low": 137,
-        "high": 145
-      },
-      {
-        "device": "NVIDIA RTX 5070, 12 GB",
-        "via": "llama.cpp",
-        "low": 72.9,
-        "high": 83.8
-      },
-      {
-        "device": "Mac Studio, M3 Ultra",
-        "via": "MLX",
-        "low": 74.9,
-        "high": 74.9
-      },
-      {
-        "device": "NVIDIA RTX 4070 Ti, 12 GB",
-        "via": "llama.cpp",
-        "low": 57.3,
-        "high": 67.6
-      },
-      {
-        "device": "Mac Studio, M3 Ultra",
-        "via": "llama.cpp",
-        "low": 52.8,
-        "high": 59.2
-      },
-      {
-        "device": "NVIDIA RTX 4060 Ti, 16 GB",
-        "via": "llama.cpp",
-        "low": 34.6,
-        "high": 41.0
-      },
-      {
-        "device": "MacBook, M5, 24 GB",
-        "via": "llama.cpp",
-        "low": 14.8,
-        "high": 25.2
-      },
-      {
-        "device": "iPhone",
-        "via": "in progress",
-        "low": null,
-        "high": null
-      }
-    ],
-    "source": "Measured by the Ingot team: King XLII on the RTX 5070, 4070 Ti and 4060 Ti (a short chat through llama-server, 5 runs), King XVI on the rest. llama.cpp is our fork (CUDA or Metal). A range spans the two packings of the same weights, 7.2 and 6.0 GB; on the MacBook its top is speculative decoding with DFlash, which the Mac Studio's MLX number uses too.",
     "run": {
       "label": "Run it",
       "copy": "Copy commands",
-      "copied": "Copied"
-    }
+      "copied": "Copied",
+      "genesis": "Run it · the genesis, until a king is crowned"
+    },
+    "byRound": {
+      "q2": {
+        "memory": "About 7 GB of memory with a 16k context.",
+        "rows": [
+          {
+            "device": "NVIDIA RTX PRO 6000",
+            "via": "llama.cpp",
+            "low": 137,
+            "high": 145
+          },
+          {
+            "device": "NVIDIA RTX 5070, 12 GB",
+            "via": "llama.cpp",
+            "low": 72.9,
+            "high": 83.8
+          },
+          {
+            "device": "Mac Studio, M3 Ultra",
+            "via": "MLX",
+            "low": 74.9,
+            "high": 74.9
+          },
+          {
+            "device": "NVIDIA RTX 4070 Ti, 12 GB",
+            "via": "llama.cpp",
+            "low": 57.3,
+            "high": 67.6
+          },
+          {
+            "device": "Mac Studio, M3 Ultra",
+            "via": "llama.cpp",
+            "low": 52.8,
+            "high": 59.2
+          },
+          {
+            "device": "NVIDIA RTX 4060 Ti, 16 GB",
+            "via": "llama.cpp",
+            "low": 34.6,
+            "high": 41.0
+          },
+          {
+            "device": "MacBook, M5, 24 GB",
+            "via": "llama.cpp",
+            "low": 14.8,
+            "high": 25.2
+          },
+          {
+            "device": "iPhone",
+            "via": "in progress",
+            "low": null,
+            "high": null
+          }
+        ],
+        "source": "Measured by the Ingot team: King XLII on the RTX 5070, 4070 Ti and 4060 Ti (a short chat through llama-server, 5 runs), King XVI on the rest. llama.cpp is our fork (CUDA or Metal). A range spans the two packings of the same weights, 7.2 and 6.0 GB; on the MacBook its top is speculative decoding with DFlash, which the Mac Studio's MLX number uses too."
+      }
+    },
+    "none": "Speeds not measured for {model} yet."
   },
   "rounds": {
     "items": [
@@ -255,5 +276,26 @@
     "kings": "{n} kings",
     "noKing": "no king yet",
     "final": "{n} kings · final king {king}"
+  },
+  "closing": {
+    "title": "What to do next",
+    "genesis": "the genesis",
+    "miner": {
+      "label": "For miners",
+      "title": "Take the crown",
+      "text": "{margin}% lower KL than {king} makes your model the next king, with {share} of the emission for {days} days.",
+      "loading": "A lower KL than the king's, by the margin, makes your model the next king."
+    },
+    "user": {
+      "label": "For everyone else",
+      "title": "Run the model",
+      "text": "One {gb} file on Hugging Face.",
+      "loading": "One file on Hugging Face."
+    }
+  },
+  "switch": {
+    "label": "Competition",
+    "dashboard": "Dashboard",
+    "dashboardTitle": "Open the {label} competition on the dashboard"
   }
 }

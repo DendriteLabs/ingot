@@ -35,13 +35,6 @@
 .hero-lede .link {
   font-weight: 400;
 }
-.hero-detail {
-  max-width: 460px;
-  margin-top: 14px;
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--muted);
-}
 .hero-ingot {
   margin-top: 28px;
 }
@@ -57,4 +50,250 @@
   .ingot-key .ingot-hint {
     flex-basis: 100%;
   }
+}
+
+/* the open competitions under the hero's words, and the page's switch: a card each, its gain the one large number
+   and one line beside it. The picked card has the brass rule and the full contrast; the others stand back. Two or
+   three share the row; from four on each keeps a readable width and the row scrolls, a card at a time */
+.round-pick {
+  margin-top: var(--s-7);
+}
+.round-pick-names {
+  display: none;
+}
+.open-rounds {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--s-3);
+}
+.open-rounds.n4 {
+  grid-auto-columns: minmax(280px, 1fr);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.open-rounds.n4 .open-round {
+  scroll-snap-align: start;
+}
+.open-round {
+  position: relative;
+  min-width: 0;
+  min-height: 112px;
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  box-shadow: inset 0 1px 0 var(--line);
+}
+.open-round.on {
+  background: var(--panel);
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+.open-round:not(.on):hover {
+  background: var(--panel);
+}
+/* the whole card picks; the dashboard link lies over its corner */
+.open-round-pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  width: 100%;
+  height: 100%;
+  padding: var(--s-4) var(--s-5) 18px;
+  text-align: left;
+  color: inherit;
+}
+.open-round-pick:focus-visible {
+  outline-offset: -3px;
+}
+.open-round-name {
+  grid-column: 1 / -1;
+  /* room for the dashboard link beside it */
+  padding-right: 112px;
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.open-round.on .open-round-name {
+  color: var(--fg);
+}
+.open-round-dash {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: var(--hit);
+  padding: 0 var(--s-5) 0 var(--s-3);
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.open-round-dash:hover {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.open-round-gain {
+  font-size: var(--t-figure);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.open-round-line {
+  display: grid;
+  gap: 2px;
+  font-size: var(--t-body);
+  line-height: 1.3;
+  color: var(--fg);
+}
+/* a card not picked: the same words, quieter */
+.open-round:not(.on) .open-round-gain,
+.open-round:not(.on) .open-round-line {
+  color: var(--fg-2);
+}
+.open-round-line small {
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+/* three or more in the row: the number over its line, so the words keep their width */
+.open-rounds.n3 .open-round-pick,
+.open-rounds.n4 .open-round-pick {
+  grid-template-columns: minmax(0, 1fr);
+}
+.open-round.waiting {
+  display: block;
+  box-shadow: none;
+  background: linear-gradient(90deg, var(--grid), transparent, var(--grid));
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .open-round.waiting {
+    animation: none;
+  }
+}
+/* which competition the bar under the cards is */
+.hero-ingot-name {
+  margin-bottom: var(--s-2);
+  color: var(--muted);
+}
+/* a bar switched to fades in, cast */
+.king-ingot.settled {
+  animation: ingot-in 0.28s ease-out;
+}
+@keyframes ingot-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .king-ingot.settled {
+    animation: none;
+  }
+}
+/* the hero's switch on a phone: the models' names in one segmented row */
+.round-switch {
+  min-width: 0;
+}
+.round-switch .seg button {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .round-pick {
+    margin-top: var(--s-6);
+  }
+  /* a phone: the names in one row, the picked competition's card alone under it */
+  .round-pick-names {
+    display: block;
+    margin-bottom: var(--s-2);
+  }
+  .round-pick-names .seg {
+    display: flex;
+  }
+  .round-pick-names .seg button {
+    flex: 1 0 auto;
+  }
+  .open-rounds,
+  .open-rounds.n4 {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    overflow: visible;
+  }
+  .open-round:not(.on):not(.waiting) {
+    display: none;
+  }
+  .open-round {
+    min-height: 96px;
+  }
+  .open-round-pick,
+  .open-rounds.n3 .open-round-pick,
+  .open-rounds.n4 .open-round-pick {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: var(--s-4);
+  }
+  .open-round-dash {
+    padding-right: var(--s-4);
+  }
+  .open-round-gain {
+    font-size: 36px;
+  }
+}
+
+/* where the page ends: the two ways on, the miner's first and marked */
+.closing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin-top: var(--s-9);
+}
+.closing-way {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--s-2);
+  padding: var(--s-6);
+  background: var(--panel);
+}
+.closing-way:first-of-type {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+.closing-way h3 {
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+.closing-way p:not(.label) {
+  max-width: 46ch;
+  color: var(--fg-2);
+}
+.closing-way .btn {
+  margin-top: var(--s-4);
+}
+@media (max-width: 760px) {
+  .closing {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: var(--s-8);
+  }
+  .closing-way {
+    padding: var(--s-5);
+  }
+  .closing-way h3 {
+    font-size: 28px;
+  }
+}
+/* a competition still on its genesis has words where the figure will be */
+.open-round-gain.none {
+  font-size: var(--t-value);
+  letter-spacing: -0.02em;
+  color: var(--fg-2);
 }

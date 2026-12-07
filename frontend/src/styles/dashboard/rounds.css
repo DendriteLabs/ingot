@@ -1,85 +1,194 @@
-/* The open competitions as tabs over the dashboard: each a box like the stats, the one shown marked in brass. */
-.round-tabs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 10px;
-  margin-top: 32px;
+/* The dashboard's head: the open competitions as tabs, the picked one's three figures in the panel they open. */
+.round-head {
+  margin-top: var(--s-6);
 }
-/* the first section follows the tabs as closely as it would follow the page's top */
-.round-tabs + .sec {
-  padding-top: 40px;
+/* the first section follows the head as closely as it would follow the page's top */
+.round-head + .sec {
+  padding-top: var(--s-7);
+}
+.round-tabs {
+  display: flex;
+  gap: var(--s-1);
 }
 .round-tab {
+  flex: 0 1 280px;
   display: grid;
-  gap: 6px;
+  align-content: center;
+  gap: var(--s-1);
   min-width: 0;
-  padding: 14px 16px 14px;
-  background: none;
-  border: 1px dashed var(--line);
+  min-height: 64px;
+  padding: var(--s-3) var(--s-4);
   color: var(--muted);
-  text-decoration: none;
 }
 .round-tab:hover {
-  border-style: solid;
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
   color: var(--fg);
 }
+/* the picked tab is one surface with its panel, marked in brass along the top */
 .round-tab.on {
   background: var(--panel);
-  border-style: solid;
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 3px 0 var(--accent);
   color: var(--fg);
 }
 .round-tab-name {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s-2);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--t-label);
   /* a tight line, so the mark centres on the capitals rather than on room left for descenders */
   line-height: 1;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.round-tab-king {
-  font-size: 24px;
+.round-tab-line {
+  font-size: var(--t-small);
+  line-height: 1.3;
+}
+.round-tab.on .round-tab-line {
+  font-weight: 500;
+}
+.round-tab-line .num {
+  font-size: 13px;
+}
+
+/* the king to beat, how far it has come and what takes its crown: three figures, the middle one the page's number */
+.beat {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-2) var(--s-7);
+  margin: 0;
+  padding: var(--s-5);
+  background: var(--panel);
+}
+.beat.alone {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+/* label, value and note share their rows across the three, however a label wraps */
+.beat > div {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.beat dt {
+  align-self: end;
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.beat dd {
+  margin: 0;
+}
+.beat-name,
+.beat-need,
+.beat-gain {
+  /* one line box for the three, so the notes under them stand on one line */
+  height: 46px;
+  display: flex;
+  align-items: flex-end;
+  font-size: var(--t-value);
   font-weight: 300;
-  line-height: 1.15;
+  line-height: 1.1;
   letter-spacing: -0.02em;
 }
-.round-tab.on .round-tab-king {
+.beat-name a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.beat-name a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+.beat-gain {
+  font-size: var(--t-figure);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
-.round-tab-line {
-  font-size: 13px;
+.beat-meta {
+  font-size: var(--t-small);
   color: var(--muted);
 }
-.round-tab-rules {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding-top: 8px;
-  border-top: 1px dotted var(--line);
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--muted);
+/* before the feed: the same shapes, empty */
+.round-tab.waiting,
+.beat.waiting {
+  background: linear-gradient(90deg, var(--grid), transparent, var(--grid));
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
 }
-@media (max-width: 600px) {
-  .round-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-top: 32px;
+.beat.waiting {
+  height: 142px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .round-tab.waiting,
+  .beat.waiting {
+    animation: none;
   }
-  .round-tabs + .sec {
-    padding-top: 40px;
-  }
+}
+@media (max-width: 760px) {
   .round-tab {
-    padding: 14px 14px 16px;
+    flex: 1 1 0;
   }
-  .round-tab-king {
-    font-size: 22px;
+  .beat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-2) var(--s-4);
+    padding: var(--s-4);
   }
-  .round-tab-rules {
-    display: grid;
+  .beat > div:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: var(--s-4);
   }
+  .beat-name,
+  .beat-need {
+    height: 38px;
+    font-size: 24px;
+  }
+  .beat-gain {
+    height: 38px;
+    font-size: 36px;
+  }
+  .beat.waiting {
+    height: 230px;
+  }
+}
+
+
+/* a line over the dashboard about a change miners should know of; it can be closed */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  border-left: 2px solid var(--accent);
+  background: var(--panel);
+  font-size: var(--t-small);
+  color: var(--fg-2);
+}
+.notice p {
+  flex: 1;
+  margin: 0;
+}
+.notice-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  margin: -6px 0;
+  color: var(--muted);
+}
+.notice-close:hover {
+  color: var(--fg);
+}
+.notice + .round-head {
+  margin-top: var(--s-4);
 }

@@ -125,7 +125,7 @@ def mlx_once(
         " AND mlx_attempts < %s ORDER BY id",
         (config.MAX_ATTEMPTS,),
     ).fetchall()
-    king = next((r for r in rows if spec.pair(r["family"], r["quant"]).format == "gguf"), None)
+    king = next((r for r in rows if has_mlx(spec, r["family"], r["quant"])), None)
     if king is None:
         return False
     try:
@@ -208,6 +208,10 @@ def ternary_changes(model_dir: Path, pair: Quant) -> tuple[int, int] | None:
     return changed, total
 
 
+def has_mlx(spec: ChainSpec, family: str, quant: str) -> bool:
+    return spec.pair(family, quant).format == "gguf" and family in mlx.TEMPLATES
+
+
 def mlx_pack(
     model_dir: Path, tmp: Path, title: str, family: str, *, snapshot: Snapshot = models.snapshot
 ) -> Path | None:
@@ -241,7 +245,7 @@ def sweep(conn: db.Conn, s: Settings, spec: ChainSpec, matches: Matches) -> None
         marker = s.model_cache_dir / f"{digest}.verified"
         if digest in newest or not marker.exists():
             continue
-        if spec.pair(r["family"], r["quant"]).format == "gguf" and not r["hf_repo_mlx"]:
+        if has_mlx(spec, r["family"], r["quant"]) and not r["hf_repo_mlx"]:
             log.warning("king {} kept: its MLX pack is not mirrored yet", digest)
             continue
         if s.verify_mirror_before_delete:
@@ -519,6 +523,7 @@ def _gguf_card(
         if pair.upstream and codes and codes[0] == 0
         else "its weights the miner's"
     )
+    run = " ".join(["-ngl 99 -fa on --jinja", config.SERVE_FLAGS.get(pair.family, "")]).rstrip()
     text = (
         "\n## Running it\n\n"
         f"`{gguf}` is a gguf with the layout, tokenizer and Hadamard rotation of "
@@ -529,7 +534,7 @@ def _gguf_card(
         "```\n"
         f"git clone {fork} && cd llama.cpp && git checkout {LLAMA_CPP_COMMIT}\n"
         "cmake -B build -DGGML_CUDA=ON && cmake --build build -j\n"
-        f"build/bin/llama-server -m {gguf} -ngl 99 -fa on --jinja\n"
+        f"build/bin/llama-server -m {gguf} {run}\n"
         "```\n"
     )
     if ptq1:
@@ -551,7 +556,7 @@ def _gguf_card(
             "```\n"
             f"hf download {vrepo} {first} --revision {vrev}"
             " --local-dir .\n"
-            f"build/bin/llama-server -m {gguf} --mmproj {first} -ngl 99 -fa on --jinja\n"
+            f"build/bin/llama-server -m {gguf} --mmproj {first} {run}\n"
             "```\n"
         )
     return text

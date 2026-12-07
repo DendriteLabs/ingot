@@ -4,15 +4,14 @@ import start from "../../content/start.json";
 import { useCanvas } from "../../hooks/useCanvas";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { BLOCK, ternary, weights } from "../../lib/quant";
+import { fill } from "../../lib/text";
 import { colors } from "../../lib/theme";
+import type { Quant } from "../../types/feed";
 import { paintQuant } from "./paintQuant";
 
 // the steps of one loop, in ms
 const STEPS = { precise: 1400, scan: 3400, shrink: 1500, hold: 2400, fade: 500 };
 const LOOP = Object.values(STEPS).reduce((a, b) => a + b, 0);
-const FROM_GB = model.sizes[0].gb;
-const TO_GB = model.sizes.at(-1)!.gb;
-const SHRUNK = Math.sqrt(TO_GB / FROM_GB);
 const fig = start.cast.fig;
 
 const ease = (x: number) => {
@@ -21,7 +20,8 @@ const ease = (x: number) => {
 };
 
 // one loop as numbers: how far the scan has gone, how small the layer is, how visible
-function frameAt(e: number, cols: number) {
+function frameAt(e: number, cols: number, FROM_GB: number, TO_GB: number) {
+  const SHRUNK = Math.sqrt(TO_GB / FROM_GB);
   const shrinkFrom = STEPS.precise + STEPS.scan;
   const fadeFrom = LOOP - STEPS.fade;
   const scan = Math.min(1, Math.max(0, (e - STEPS.precise) / STEPS.scan)) * (cols + 3);
@@ -36,8 +36,13 @@ const gridFor = (width: number) => {
   return { cell, cols: Math.max(BLOCK, Math.floor((width - 24) / cell / BLOCK) * BLOCK), rows: width < 520 ? 9 : 11 };
 };
 
-// full-precision weights snap to −1, 0 or +1, a block at a time, and the file shrinks with them
-export function QuantCast() {
+// full-precision weights snap to −1, 0 or +1, a block at a time, and the file shrinks with them: from the picked
+// competition's original to its ternary file
+export function QuantCast({ round }: { round: Quant }) {
+  const spec = model.rounds[round] as { gb?: number; originalGb?: number; bits?: string };
+  const after = fill(fig.after, { bits: (spec.bits ?? "1.75-bit").replace(/-bit$/, "") });
+  const FROM_GB = spec.originalGb ?? model.sizes[0].gb;
+  const TO_GB = spec.gb ?? model.sizes.at(-1)!.gb;
   const still = useReducedMotion();
   const phase = useRef<HTMLSpanElement>(null);
   const size = useRef<HTMLSpanElement>(null);
@@ -58,21 +63,21 @@ export function QuantCast() {
     onShow: () => {
       layer.current.t0 = performance.now();
     },
-    draw: ({ ctx, w, h, now }) => {
+    draw: ({ ctx, w, h, dpr, now }) => {
       const { w: wts, t, cell, t0 } = layer.current;
       const cols = wts[0]?.length ?? 0;
-      const f = still ? { scan: cols + 3, scale: 1, alpha: 1, gb: TO_GB } : frameAt((now - t0) % LOOP, cols);
+      const f = still ? { scan: cols + 3, scale: 1, alpha: 1, gb: TO_GB } : frameAt((now - t0) % LOOP, cols, FROM_GB, TO_GB);
       const c = colors();
       const ink = { pos: c.accent, neg: c.fg, zero: c.muted, rule: c.lineStrong };
-      paintQuant(ctx, { w: wts, t, scan: f.scan, scale: f.scale, time: still ? 0 : now, alpha: f.alpha }, ink, w, h, cell);
-      if (phase.current) phase.current.textContent = f.scan > cols ? fig.after : fig.before;
+      paintQuant(ctx, { w: wts, t, scan: f.scan, scale: f.scale, time: still ? 0 : now, alpha: f.alpha }, ink, w, h, cell, dpr);
+      if (phase.current) phase.current.textContent = f.scan > cols ? after : fig.before;
       if (size.current) size.current.textContent = `${f.gb.toFixed(2)} GB`;
       return !still;
     },
   });
 
   return (
-    <figure className="quant" aria-label={fig.aria}>
+    <figure className="quant" aria-label={fill(fig.aria, { from: FROM_GB, to: TO_GB })}>
       <div className="quant-head">
         <span className="label" ref={phase}>
           {fig.before}

@@ -7,11 +7,12 @@ import struct
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from common.gguf import read_header
 from common.gguf.reader import STRING, U32
-from common.gguf.types import BF16, F32, PQ2_0, Q8_0
+from common.gguf.types import BF16, F32, PQ2_0, PT3_0, Q8_0
 from model_validation import gguf_checks
 from tests.test_gguf import _kv, write_gguf
 
@@ -76,6 +77,29 @@ def test_tensors(genesis):
     assert "shape" in str(check({**want, "b.weight": [PQ2_0, [256, 1]]}, want))
     assert "missing" in str(check({"a.weight": want["a.weight"]}, want))
     assert "does not have" in str(check({**want, "c.weight": [F32, [1]]}, want))
+    only_where = "PT3_0 is allowed only where genesis stores PT3_0"
+    assert only_where in str(check({**want, "b.weight": [PT3_0, [128, 2]]}, want))
+    table = {"t.weight": [PT3_0, [128, 4]]}
+    assert check({"t.weight": [PT3_0, [128, 4]]}, table) is None
+    assert check({"t.weight": [PQ2_0, [128, 4]]}, table) is None
+
+
+@pytest.mark.parametrize(
+    ("scale", "reason"),
+    [
+        (2000.0, None),
+        (3000.0, "t.weight: a weight of 11006.8 in size, at most 10000"),
+        (float("inf"), "t.weight: a scale is NaN or infinite"),
+    ],
+)
+def test_pt3_0_scales_are_bounded_by_its_largest_code(tmp_path, scale, reason):
+    block = np.float16(scale).tobytes() + bytes(48)
+    path = write_gguf(
+        tmp_path / "t.gguf",
+        tensors=[("t.weight", PT3_0, (128, 1), 0)],
+        data=block + b"\0" * (-len(block) % 32),
+    )
+    assert gguf_checks.check_values(path, read_header(path)) == reason
 
 
 BIG = "a weight of {} in size, at most 10000"

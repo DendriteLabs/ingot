@@ -101,12 +101,13 @@ export function BenchDots({
         const noisy = r.delta != null && r.error != null && Math.abs(r.delta) < r.error;
         const tone = r.delta == null ? "" : noisy ? " noisy" : r.delta > 0 ? " up" : r.delta < 0 ? " down" : "";
         return (
-          <div key={r.name} className="dots-row" role="row">
+          <div key={r.name} className={r.unrun ? "dots-row unrun" : "dots-row"} role="row">
             <div role="rowheader">
               <div className="name">{r.name}</div>
               <div className="kind">
                 {r.kind}
-                {r.error != null ? ` · ±${r.error.toFixed(2)} pp` : ""}
+                {r.when === "milestone" ? " · at milestone kings" : ""}
+                {r.unrun ? " · not run yet" : r.error != null ? ` · ±${r.error.toFixed(2)} pp` : ""}
               </div>
             </div>
             <Track r={r} models={models} />

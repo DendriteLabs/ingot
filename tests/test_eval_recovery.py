@@ -41,14 +41,14 @@ class Scripted(_Evaluation):
 
 
 def test_failed_samples_are_left_out_up_to_the_cap(monkeypatch):
-    monkeypatch.setattr(config, "MAX_FAILED_SAMPLES", 1)
+    monkeypatch.setattr(config, "MAX_FAILED_SHARE", 0.2)  # one of the five
     no_room = ValueError("a 58416-token prompt leaves no room")
     assert Scripted([OK, no_room, OK, OK, OK]).run(SAMPLES) == [OK] * 4
 
     with pytest.raises(RuntimeError, match="2 samples failed"):
         Scripted([OK, no_room, RuntimeError("500 from vLLM"), OK, OK]).run(SAMPLES)
 
-    monkeypatch.setattr(config, "MAX_FAILED_SAMPLES", 10)
+    monkeypatch.setattr(config, "MAX_FAILED_SHARE", 1.0)
     with pytest.raises(RuntimeError, match="no sample was scored"):
         Scripted([no_room] * 5).run(SAMPLES)
 

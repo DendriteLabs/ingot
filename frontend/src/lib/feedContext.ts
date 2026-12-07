@@ -8,8 +8,8 @@ export interface Feed {
   bench: Polled<BenchFeed>;
   noise: Polled<Record<string, number>>;
   downloads: Polled<Downloads>;
-  ladder: Polled<KlLadder>;
-  ladder9b: Polled<KlLadder>;
+  // the distance lines by round key, for the rounds that have one
+  ladders: Polled<Record<string, KlLadder>>;
 }
 
 export const FeedContext = createContext<Feed | null>(null);

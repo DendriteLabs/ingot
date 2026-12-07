@@ -5,7 +5,7 @@ import { useFeed } from "../../hooks/useFeed";
 import { useKingRows } from "../../hooks/useKingRows";
 import { useNow } from "../../hooks/useNow";
 import { day, hubUrl, pct, stamp } from "../../lib/format";
-import { genesisTag, numeral } from "../../lib/kings";
+import { baselineOf, numeral } from "../../lib/kings";
 import { calendarDays, evaluatedIn, type ClosedRound } from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import { LineageChart } from "../charts/LineageChart";
@@ -28,7 +28,7 @@ export function ArchiveRound({ closed }: { closed: ClosedRound }) {
   const { state } = useFeed();
   const feed = state.data!;
   const q = closed.quant;
-  const { kings, rows, king } = useKingRows(q);
+  const { kings, rows, king, chapters, standing } = useKingRows(q);
   const recap = RECAPS[q];
   const first = kings[0];
 
@@ -53,7 +53,7 @@ export function ArchiveRound({ closed }: { closed: ClosedRound }) {
             ]
           : []),
         { label: a.stats.count, value: rows.length, note: fill(a.stats.countNote, { n: evaluatedIn(feed.kings, feed.losers, q) }) },
-        { label: fill(a.stats.gain, { genesis: genesisTag(q) }), value: pct(king.gain), note: page.gain.note },
+        { label: fill(a.stats.gain, { genesis: baselineOf(q) }), value: pct(standing?.gain ?? king.gain), note: page.gain.note },
         ...(recap?.main
           ? [
               {
@@ -92,10 +92,10 @@ export function ArchiveRound({ closed }: { closed: ClosedRound }) {
         }
       />
       <Section id="bar" meta={meta("bar")}>
-        <KingIngot kings={feed.kings} margin={0} round={q} />
+        <KingIngot kings={feed.kings} margin={0} round={q} datasets={feed.datasets} />
       </Section>
       <Section id="lineage-sec" meta={meta("lineage-sec")}>
-        <LineageChart kings={kings} losers={feed.losers} now={now} open={false} />
+        <LineageChart kings={kings} losers={feed.losers} now={now} open={false} chapters={chapters} />
       </Section>
       <Section id="kings-sec" meta={meta("kings-sec")}>
         <KingsTable
@@ -106,6 +106,7 @@ export function ArchiveRound({ closed }: { closed: ClosedRound }) {
           crown={a.final}
           recommended={null}
           versus={model.rounds[q].versus}
+          chapters={chapters}
           top={Math.max(1, ...rows.map((r) => r.gain))}
         />
       </Section>

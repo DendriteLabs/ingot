@@ -83,3 +83,40 @@
     font-size: 20px;
   }
 }
+
+/* the mark in a section's top right corner: shown on the start page only, where the corners are empty; out of the
+   flow, so it moves nothing, and gone where the column is too narrow to leave it room */
+.sec-label {
+  position: relative;
+}
+.sec-mark {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+  fill: color-mix(in srgb, var(--fg) 13%, var(--bg));
+  pointer-events: none;
+}
+@media (min-width: 761px) {
+  .start .sec-mark {
+    display: block;
+  }
+}
+
+/* which competition a section shows, under its name; and a section with nothing measured for that one */
+.sec-tag {
+  color: var(--muted);
+}
+.sec-none {
+  padding: var(--s-5);
+  background: var(--panel);
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+.headline + .sec-none,
+.sec-none + .run {
+  margin-top: var(--s-5);
+}
+.sec-label + .sec-none {
+  margin-top: var(--s-5);
+}

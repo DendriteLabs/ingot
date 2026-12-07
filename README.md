@@ -1,8 +1,8 @@
 # Ingot
 
 A Bittensor subnet where miners quantize a fixed teacher model and the validator crowns the
-copy that stays closest to it. Kings are published; the two newest kings of each open
-competition earn a quarter of the emission each.
+copy that stays closest to it. Kings are published; the newest king of each of the three open
+competitions earns a third of the emission.
 
 - `llms.txt` — how the network works and how to mine.
 - `AGENTS.md` — how the code is organised and how we work on it.
@@ -25,7 +25,7 @@ quantization; a model digest is unique only among submissions that have not fail
 ## Eval box (8 GPUs)
 
 ```bash
-bash scripts/setup_eval_box.sh                # .venv with vLLM 0.31.0; never `uv sync` here
+bash scripts/setup_eval_box.sh                # .venv with vLLM main at VLLM_COMMIT (Qwen4); never `uv sync` here
 bash scripts/build_llama.sh                   # llama-prism with CUDA, and llama-states (q2 reads)
 .venv/bin/python scripts/eval_smoke.py --family qwen35_9b --quant q2   # teacher vs genesis
 .venv/bin/python scripts/eval_smoke.py --family qwen35_9b --quant q2 --king DIR --challenger DIR

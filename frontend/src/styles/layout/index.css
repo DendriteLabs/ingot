@@ -80,7 +80,7 @@ main {
     overflow-x: auto;
   }
   .index a {
-    padding: 10px 10px 8px;
+    padding: 12px 10px 10px;
     border-left: 0;
     border-bottom: 2px solid transparent;
     white-space: nowrap;
