@@ -29,7 +29,7 @@ is that competition's genesis.
 
 | | |
 | --- | --- |
-| q2 runtime | the Dendrite llama.cpp fork (`DendriteLabs/llama.cpp`, PrismML's fork plus our changes, among them `qwen4exp` and PT3_0) at `[commit]` (its `dendrite` branch), the `llama-prism` submodule |
+| q2 runtime | the Dendrite llama.cpp fork (`DendriteLabs/llama.cpp`, PrismML's fork plus our changes, among them `qwen4exp` and PT3_0) at `61c84bc9a` (its `dendrite` branch), the `llama-prism` submodule |
 | Closed | `qwen38_27b:fp8`, genesis `dendriteholdings/Ingot-genesis-27B-FP8` (rules kept below) |
 | Source of truth | `chain.toml` in this repo |
 
@@ -201,7 +201,9 @@ order their `r2ready` commitments were verified, whichever competition they are 
 judged against its own competition's teacher and king.
 
 The evaluation dataset is the same for every competition: the Hugging Face Parquet dataset named
-in `chain.toml` `[dataset]`, its files `data/<split>-*.parquet`, plus `[dataset.extra]` when set:
+in `chain.toml` `[dataset]` at the revision pinned there (today
+[`dendriteholdings/ingot_dataset`](https://huggingface.co/datasets/dendriteholdings/ingot_dataset),
+dataset v8), its files `data/<split>-*.parquet`, plus `[dataset.extra]` when set:
 public Terminal-Bench-Science leaderboard runs that may be used but not redistributed, which every
 validator converts into terminal rows itself before drawing (`eval_service/dataset.py`,
 `common/agent_traces.py`); each eval records the revision of both it used. A row's `line` column,
@@ -288,7 +290,8 @@ per teacher and domain (`EXPECTED_ANSWER_TOKENS`); a domain not measured yet, an
 the 35B teacher, books its whole budget from the start. The
 box holds one teacher at a time: when the next submission in the queue is of another family,
 the teacher's servers are stopped and that family's teacher is loaded before that eval starts. An
-eval of 800 samples takes about 45 minutes for the 27B. The
+eval of 800 samples takes about 45 minutes for the 27B; the 9B's 1,760 and the 35B's 800 are
+not timed on this dataset yet. The
 fork is built on the box (`scripts/build_llama.sh`) with CUDA 13.0 and GCC 13.3, its kernels for
 `sm_120a` only: a q2 model is read with the fork's PQ2_0 CUDA kernels as they compile for
 Blackwell.
@@ -305,7 +308,8 @@ vLLM teacher: the engine difference is far below the margins. The 35B has no `ou
 last hidden state comes out of the hyper-connection mixer already normalized, so its head is
 `output.weight` alone, and the teacher's is its `lm_head` alone.
 
-**fp8** models read it in vLLM 0.31.0, one server per GPU: `--language-model-only
+**fp8** models read it in the vLLM build `scripts/setup_eval_box.sh` pins (0.35.0rc1 today, the
+teacher's too), one server per GPU: `--language-model-only
 --max-model-len 36864 --max-num-batched-tokens 36864 --no-enable-chunked-prefill
 --no-enable-prefix-caching --mamba-ssm-cache-dtype float32 --gdn-prefill-backend triton`, plus a
 logits processor that forces the teacher's tokens and hidden-state extraction at `LAYERS`
