@@ -29,7 +29,7 @@ is that competition's genesis.
 
 | | |
 | --- | --- |
-| q2 runtime | the Dendrite llama.cpp fork (`DendriteLabs/llama.cpp`, PrismML's fork plus our changes, among them `qwen4exp` and PT3_0) at `61c84bc9a` (its `dendrite` branch), the `llama-prism` submodule |
+| q2 runtime | the Dendrite llama.cpp fork (`DendriteLabs/llama.cpp`, PrismML's fork plus our changes, among them `qwen4exp` and PT3_0) at `40e201887` (its `dendrite` branch), the `llama-prism` submodule |
 | Closed | `qwen38_27b:fp8`, genesis `dendriteholdings/Ingot-genesis-27B-FP8` (rules kept below) |
 | Source of truth | `chain.toml` in this repo |
 

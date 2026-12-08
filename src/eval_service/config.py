@@ -1,7 +1,7 @@
 # The commit of the Dendrite llama.cpp fork (DendriteLabs/llama.cpp, PrismML's fork plus our
 # changes) that runs q2 (gguf) models: llama-prism is checked out here, so a bump moves both
 # together.
-LLAMA_CPP_COMMIT = "61c84bc9aed0f84a59abdedf13bc964fef36b22b"
+LLAMA_CPP_COMMIT = "40e2018879d328e41cb0695ecaa862755172612c"
 # A gguf model reads the teacher's answer in llama-states (scripts/build_llama.sh builds both),
 # LLAMA_PER_GPU processes per GPU, each one request at a time, in passes of LLAMA_BATCH tokens.
 LLAMA_STATES = "build/llama_states/llama-states"
