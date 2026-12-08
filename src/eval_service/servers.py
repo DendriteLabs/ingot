@@ -529,12 +529,8 @@ class LlamaServer:
             os.killpg(self.process.pid, signal.SIGKILL)
 
 
-def llama_per_gpu(model_dir: Path) -> int:
-    from common.gguf import read_header
-
-    (path,) = model_dir.glob("*.gguf")
-    arch = read_header(path).kv["general.architecture"].value
-    return config.LLAMA_PER_GPU_BY_ARCH.get(arch, config.LLAMA_PER_GPU)
+def llama_per_gpu(family: str) -> int:
+    return config.LLAMA_PER_GPU_BY_FAMILY.get(family, config.LLAMA_PER_GPU)
 
 
 class LlamaGroup:
@@ -548,12 +544,13 @@ class LlamaGroup:
         layers: tuple[int, ...],
         role: str = "model",
         model_len: int = config.MAX_MODEL_LEN,
+        family: str = "",
     ) -> None:
         self.model_dir, self.role, self.model_len = model_dir, role, model_len
         self.servers = [
             LlamaServer(model_dir, gpu, layers, k, model_len)
             for gpu in gpus
-            for k in range(settings().llama_per_gpu or llama_per_gpu(model_dir))
+            for k in range(settings().llama_per_gpu or llama_per_gpu(family))
         ]
         self.waiting = [0] * len(self.servers)
         self.cv = threading.Condition()
@@ -799,7 +796,10 @@ def final_layers(teacher_dir: Path) -> tuple[int, ...]:
 
 
 def serve(
-    models: dict[str, Path], layers: tuple[int, ...], model_len: int = config.MAX_MODEL_LEN
+    models: dict[str, Path],
+    layers: tuple[int, ...],
+    model_len: int = config.MAX_MODEL_LEN,
+    family: str = "",
 ) -> dict[str, Groups]:
     """Groups serving `models` (role → model dir) for requests up to `model_len` tokens, healthy.
     A role whose model or length changed or whose server died is restarted; the others keep
@@ -839,7 +839,7 @@ def serve(
             clear(gpus)
             log.info("starting the {} on GPUs {}: {}", role, gpus, model_dir)
             if any(model_dir.glob("*.gguf")) and not GGUF_VLLM:
-                _groups[role] = LlamaGroup(model_dir, gpus, layers, role, model_len)
+                _groups[role] = LlamaGroup(model_dir, gpus, layers, role, model_len, family)
             else:
                 share = config.MEMORY_SHARE[role]
                 _groups[role] = Group(model_dir, gpus, share, layers, role, model_len)

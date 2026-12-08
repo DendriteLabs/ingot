@@ -161,16 +161,17 @@ def test_gguf_head_of_a_mixer_model_skips_the_norm(tmp_path):
     np.testing.assert_allclose(head.logprobs(torch.from_numpy(h)).numpy(), want, atol=1e-5)
 
 
-def test_llama_states_per_gpu_follows_the_architecture(tmp_path):
+def test_llama_states_per_gpu_follows_the_competition():
     from eval_service import config
     from eval_service.servers import llama_per_gpu
 
-    for arch, want in (("qwen35", config.LLAMA_PER_GPU), ("qwen4exp", 4)):
-        model_dir = tmp_path / arch
-        model_dir.mkdir()
-        kv = [_kv("general.architecture", STRING, arch)]
-        write(model_dir / "m.gguf", kv, [("w", F32, (4,), np.zeros(4, np.float32).tobytes())])
-        assert llama_per_gpu(model_dir) == want
+    for family, want in (
+        ("qwen38_27b", 5),
+        ("qwen4_35b", 5),
+        ("qwen35_9b", 8),
+        ("", config.LLAMA_PER_GPU),
+    ):
+        assert llama_per_gpu(family) == want
 
 
 def test_only_the_qwen4_teacher_gets_its_vllm_flags(tmp_path):

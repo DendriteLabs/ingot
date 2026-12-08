@@ -9,7 +9,7 @@ LLAMA_BATCH = 2048
 # llama-states processes per GPU per role: a read mostly writes its states file, so several
 # share a GPU
 LLAMA_PER_GPU = 6
-LLAMA_PER_GPU_BY_ARCH = {"qwen4exp": 4}
+LLAMA_PER_GPU_BY_FAMILY = {"qwen38_27b": 5, "qwen4_35b": 5, "qwen35_9b": 8}
 VLLM_FLAGS_BY_ARCH = {
     "Qwen4MoeForConditionalGeneration": ["--engram-config", '{"disk_offload": true}'],
 }

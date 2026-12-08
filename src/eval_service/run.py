@@ -132,7 +132,7 @@ class _Evaluation:
         started = time.monotonic()
         self.family = family
         layers = servers.final_layers(models["teacher"])
-        self.groups = servers.serve(models, layers, longest(family))
+        self.groups = servers.serve(models, layers, longest(family), family)
         serving = time.monotonic()
         self.tokenizer = load_tokenizer(models["teacher"])
         self.eos = _eos(models["teacher"], self.tokenizer)
