@@ -1,0 +1,46 @@
+--- a/vllm/v1/core/kv_cache_utils.py
++++ b/vllm/v1/core/kv_cache_utils.py
+@@ -4,6 +4,7 @@
+ 
+ import copy
+ import hashlib
++import json
+ import math
+ import os
+ import weakref
+@@ -1223,6 +1224,35 @@
+         f"{max_model_len:,}",
+         max_concurrency,
+     )
++    logger.info_once(
++        "Ingot KV layout: %s",
++        json.dumps(
++            {
++                "num_blocks": kv_cache_config.num_blocks,
++                "max_model_len": max_model_len,
++                "lookahead": getattr(
++                    vllm_config.speculative_config, "num_speculative_tokens", 0
++                )
++                or 0,
++                "per_request": sum(
++                    group.max_allocated_blocks_per_request(vllm_config)
++                    for group in kv_cache_config.kv_cache_groups
++                    if not group.host_resident
++                ),
++                "groups": [
++                    [
++                        group.block_size,
++                        group.block_size
++                        * getattr(
++                            group.manager_config.params, "num_speculative_blocks", 0
++                        ),
++                    ]
++                    for group in kv_cache_config.kv_cache_groups
++                    if not group.host_resident
++                ],
++            }
++        ),
++    )
+ 
+ 
+ class BlockHashListWithBlockSize:

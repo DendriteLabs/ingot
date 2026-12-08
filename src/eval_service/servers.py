@@ -22,6 +22,7 @@ import time
 import uuid
 from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 import httpx
 from loguru import logger as log
@@ -34,7 +35,36 @@ GGUF_VLLM = os.environ.get("INGOT_GGUF_VLLM")
 
 HIDDEN_STATES_DIR = settings().hidden_states_dir
 _CACHE_RE = re.compile(r"GPU KV cache size: ([\d,]+) tokens")
+_LAYOUT_RE = re.compile(r"Ingot KV layout: (\{.*\})")
 _ERROR_RE = re.compile(r"\b(\w+(?:Error|Exception): .+)")
+
+
+class KvLayout(NamedTuple):
+    num_blocks: int
+    lookahead: int
+    groups: tuple[tuple[int, int], ...]
+
+    def blocks(self, tokens: int) -> int:
+        return sum(
+            math.ceil((tokens + self.lookahead + extra) / size) for size, extra in self.groups
+        )
+
+
+def kv_layout(text: str) -> KvLayout | None:
+    found = _LAYOUT_RE.findall(text)
+    if not found:
+        return None
+    raw = json.loads(found[-1])
+    layout = KvLayout(
+        raw["num_blocks"], raw["lookahead"], tuple((size, extra) for size, extra in raw["groups"])
+    )
+    longest = raw["max_model_len"] - raw["lookahead"]
+    if layout.blocks(longest) != raw["per_request"]:
+        raise ValueError(
+            f"vLLM's KV layout books {raw['per_request']} blocks for a {raw['max_model_len']}-token"
+            f" request, Ingot's count is {layout.blocks(longest)}: {found[-1]}"
+        )
+    return layout
 
 
 class ServerExited(RuntimeError):
@@ -64,6 +94,7 @@ class Server:
         states_dir.mkdir(parents=True, exist_ok=True)
         self.command = _command(model_dir, gpu, share, states_dir, layers, model_len)
         self.cache_tokens = 0
+        self.layout: KvLayout | None = None
         # the last run's log stays beside the new one: a server that died is often looked at only
         # after the next eval started its own
         if self.log.exists():
@@ -90,8 +121,10 @@ class Server:
             while time.monotonic() < deadline and self.process.poll() is None:
                 with contextlib.suppress(httpx.HTTPError):
                     if httpx.get(f"{self.url}/health", timeout=5).status_code == 200:
-                        found = _CACHE_RE.findall(self.log.read_text())
+                        text = self.log.read_text()
+                        found = _CACHE_RE.findall(text)
                         self.cache_tokens = int(found[-1].replace(",", ""))
+                        self.layout = kv_layout(text)
                         return
                 time.sleep(10)
             if self.process.poll() is None:
@@ -401,14 +434,23 @@ class Group:
         grow_to: int = 0,
         booked_answer: int = 0,
     ) -> Generator[Server]:
-        # whole 800-token attention blocks, plus one block for the request's GDN state
-        need = (math.ceil(n_tokens / 800) + 1) * 800
-        caps = [int(config.ADMISSION_SHARE * server.cache_tokens) for server in self.servers]
+        layout = self.servers[0].layout
+        if layout is None:
+            # whole 800-token attention blocks, plus one block for the request's GDN state
+            need = (math.ceil(n_tokens / 800) + 1) * 800
+            full = (math.ceil(grow_to / 800) + 1) * 800
+            caps = [int(config.ADMISSION_SHARE * server.cache_tokens) for server in self.servers]
+        else:
+            need, full = layout.blocks(n_tokens), layout.blocks(grow_to)
+            caps = [
+                int(config.ADMISSION_SHARE * (server.layout or layout).num_blocks)
+                for server in self.servers
+            ]
         if need > max(caps):
             raise ValueError(f"a request of {n_tokens} tokens can never fit {max(caps)}")
         # a request booked below its whole size books the rest once its booked answer
         # tokens may all have been generated
-        grow = max(0, (math.ceil(grow_to / 800) + 1) * 800 - need)
+        grow = max(0, full - need)
         grow_after_s = booked_answer * config.REBOOK_STEP_S
         with timing.stages.timed(f"{self.role} wait"):
             waiter = self.admission.enter(need, caps, first, prefetch, grow, grow_after_s)

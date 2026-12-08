@@ -219,8 +219,8 @@ MEMORY_SHARE = {"teacher": 0.92, "king": 0.65, "challenger": 0.65}
 # Of a server's KV cache that admitted requests may book, and the share its live usage (vLLM's
 # kv_cache_usage_perc, polled every KV_USAGE_POLL_S) may reach before the next request waits:
 # answers run past their booking, and a cache that fills preempts, which ends the eval (run.py).
-ADMISSION_SHARE = 0.95
-KV_USAGE_ADMIT = 0.85
+ADMISSION_SHARE = 0.90
+KV_USAGE_ADMIT = 0.80
 KV_USAGE_POLL_S = 3.0
 BASE_PORT = 9100
 SERVER_START_S = 3600
