@@ -24,7 +24,7 @@ import numpy as np
 
 from common.config import Quant
 from common.gguf import TYPES, Gguf, GgufError, check_container, read_header
-from common.gguf.types import BF16, F16, F32, MAX_CODE, PQ2_0, PT3_0, SCALE_AT, WIDE
+from common.gguf.types import BF16, F16, F32, MAX_CODE, PQ2_0, SCALE_AT
 
 # The largest |value| any weight may hold once dequantized: a block type's |d| × its largest
 # code, a wide type's value itself. Above fp16's 65504 the fork's fp16 paths (KV cache, cuBLAS
@@ -111,10 +111,8 @@ def check_tensors(got: dict[str, Any], want: dict[str, Any]) -> str | None:
         got_type, got_shape = got[name]
         if got_shape != want_shape:
             return f"{name}: shape {got_shape}, genesis has {want_shape}"
-        if got_type != want_type and want_type in WIDE:
-            return f"{name}: stored as {TYPES[got_type].name}, genesis keeps it {_type(want_type)}"
-        if got_type == PT3_0 and want_type != PT3_0:
-            return f"{name}: PT3_0 is allowed only where genesis stores PT3_0"
+        if got_type != want_type:
+            return f"{name}: stored as {_type(got_type)}, genesis keeps it {_type(want_type)}"
     return None
 
 

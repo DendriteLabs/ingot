@@ -72,16 +72,20 @@ def test_over_the_size_of_genesis(tmp_path, genesis, spec):
 def test_tensors(genesis):
     want = {"a.weight": [F32, [4, 2]], "b.weight": [PQ2_0, [128, 2]]}
     check = gguf_checks.check_tensors
-    assert check({"a.weight": [F32, [4, 2]], "b.weight": [Q8_0, [128, 2]]}, want) is None
+    assert check(want, want) is None
     assert "keeps it F32" in str(check({**want, "a.weight": [BF16, [4, 2]]}, want))
     assert "shape" in str(check({**want, "b.weight": [PQ2_0, [256, 1]]}, want))
     assert "missing" in str(check({"a.weight": want["a.weight"]}, want))
     assert "does not have" in str(check({**want, "c.weight": [F32, [1]]}, want))
-    only_where = "PT3_0 is allowed only where genesis stores PT3_0"
-    assert only_where in str(check({**want, "b.weight": [PT3_0, [128, 2]]}, want))
+    wider = check({**want, "b.weight": [Q8_0, [128, 2]]}, want)
+    assert wider == "b.weight: stored as Q8_0, genesis keeps it PQ2_0"
+    assert "keeps it PQ2_0" in str(check({**want, "b.weight": [PT3_0, [128, 2]]}, want))
     table = {"t.weight": [PT3_0, [128, 4]]}
-    assert check({"t.weight": [PT3_0, [128, 4]]}, table) is None
-    assert check({"t.weight": [PQ2_0, [128, 4]]}, table) is None
+    assert check(table, table) is None
+    lower = check({"t.weight": [PQ2_0, [128, 4]]}, table)
+    assert lower == "t.weight: stored as PQ2_0, genesis keeps it PT3_0"
+    higher = check({"t.weight": [Q8_0, [128, 4]]}, table)
+    assert higher == "t.weight: stored as Q8_0, genesis keeps it PT3_0"
 
 
 @pytest.mark.parametrize(

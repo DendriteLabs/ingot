@@ -50,12 +50,12 @@ repo (`src/model_validation/families/<family>/genesis_q2.json`).
   architecture (`qwen35` for the 27B and the 9B, `qwen4exp` for the 35B), the tokenizer and chat
   template, and the `prism.hadamard.*` rotation (which weights are stored rotated, block size,
   signs).
-- **Genesis's tensors.** The same names and shapes (851 in the 27B, 912 in the 35B), nothing added or missing. A tensor genesis
-  keeps unquantized (F32/BF16: norms, `ssm_a`, `ssm_conv1d`, `ssm_dt`, `ssm_norm`,
-  `ssm_alpha`, `ssm_beta`) keeps its type. A tensor genesis stores quantized may use any accepted
-  type (PQ2_0, Q8_0, F16, BF16, F32), but at genesis's size no wider type fits, so in practice
-  every one keeps genesis's type. PT3_0 is accepted only where genesis stores PT3_0: in the 35B,
-  `per_layer_token_embd.weight`, its n-gram table (128 × 160,003,584 values).
+- **Genesis's tensors.** The same names, shapes and types (851 in the 27B, 912 in the 35B),
+  nothing added or missing. Every tensor keeps genesis's type: the unquantized ones (F32/BF16:
+  norms, `ssm_a`, `ssm_conv1d`, `ssm_dt`, `ssm_norm`, `ssm_alpha`, `ssm_beta`) their own, every
+  quantized layer PQ2_0, and the 35B's n-gram table (`per_layer_token_embd.weight`, 128 ×
+  160,003,584 values) PT3_0. No tensor is wider or narrower than genesis's, and the file is no
+  larger than genesis's.
 - **Ternary.** PQ2_0 stores each weight as a 2-bit code times its block's fp16 scale (128
   weights per block); the codes are −1, 0 and +1. The fourth code (`11`, which the fork decodes as
   +2) rejects the model.

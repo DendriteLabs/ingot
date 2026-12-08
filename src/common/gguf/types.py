@@ -29,9 +29,6 @@ TYPES: dict[int, GgmlType] = {
     PT3_0: GgmlType("PT3_0", 128, 50),
 }
 
-# Unquantized types: a tensor genesis keeps in one of these keeps its type.
-WIDE = frozenset({F32, F16, BF16})
-
 # Block types: byte offset of the block's fp16 scale d (block_q8_0 and block_pq2_0 both start
 # with it), and the largest |code| a weight is d times: Q8_0's int8 reaches -128, PQ2_0's ternary
 # codes ±1 (its code 3, +2, is rejected by validation), PT3_0's the largest entry of the fork's
