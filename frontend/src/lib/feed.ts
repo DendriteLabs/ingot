@@ -6,7 +6,19 @@ import type { BenchFeed, Downloads, FeedState, NoiseFeed } from "../types/feed";
 import type { KlLadder } from "./ladder";
 import type { KlDemo } from "./tokens";
 
-export const loadState = (signal: AbortSignal) => getJson<FeedState>("/api/state.json", signal);
+// a competition set back to genesis retires the kings before it: the site shows the line since, so those kings, their
+// duels and their losers are left out as the feed is read (the reign table still names one that is paid)
+export async function loadState(signal: AbortSignal): Promise<FeedState> {
+  const feed = await getJson<FeedState>("/api/state.json", signal);
+  const gone = new Set(feed.kings.filter((k) => k.retired).map((k) => k.id));
+  if (!gone.size) return feed;
+  return {
+    ...feed,
+    kings: feed.kings.filter((k) => !gone.has(k.id)),
+    history: feed.history.filter((d) => !gone.has(d.king_id)),
+    losers: feed.losers.filter((l) => !gone.has(l.king_id)),
+  };
+}
 
 export const loadBench = (signal: AbortSignal) => getJson<BenchFeed>("/api/benchmarks.json", signal);
 

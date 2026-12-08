@@ -19,6 +19,8 @@ export interface King {
   duel_king: number | null;
   eval_id: number | null;
   name: string;
+  // a king from before its competition was set back to genesis
+  retired?: boolean;
 }
 
 export interface ReignRow {
