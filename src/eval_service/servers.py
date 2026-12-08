@@ -42,11 +42,12 @@ _ERROR_RE = re.compile(r"\b(\w+(?:Error|Exception): .+)")
 class KvLayout(NamedTuple):
     num_blocks: int
     lookahead: int
-    groups: tuple[tuple[int, int], ...]
+    groups: tuple[tuple[int, int, int], ...]
 
     def blocks(self, tokens: int) -> int:
         return sum(
-            math.ceil((tokens + self.lookahead + extra) / size) for size, extra in self.groups
+            min(math.ceil((tokens + self.lookahead + extra) / size), most)
+            for size, extra, most in self.groups
         )
 
 
@@ -55,9 +56,8 @@ def kv_layout(text: str) -> KvLayout | None:
     if not found:
         return None
     raw = json.loads(found[-1])
-    layout = KvLayout(
-        raw["num_blocks"], raw["lookahead"], tuple((size, extra) for size, extra in raw["groups"])
-    )
+    groups = tuple((g[0], g[1], g[2] if len(g) > 2 else sys.maxsize) for g in raw["groups"])
+    layout = KvLayout(raw["num_blocks"], raw["lookahead"], groups)
     longest = raw["max_model_len"] - raw["lookahead"]
     if layout.blocks(longest) != raw["per_request"]:
         raise ValueError(

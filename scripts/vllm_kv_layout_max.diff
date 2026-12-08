@@ -1,0 +1,10 @@
+--- a/vllm/v1/core/kv_cache_utils.py
++++ b/vllm/v1/core/kv_cache_utils.py
+@@ -1246,6 +1246,7 @@
+                         * getattr(
+                             group.manager_config.params, "num_speculative_blocks", 0
+                         ),
++                        group.max_allocated_blocks_per_request(vllm_config),
+                     ]
+                     for group in kv_cache_config.kv_cache_groups
+                     if not group.host_resident

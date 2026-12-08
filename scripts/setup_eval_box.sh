@@ -28,6 +28,8 @@ grep -q "class Qwen4ExpModel(nn.Module, EagleModelMixin)" "$SP/vllm/models/qwen4
   || patch --no-backup-if-mismatch -p1 -d "$SP" < scripts/vllm_qwen4_extract.diff
 grep -q "Ingot KV layout" "$SP/vllm/v1/core/kv_cache_utils.py" \
   || patch --no-backup-if-mismatch -p1 -d "$SP" < scripts/vllm_kv_layout.diff
+grep -q "max_allocated_blocks_per_request(vllm_config)," "$SP/vllm/v1/core/kv_cache_utils.py" \
+  || patch --no-backup-if-mismatch -p1 -d "$SP" < scripts/vllm_kv_layout_max.diff
 
 # The pip CUDA wheels ship libfoo.so.13 without the libfoo.so that FlashInfer's `-lfoo` links against.
 CU=$SP/nvidia/cu13
