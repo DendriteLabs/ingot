@@ -14,6 +14,8 @@ export interface EarningSlot {
   // why nobody is paid in the slot: the competition's i-th newest crowned king, whose pay has ended (a king is paid
   // for reign_days from its coronation) or whose uid changed hands; null while the genesis holds the place
   unpaid: King | null;
+  // the paid king is from before its competition was set back to genesis: still paid, no longer in the line
+  earlier?: boolean;
 }
 
 export function earningSlots(feed: FeedState): { slots: EarningSlot[]; perRound: number | null } {
@@ -28,8 +30,8 @@ export function earningSlots(feed: FeedState): { slots: EarningSlot[]; perRound:
     // a slot is the place of the competition's i-th newest crowned king, paid or not
     const newest = feed.kings.filter((k) => k.submission_id && roundOf(k) === q).reverse();
     return Array.from({ length: slotsPerRound(feed, q) }, (_, i) => {
-      const paid = newest[i] ? own.find((k) => k.name === newest[i].name) : undefined;
-      return { key: `${q}-${i}`, round: q, king: paid ?? null, unpaid: paid ? null : (newest[i] ?? null) };
+      const paid = newest[i] ? own.find((k) => k.name === newest[i].name) : own[i];
+      return { key: `${q}-${i}`, round: q, king: paid ?? null, unpaid: paid ? null : (newest[i] ?? null), earlier: !newest[i] && !!paid };
     });
   });
   return { slots, perRound: open.length ? slotsPerRound(feed, open[0]) : null };

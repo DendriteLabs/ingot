@@ -80,6 +80,7 @@
     "captionDistance": "KL to {teacher} on 236 agent steps held out from the eval (150 SWE-bench Multilingual, 86 Terminal-Bench 2.1). A king joins the line once it is measured; the genesis stands in until then.",
     "earningRounds": "{n} newest kings per competition · {share} each · {days} days",
     "burns": "no king earning",
+    "earlier": "previous king",
     "beat": {
       "label": "King to beat",
       "meta": "uid {uid} · crowned {ago}",

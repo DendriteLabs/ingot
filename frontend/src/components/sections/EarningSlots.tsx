@@ -25,15 +25,19 @@ export function EarningSlots({ feed, round, now }: { feed: FeedState; round: Qua
         <div className="fig-note">{note}</div>
       </div>
       <ol className={perRound != null ? "slots per-round" : "slots"}>
-        {slots.map(({ key, round: q, king: k, unpaid }, i) => {
+        {slots.map(({ key, round: q, king: k, unpaid, earlier }, i) => {
           const marked = perRound != null ? q === round : i === 0;
           const where = q && perRound != null ? `${roundShort(q)} · ` : "";
           return k ? (
             <li key={key} className={`slot${marked ? " newest" : ""}`}>
               <div className="slot-top">
-                <a className="slot-n" href={hubUrl(k.hf_repo)} target="_blank" rel="noopener" title={k.name}>
-                  {kingName(k.name)}
-                </a>
+                {earlier ? (
+                  <span className="slot-n muted">{page.kings.earlier}</span>
+                ) : (
+                  <a className="slot-n" href={hubUrl(k.hf_repo)} target="_blank" rel="noopener" title={k.name}>
+                    {kingName(k.name)}
+                  </a>
+                )}
                 <span className="num muted slot-share">{Math.round(k.weight * 100)}%</span>
               </div>
               <div className="slot-meta">
