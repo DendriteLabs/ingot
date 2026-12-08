@@ -75,7 +75,7 @@ export function RoundsSection() {
   const { state } = useFeed();
   const kings = state.data?.kings ?? [];
   return (
-    <Section id="rounds" meta={meta("rounds")}>
+    <Section compact id="rounds" meta={meta("rounds")}>
       <ol className="rounds">
         <Closed kings={kings} />
         {state.data ? <Live feed={state.data} /> : null}

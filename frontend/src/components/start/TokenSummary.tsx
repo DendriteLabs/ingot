@@ -1,15 +1,22 @@
 import start from "../../content/start.json";
 import { fill } from "../../lib/text";
-import { behind, readerName, type KlDemo } from "../../lib/tokens";
+import { behind, readerName, type DemoSummary } from "../../lib/tokens";
 
 const t = start.tokens;
 
 // per benchmark each model's mean KL per token over the held-out steps, on that benchmark's own scale
-export function TokenSummary({ demo, versus }: { demo: KlDemo; versus: string }) {
-  const models = demo.summary_models ?? demo.models;
+export function TokenSummary({
+  summary,
+  models,
+  versus,
+}: {
+  summary: DemoSummary[];
+  models: string[];
+  versus: string;
+}) {
   return (
     <div className="tok-sum">
-      {demo.summary.map((row) => {
+      {summary.map((row) => {
         const best = Math.min(...models.map((m) => row.kl[m]));
         const top = Math.max(...models.map((m) => row.kl[m]));
         return (

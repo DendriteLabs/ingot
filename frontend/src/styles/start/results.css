@@ -1,7 +1,7 @@
 /* 01 Results: three equal tiles; each number counts up as it comes into view and a line under it fills.
    The live round is marked in brass, the closed one in silver, like the ingot's slices. */
 .results {
-  margin-top: 36px;
+  margin-top: var(--s-5);
 }
 .results-key {
   display: flex;
@@ -48,31 +48,31 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 220px;
-  padding: 20px 22px 22px;
+  padding: var(--s-4) var(--s-5) var(--s-5);
   overflow: hidden;
 }
 .results .stats.trio > div::after {
   position: absolute;
-  top: 24px;
-  right: 24px;
+  top: 20px;
+  right: 20px;
 }
 .results .stats.trio dt {
   padding-right: 16px;
 }
 .results .stats.trio dd:not(.stat-note) {
   margin-top: auto;
-  padding-top: 24px;
-  font-size: clamp(52px, 5vw, 80px);
-  font-weight: 300;
+  padding-top: var(--s-4);
+  font-size: var(--t-value);
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.015em;
 }
 .results .stats.trio .stat-note {
   /* two lines kept for every note, so the three numbers sit on one line */
   min-height: 2.8em;
-  margin-top: 14px;
+  margin-top: var(--s-2);
   font-size: 14px;
+  color: var(--fg-2);
 }
 /* the line that fills along the tile's foot as its number counts */
 .count-fill {

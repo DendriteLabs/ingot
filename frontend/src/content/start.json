@@ -70,7 +70,7 @@
   ],
   "results": {
     "fp8": {
-      "label": "27B 8-bit round · closed",
+      "label": "27B FP8 round · closed",
       "source": "Ingot-V-27B-FP8, the round's final king, against Qwen's own FP8, on the BF16 model's transcripts from six benchmarks.",
       "link": "Round recap on X",
       "href": "https://x.com/IngotSubnet/status/2118021594606088681",
@@ -105,7 +105,7 @@
     "captionDistance": "KL to the original, measured on {measured}. Further right is further from the original. A king not measured yet takes the closest measured king's KL, marked ≈.",
     "fig": "Benchmark scores",
     "caption": "Scores on {count} public benchmarks, same settings for every model. A Δ inside the benchmark's noise is greyed out.",
-    "aa": "Artificial Analysis has not run our models or Bonsai 2, so their index is our estimate: the share of the original's scores each keeps on SWE-bench, Terminal-Bench, GPQA and MATH-500, scaled to match published models.",
+    "aa": "Artificial Analysis has not run our models, so their index is our estimate: the share of the original's score each keeps on this competition's benchmarks, applied to the original's published index. The picker recommends the king with the best estimate.",
     "aaLink": "AA methodology",
     "method": "How these were measured",
     "methodHref": "/dashboard#method",
@@ -143,7 +143,8 @@
     "intro": "The end of the original's thinking through its first tool call, each token shaded by the chosen model's KL there. Point at a token to see the original's five likeliest next tokens beside each model's.",
     "exitCode": "exit code {code}",
     "decoded": "Shown decoded. The model reads this output as JSON, with escapes such as \\u003c for <.",
-    "none": "Not measured for {model} yet: the held-out steps were read token by token for Qwen3.8-27B only."
+    "none": "Not measured for {model} yet.",
+    "captionSummary": "The validator scores a model by the KL divergence of its next-token guesses from the original's, at every token of the original's answers. These are agent steps cut from Terminal-Bench 2.1 and SWE-bench Multilingual runs, which the validator never scores on: the original answers each one and every model reads the same answers. Each new king is scored on them after its crowning."
   },
   "cast": {
     "headline": "Miners compete to make it smaller while keeping it close to the original.",
@@ -165,7 +166,7 @@
     "ctaHref": "mailto:ingot@dendrite.holdings",
     "fig": {
       "before": "BF16 · 16 bits per weight",
-      "after": "Ternary · {bits} bits per weight",
+      "after": "Ternary · −1, 0 or +1 per weight",
       "legend": [
         "+1",
         "0",

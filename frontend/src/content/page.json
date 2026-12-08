@@ -21,15 +21,7 @@
     "unreachable": "Feed unreachable",
     "offline": "no feed",
     "stale": "feed unreachable · data from {time}",
-    "more": "The live round's numbers and past rounds",
-    "live": "Open rounds",
-    "liveTag": "Live",
-    "liveLine": "KL {kl} · {gain} lower KL than {genesis} · {n} kings",
-    "liveFresh": "Opened {from} · no king yet",
-    "past": "Past rounds",
-    "round": "{label} round",
-    "ended": "Ended {date}",
-    "line": "{n} kings · final king {king}"
+    "more": "Pick a competition"
   },
   "sections": [
     {
@@ -43,13 +35,8 @@
       "title": "Duels"
     },
     {
-      "id": "miner",
-      "n": "03",
-      "title": "Miner"
-    },
-    {
       "id": "method",
-      "n": "04",
+      "n": "03",
       "title": "Method"
     }
   ],
@@ -64,6 +51,12 @@
     "dashboard": "/dashboard"
   },
   "kings": {
+    "list": {
+      "label": "The kings of this competition, newest first",
+      "crowned": "crowned {ago}",
+      "genesis": "where the competition starts",
+      "restart": "king when the dataset changed"
+    },
     "fig": "Lineage",
     "caption": "Each step is a coronation; the line is the bar a challenger had to clear. Dots are challengers that lost.",
     "captionKl": "Each king's KL in the duel that crowned it, and each challenger's KL in its own duel. Every eval scores its own samples, so these only compare within a duel.",
@@ -83,11 +76,10 @@
     "earlier": "previous king",
     "beat": {
       "label": "King to beat",
-      "meta": "uid {uid} · crowned {ago}",
-      "genesis": "No king yet.",
-      "win": "To take the crown",
-      "need": "{margin}% lower KL",
-      "how": "How to participate"
+      "gain": "Lower KL than {genesis}",
+      "gainOn": "on eval samples",
+      "win": "Margin to win",
+      "need": "{margin}%"
     },
     "earningOne": "the newest king of each competition · {share} each · {days} days",
     "noKing": "No king crowned yet.",
@@ -98,20 +90,17 @@
   },
   "duels": {
     "figReg": "Registration cost",
-    "regNow": "current",
-    "regRange": "24 h low {lo} τ · high {hi} τ",
-    "table": "History",
-    "search": "Search uid, hotkey or king",
-    "empty": "Nothing matches.",
+    "regNow": "last 24 h · now {tao} τ",
+    "regAt": "{time} UTC · {tao} τ",
     "stages": {
-      "SUBMITTED": "validation, queued",
-      "VALIDATING": "validating",
-      "VALID": "dedup, queued",
-      "DEDUPING": "deduplicating",
-      "UNIQUE": "eval, queued",
-      "EVALUATING": "evaluating",
-      "WON": "coronation, queued",
-      "CROWNING": "being crowned"
+      "SUBMITTED": ["validation", "queued"],
+      "VALIDATING": ["validation", "working"],
+      "VALID": ["dedup", "queued"],
+      "DEDUPING": ["dedup", "working"],
+      "UNIQUE": ["eval", "queued"],
+      "EVALUATING": ["eval", "working"],
+      "WON": ["coronation", "queued"],
+      "CROWNING": ["coronation", "working"]
     },
     "failStages": {
       "INVALID": "invalid",
@@ -120,14 +109,22 @@
       "UPLOAD": "upload"
     },
     "queue": {
-      "now": "Evaluating now",
-      "next": "Up next",
-      "nobody": "No one waiting",
-      "loading": "loading the models",
-      "samples": "samples",
-      "idle": "Queue idle"
+      "label": "Queue",
+      "count": "{working} working · {queued} queued",
+      "idle": "queue idle",
+      "loading": "loading the models"
     },
-    "leadHead": "KL margin ≥ {margin}%"
+    "history": {
+      "label": "History",
+      "count": "{n} finished duels",
+      "empty": "No finished duels yet.",
+      "diverged": "diverged"
+    },
+    "fails": {
+      "label": "Fails",
+      "count": "{n} shown",
+      "empty": "No failures."
+    }
   },
   "miner": {
     "label": "Hotkey or uid",
@@ -187,6 +184,8 @@
     "competitive_coding": "Contest coding"
   },
   "evalPage": {
+    "drew": "What this eval drew",
+    "drewTotal": "{n} samples",
     "setup": {
       "original": "Original",
       "samples": "Samples",
@@ -308,15 +307,19 @@
     "title": "How far below its round's starting point, {genesis}, a king's KL is on the eval samples, chained through the duels that crowned each king",
     "status": "lower KL than {genesis} on eval samples"
   },
+  "dashHead": {
+    "eyebrow": "Dashboard",
+    "title": "The competition,",
+    "live": "live.",
+    "lede": "in {format} weights. The quant closest to the original takes the crown and earns for five days."
+  },
   "roundTabs": {
     "label": "Competitions",
-    "noKing": "No king yet · genesis reigns",
     "fresh": "genesis reigns",
     "teacher": "vs {teacher}",
     "king": "King {king}",
     "below": "lower KL than {genesis}",
-    "samples": "on the competition's eval samples",
-    "tabGain": "{gain} lower KL",
+    "samples": "on the eval samples",
     "file": "{model} · {size}",
     "takes": "{margin}% lower KL takes the crown",
     "open": "Open the {label} competition on the dashboard",
@@ -333,15 +336,12 @@
     "chapterLine": "{n} kings · {gain} on the earlier samples",
     "chapterClosed": "Closed {date}, when the eval dataset was replaced. Figures here are on the earlier samples and do not compare with the live ones.",
     "chapterGain": "Lower KL than {genesis}, on the earlier samples",
-    "barTrue": "bar: the whole way from {genesis} to the original",
     "barZoom": "bar: the first {span}% of the way to the original",
     "barZoomTitle": "The bar is the first {span}% of the way from {genesis} to the original; the strip shows that part on the whole way.",
     "barEnd": "{span}% of the way",
     "barEndNote": "the original is past the end of this bar",
-    "mix": "What the eval draws",
-    "mixNone": "No duel on the new dataset yet",
-    "mixNote": "{n} samples per eval, by domain",
-    "mixCaption": "The domains this competition's evals draw their samples from, with how many per eval. Once a king is crowned on the new dataset, its duel's KL per domain is shown here."
+    "mix": "What an eval draws",
+    "mixTotal": "{n} samples per eval"
   },
   "loading": {
     "slow": "Still loading…",

@@ -1,80 +1,87 @@
-/* The dashboard's head: the open competitions as tabs, the picked one's three figures in the panel they open. */
+/* The dashboard's head: the page's title on the left, the picked competition's card on the right. */
 .round-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+  gap: var(--s-6) var(--s-7);
+  /* the title stands level with the card's middle */
+  align-items: center;
   margin-top: var(--s-6);
 }
 /* the first section follows the head as closely as it would follow the page's top */
 .round-head + .sec {
   padding-top: var(--s-7);
 }
-.round-tabs {
-  display: flex;
-  gap: var(--s-1);
-}
-.round-tab {
-  /* the open competitions share the row equally */
-  flex: 1 1 0;
-  display: grid;
-  align-content: center;
-  gap: var(--s-1);
-  min-width: 0;
-  min-height: 64px;
-  padding: var(--s-3) var(--s-4);
+.round-eyebrow {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
   color: var(--muted);
 }
-.round-tab:hover {
-  background: color-mix(in srgb, var(--panel) 55%, transparent);
+.round-title {
+  margin-top: var(--s-3);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.round-lede {
+  margin-top: var(--s-4);
+  max-width: 520px;
+  color: var(--fg-2);
+}
+/* the picked competition's model, named in the sentence */
+.round-lede b {
+  font-weight: 600;
   color: var(--fg);
 }
-/* the picked tab is one surface with its panel, marked in brass along the top */
-.round-tab.on {
+
+/* the card: the open competitions as tabs, a third each, and the picked one's king and figures */
+.round-card {
+  padding: var(--s-4) var(--s-5) var(--s-5);
+  border: 1px solid var(--line);
   background: var(--panel);
-  box-shadow: inset 0 3px 0 var(--accent);
+}
+.round-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+  border-bottom: 1px solid var(--line);
+}
+.round-tab {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-bottom: var(--s-2);
+  /* the mark under the picked one sits on the row's rule */
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--fg-2);
+}
+.round-tab:hover {
+  color: var(--fg);
+}
+.round-tab.on {
+  border-bottom-color: var(--accent);
   color: var(--fg);
 }
 .round-tab-name {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
+  font-size: var(--t-small);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.round-tab-format {
   font-family: var(--mono);
   font-size: var(--t-label);
-  /* a tight line, so the mark centres on the capitals rather than on room left for descenders */
-  line-height: 1;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  color: var(--muted);
 }
-.round-tab-line {
-  font-size: var(--t-small);
-  line-height: 1.3;
-}
-.round-tab.on .round-tab-line {
-  font-weight: 500;
-}
-.round-tab-line .num {
-  font-size: 13px;
-}
-
-/* the king to beat, how far it has come and what takes its crown: three figures, the middle one the page's number */
 .beat {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--s-2) var(--s-7);
   margin: 0;
-  padding: var(--s-5);
-  background: var(--panel);
-}
-.beat.alone {
-  box-shadow: inset 0 3px 0 var(--accent);
-}
-/* label, value and note share their rows across the three, however a label wraps */
-.beat > div {
-  display: grid;
-  grid-row: span 3;
-  grid-template-rows: subgrid;
-  gap: var(--s-2);
-  min-width: 0;
 }
 .beat dt {
-  align-self: end;
   font-family: var(--mono);
   font-size: var(--t-label);
   letter-spacing: 0.06em;
@@ -84,79 +91,80 @@
 .beat dd {
   margin: 0;
 }
-.beat-name,
-.beat-need,
-.beat-gain {
-  /* one line box for the three, so the notes under them stand on one line */
-  height: 46px;
-  display: flex;
-  align-items: flex-end;
+.beat-name {
+  margin-top: var(--s-1);
   font-size: var(--t-value);
-  font-weight: 300;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-.beat-name a {
+  font-weight: 700;
+  line-height: 1.15;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.beat-name a {
+  transition: color 0.15s;
+}
 .beat-name a:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 5px;
+  color: var(--accent);
 }
-.beat-gain {
-  font-size: var(--t-figure);
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
+/* the two figures on the tabs' columns: the gain under the first two, the margin under the third; the gain's label in
+   two lines (what, then on what), so it never runs into the margin's and keeps one height on every competition */
+.beat-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  column-gap: var(--s-3);
+  row-gap: var(--s-1);
+  margin: var(--s-4) 0 0;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
 }
-.beat-meta {
-  font-size: var(--t-small);
+.beat-fact {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+.beat-fact.wide {
+  grid-column: span 2;
+}
+.beat-fact dt {
+  align-self: start;
+  display: grid;
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-transform: uppercase;
   color: var(--muted);
 }
-/* before the feed: the same shapes, empty */
-.round-tab.waiting,
-.beat.waiting {
+.beat-fact dd {
+  margin: 0;
+}
+.beat-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+/* before the feed: the card's place, empty */
+.round-card.waiting {
+  height: 210px;
   background: linear-gradient(90deg, var(--grid), transparent, var(--grid));
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
 }
-.beat.waiting {
-  height: 142px;
-}
 @media (prefers-reduced-motion: reduce) {
-  .round-tab.waiting,
-  .beat.waiting {
+  .round-card.waiting {
     animation: none;
   }
 }
-@media (max-width: 760px) {
-  .round-tab {
-    flex: 1 1 0;
+@media (max-width: 900px) {
+  .round-head {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: var(--s-6);
   }
-  .beat {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s-2) var(--s-4);
-    padding: var(--s-4);
-  }
-  .beat > div:first-child {
-    grid-column: 1 / -1;
-    margin-bottom: var(--s-4);
-  }
-  .beat-name,
-  .beat-need {
-    height: 38px;
-    font-size: 24px;
-  }
-  .beat-gain {
-    height: 38px;
-    font-size: 36px;
-  }
-  .beat.waiting {
-    height: 230px;
+  .round-title {
+    font-size: 34px;
   }
 }

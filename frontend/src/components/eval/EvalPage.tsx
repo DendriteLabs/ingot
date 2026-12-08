@@ -16,7 +16,8 @@ import { Loading } from "../ui/Loading";
 import { EvalHeadline, EvalSummary } from "./EvalResult";
 import { EvalSetup } from "./EvalSetup";
 import { SamplesTable } from "./SamplesTable";
-import { pct } from "../../lib/format";
+import { int, pct } from "../../lib/format";
+import { EvalMix } from "../charts/EvalMix";
 
 const ALL: SectionMeta[] = page.evalPage.sections;
 const meta = (id: string) => ALL.find((s) => s.id === id)!;
@@ -28,6 +29,12 @@ export function EvalPage({ id }: { id: number }) {
   const running = state.data?.queue.rows.find((r) => r.eval_id === id);
   const curve = useMemo(() => (doc ? leadCurve(doc.samples) : null), [doc]);
   const domains = useMemo(() => (doc ? byDomain(doc.samples) : []), [doc]);
+  // the samples this eval drew, by domain, largest first
+  const drawn = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const s of doc?.samples ?? []) n.set(s.domain, (n.get(s.domain) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1]);
+  }, [doc]);
   const layers = useMemo(() => !!doc && hasLayers(doc.samples), [doc]);
   // the layers section only exists for evals that recorded hidden states
   const SECTIONS = useMemo(() => {
@@ -70,6 +77,16 @@ export function EvalPage({ id }: { id: number }) {
       <SectionIndex items={SECTIONS} top={back} note={`Eval ${id}${doc.crowned_as ? ` · ${numeral(doc.crowned_as)}` : ""}`} />
       <main id="main">
         <Section id="result" meta={metaOf("result")} headline={<EvalHeadline doc={doc} />}>
+          {drawn.length ? (
+            <Figure
+              className="fig-plain"
+              panel={false}
+              label={page.evalPage.drew}
+              tools={<span className="fig-hint">{fill(page.evalPage.drewTotal, { n: int(doc.samples.length) })}</span>}
+            >
+              <EvalMix mix={drawn} />
+            </Figure>
+          ) : null}
           <EvalSummary doc={doc} />
         </Section>
 

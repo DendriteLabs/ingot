@@ -2,13 +2,11 @@ import { useEffect } from "react";
 import { DuelsSection } from "./components/sections/DuelsSection";
 import { KingsSection } from "./components/sections/KingsSection";
 import { MethodSection } from "./components/sections/MethodSection";
-import { MinerSection } from "./components/sections/MinerSection";
 import { EvalPage } from "./components/eval/EvalPage";
 import { FeedProvider } from "./components/shell/FeedProvider";
 import { Footer } from "./components/shell/Footer";
 import { Header } from "./components/shell/Header";
 import { RoundHead } from "./components/shell/RoundHead";
-import { SectionIndex } from "./components/shell/SectionIndex";
 import { ArchivePage } from "./components/archive/ArchivePage";
 import { StartPage } from "./components/start/StartPage";
 import page from "./content/page.json";
@@ -24,13 +22,11 @@ function Dashboard() {
   const { state } = useFeed();
   useHashScroll(state.data != null);
   return (
-    <div className="shell">
-      <SectionIndex />
+    <div className="shell wide">
       <main id="main">
         <RoundHead />
         <KingsSection />
         <DuelsSection />
-        <MinerSection />
         <MethodSection />
       </main>
     </div>

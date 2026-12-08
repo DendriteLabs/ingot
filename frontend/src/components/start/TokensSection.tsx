@@ -1,10 +1,12 @@
 import { useState } from "react";
 import model from "../../content/model.json";
 import start from "../../content/start.json";
+import { useFeed } from "../../hooks/useFeed";
 import { useKlDemo } from "../../hooks/useKlDemo";
 import { useRound } from "../../hooks/useRound";
 import { roundModel, roundTitle } from "../../lib/rounds";
 import { int } from "../../lib/format";
+import { heldoutSummary } from "../../lib/heldout";
 import { fill } from "../../lib/text";
 import { HEAT, passagesOf, readableContext, readerName, worstAt } from "../../lib/tokens";
 import { Section } from "../shell/Section";
@@ -20,21 +22,30 @@ const t = start.tokens;
 type Domain = "swe" | "tb";
 type RoundSpec = { versus: string; tokenDemo?: boolean };
 
-// the original's answers to held-out agent steps, read token by token by a king and by the genesis: for the
-// competition whose model the passages were read with, and a line saying so for any other
+// the original's answers to held-out agent steps, read token by token by a king and by the genesis. Every
+// competition whose kings the held-out watcher scores gets the summary, its newest scored king against genesis; the
+// competition whose model the passages were read with also gets them; any other, a line saying so
 export function TokensSection() {
   const { round } = useRound();
+  const { heldout, state } = useFeed();
   const spec = model.rounds[round] as RoundSpec;
-  return spec.tokenDemo ? (
-    <TokenFigures key={round} versus={spec.versus} tag={roundTitle(round)} />
-  ) : (
-    <Section id="tokens" meta={meta("tokens")} tag={roundTitle(round)}>
-      <p className="sec-none">{fill(t.none, { model: roundModel(round) })}</p>
+  const held = heldout.data && state.data ? heldoutSummary(heldout.data, state.data, round) : null;
+  const tag = roundTitle(round);
+  if (spec.tokenDemo) return <TokenFigures key={round} versus={spec.versus} tag={tag} held={held} />;
+  return (
+    <Section compact id="tokens" meta={meta("tokens")} headline={held ? t.headline : undefined} tag={tag}>
+      {held ? (
+        <Figure label={t.fig} caption={t.captionSummary} panel={false}>
+          <TokenSummary summary={held.summary} models={held.summary_models ?? []} versus={spec.versus} />
+        </Figure>
+      ) : (
+        <p className="sec-none">{fill(t.none, { model: roundModel(round) })}</p>
+      )}
     </Section>
   );
 }
 
-function TokenFigures({ versus, tag }: { versus: string; tag: string }) {
+function TokenFigures({ versus, tag, held }: { versus: string; tag: string; held: ReturnType<typeof heldoutSummary> }) {
   const polled = useKlDemo();
   const demo = polled.data;
   const [domain, setDomain] = useState<Domain>("swe");
@@ -44,7 +55,7 @@ function TokenFigures({ versus, tag }: { versus: string; tag: string }) {
 
   if (!demo)
     return (
-      <Section id="tokens" meta={meta("tokens")} headline={t.headline} tag={tag}>
+      <Section compact id="tokens" meta={meta("tokens")} headline={t.headline} tag={tag}>
         <Loading height={260} phone={514} failed={polled.error != null} />
       </Section>
     );
@@ -68,9 +79,14 @@ function TokenFigures({ versus, tag }: { versus: string; tag: string }) {
   };
 
   return (
-    <Section id="tokens" meta={meta("tokens")} headline={t.headline} tag={tag}>
+    <Section compact id="tokens" meta={meta("tokens")} headline={t.headline} tag={tag}>
       <Figure label={t.fig} caption={t.caption} panel={false}>
-        <TokenSummary demo={demo} versus={versus} />
+        {/* the held-out results' newest king when there is one, else the summary the passages file came with */}
+        <TokenSummary
+          summary={held?.summary ?? demo.summary}
+          models={held?.summary_models ?? demo.summary_models ?? demo.models}
+          versus={versus}
+        />
       </Figure>
       <details className="tok-more">
         <summary>
@@ -116,7 +132,10 @@ function TokenFigures({ versus, tag }: { versus: string; tag: string }) {
               label={t.shadeBy}
               value={shown}
               onChange={setReader}
-              options={demo.models.map((m) => ({ value: m, label: `${names[m]} · KL ${p.models[m].kl_window.toFixed(3)}` }))}
+              options={demo.models.map((m) => ({
+                value: m,
+                label: `${names[m]} · KL ${p.models[m].kl_window.toFixed(3)}`,
+              }))}
             />
           </div>
           <details className="tok-last">

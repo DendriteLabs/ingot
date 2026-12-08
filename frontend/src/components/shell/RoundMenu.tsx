@@ -90,7 +90,7 @@ export function RoundMenu({ viewing, here }: { viewing: string; here: string }) 
           </span>
         </span>
       </button>
-      {open && feed ? <RoundPop id={id} feed={feed} live={live} viewing={viewing} here={here} onPick={() => setOpen(false)} /> : null}
+      {feed ? <RoundPop id={id} open={open} feed={feed} live={live} viewing={viewing} here={here} onPick={() => setOpen(false)} /> : null}
     </div>
   );
 }

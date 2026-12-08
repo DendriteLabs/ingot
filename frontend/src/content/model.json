@@ -1,77 +1,8 @@
 {
   "round": "q2",
   "rounds": {
-    "q2": {
-      "label": "27B 1.75-bit",
-      "open": true,
-      "genesis": "Bonsai 2",
-      "baseline": "Bonsai 2 27B",
-      "versus": "Bonsai 2",
-      "versusRepo": "prism-ml/Ternary-Bonsai-2-27B-gguf",
-      "family": "qwen38_27b",
-      "quant": "q2",
-      "short": "27B",
-      "slug": "27b",
-      "teacher": "Qwen/Qwen3.8-27B",
-      "ladder": "/data/kl-ladder.json",
-      "bits": "1.75-bit",
-      "tokenDemo": true,
-      "gb": 5.95,
-      "originalGb": 54.66,
-      "announced": {
-        "margin": 0.015,
-        "share": 0.3333333333,
-        "slots": 1
-      },
-      "mix": [
-        [
-          "policy_tool_use",
-          220
-        ],
-        [
-          "function_calling",
-          140
-        ],
-        [
-          "terminal",
-          100
-        ],
-        [
-          "long_context",
-          60
-        ],
-        [
-          "reasoning",
-          60
-        ],
-        [
-          "science_hard",
-          60
-        ],
-        [
-          "instruction_following",
-          40
-        ],
-        [
-          "knowledge",
-          40
-        ],
-        [
-          "swe",
-          40
-        ],
-        [
-          "math",
-          20
-        ],
-        [
-          "date_time",
-          20
-        ]
-      ]
-    },
     "q2_9b": {
-      "label": "9B 1.75-bit",
+      "label": "9B ternary",
       "short": "9B",
       "slug": "9b",
       "open": true,
@@ -84,7 +15,7 @@
       "quant": "q2",
       "teacher": "Qwen/Qwen3.5-9B",
       "ladder": "/data/kl-ladder-qwen35_9b.json",
-      "bits": "1.75-bit",
+      "format": "Ternary",
       "gb": 2.42,
       "originalGb": 17.92,
       "announced": {
@@ -143,8 +74,77 @@
         ]
       ]
     },
+    "q2": {
+      "label": "27B ternary",
+      "open": true,
+      "genesis": "Bonsai 2",
+      "baseline": "Bonsai 2 27B",
+      "versus": "Bonsai 2",
+      "versusRepo": "prism-ml/Ternary-Bonsai-2-27B-gguf",
+      "family": "qwen38_27b",
+      "quant": "q2",
+      "short": "27B",
+      "slug": "27b",
+      "teacher": "Qwen/Qwen3.8-27B",
+      "ladder": "/data/kl-ladder.json",
+      "format": "Ternary",
+      "tokenDemo": true,
+      "gb": 5.95,
+      "originalGb": 54.66,
+      "announced": {
+        "margin": 0.015,
+        "share": 0.3333333333,
+        "slots": 1
+      },
+      "mix": [
+        [
+          "policy_tool_use",
+          220
+        ],
+        [
+          "function_calling",
+          140
+        ],
+        [
+          "terminal",
+          100
+        ],
+        [
+          "long_context",
+          60
+        ],
+        [
+          "reasoning",
+          60
+        ],
+        [
+          "science_hard",
+          60
+        ],
+        [
+          "instruction_following",
+          40
+        ],
+        [
+          "knowledge",
+          40
+        ],
+        [
+          "swe",
+          40
+        ],
+        [
+          "math",
+          20
+        ],
+        [
+          "date_time",
+          20
+        ]
+      ]
+    },
     "q2_35b": {
-      "label": "35B 2.6-bit",
+      "label": "35B ternary",
       "short": "35B",
       "slug": "35b",
       "open": true,
@@ -155,7 +155,7 @@
       "family": "qwen4_35b",
       "quant": "q2",
       "teacher": "Qwen/Qwen4-35B-A3B",
-      "bits": "2.6-bit",
+      "format": "Ternary",
       "packing": "PQ2_0",
       "serveFlags": "--spec-type ngram-mod",
       "genesisFile": "Ingot-genesis-35B-Q2.gguf",
@@ -217,8 +217,9 @@
       ]
     },
     "fp8": {
-      "label": "27B 8-bit",
+      "label": "27B FP8",
       "open": false,
+      "teacher": "Qwen/Qwen3.8-27B",
       "genesis": "Qwen FP8",
       "baseline": "genesis FP8",
       "versus": "Qwen FP8",
@@ -226,16 +227,22 @@
       "family": "qwen38_27b",
       "quant": "fp8",
       "short": "27B FP8",
-      "bits": "8-bit",
+      "format": "FP8",
       "slug": "fp8"
     }
   },
   "bench": {
     "q2": {
-      "protocol": "t1-minp05-32k-150",
+      "protocol": "g2-t1-minp05-32k-150",
       "topK": 20,
-      "teacherRun": "Qwen3.8-27B-BF16-t1minp05-32k",
-      "genesisRun": "Ingot-genesis-27B-Q2-t1minp05-32k",
+      "teacherRun": "Qwen3.8-27B-BF16-g2",
+      "genesisRun": "Ingot-genesis-27B-Q2-g2",
+      "carried": {
+        "protocol": "t1-minp05-32k-150",
+        "runs": {
+          "Qwen3.8-27B-BF16-t1minp05-32k": "Qwen3.8-27B-BF16-g2"
+        }
+      },
       "benchmarks": [
         {
           "name": "τ³-bench Airline",
@@ -278,31 +285,39 @@
         "teacher": 34,
         "exponent": 2.1,
         "shared": {
-          "coding": [
-            "SWE-bench Multilingual",
-            "Terminal-Bench 2.1"
+          "τ³-bench Airline": [
+            "τ³-bench Airline"
           ],
-          "reasoning": [
-            "GPQA Diamond",
-            "MATH-500"
+          "τ³-bench Banking": [
+            "τ³-bench Banking"
+          ],
+          "BFCL v4 Multi-turn": [
+            "BFCL v4 Multi-turn"
+          ],
+          "AutomationBench": [
+            "AutomationBench"
+          ],
+          "LongBench v2 Medium": [
+            "LongBench v2 Medium"
+          ],
+          "GPQA Diamond": [
+            "GPQA Diamond"
           ]
         }
       }
     },
     "q2_9b": {
-      "protocol": "prism-t1-k20-pp1-32k-150",
+      "protocol": "g2-prism-t1-k20-pp1-32k-150",
       "topK": 20,
-      "teacherRun": "Qwen3.5-9B-BF16",
-      "genesisRun": "Ingot-genesis-9B-Q2",
+      "teacherRun": "Qwen3.5-9B-BF16-g2",
+      "genesisRun": "Ingot-genesis-9B-Q2-g2",
+      "carried": {
+        "protocol": "prism-t1-k20-pp1-32k-150",
+        "runs": {
+          "Qwen3.5-9B-BF16": "Qwen3.5-9B-BF16-g2"
+        }
+      },
       "benchmarks": [
-        {
-          "name": "τ³-bench Telecom",
-          "kind": "Tool use"
-        },
-        {
-          "name": "τ³-bench Retail",
-          "kind": "Tool use"
-        },
         {
           "name": "BFCL v4 Multi-turn",
           "kind": "Function calling"
@@ -337,13 +352,41 @@
           "when": "milestone"
         }
       ],
-      "aa": null
+      "aa": {
+        "version": "v4.3.2",
+        "url": "https://artificialanalysis.ai/methodology/intelligence-benchmarking",
+        "teacher": 11,
+        "exponent": 2.1,
+        "shared": {
+          "BFCL v4 Multi-turn": [
+            "BFCL v4 Multi-turn"
+          ],
+          "IFBench": [
+            "IFBench"
+          ],
+          "LongBench v2 Short": [
+            "LongBench v2 Short"
+          ],
+          "GPQA Diamond": [
+            "GPQA Diamond"
+          ],
+          "MMLU-Pro": [
+            "MMLU-Pro"
+          ],
+          "PolyMATH": [
+            "PolyMATH"
+          ],
+          "BBEH Time Arithmetic": [
+            "BBEH Time Arithmetic"
+          ]
+        }
+      }
     },
     "q2_35b": {
-      "protocol": "t1-minp05-32k-150",
+      "protocol": "g2-t1-minp05-32k-150",
       "topK": 20,
-      "teacherRun": "Qwen4-35B-A3B-BF16",
-      "genesisRun": "Ingot-genesis-35B-Q2",
+      "teacherRun": "Qwen4-35B-A3B-BF16-g2",
+      "genesisRun": "Ingot-genesis-35B-Q2-g2",
       "benchmarks": [
         {
           "name": "τ³-bench Airline",
@@ -380,7 +423,26 @@
           "when": "milestone"
         }
       ],
-      "aa": null
+      "aa": {
+        "version": "v5.0.2",
+        "url": "https://artificialanalysis.ai/methodology/intelligence-benchmarking",
+        "teacher": 25,
+        "exponent": 2.1,
+        "shared": {
+          "BFCL v4 Multi-turn": [
+            "BFCL v4 Multi-turn"
+          ],
+          "AutomationBench": [
+            "AutomationBench"
+          ],
+          "LongBench v2 Medium": [
+            "LongBench v2 Medium"
+          ],
+          "GPQA Diamond": [
+            "GPQA Diamond"
+          ]
+        }
+      }
     }
   },
   "sizes": [
@@ -404,7 +466,7 @@
     },
     {
       "label": "Ingot",
-      "note": "1.75 bits per weight",
+      "note": "ternary weights",
       "gb": 5.95,
       "repo": null
     }

@@ -1,110 +1,102 @@
 import type { MouseEvent } from "react";
 import page from "../../content/page.json";
 import { useFeed } from "../../hooks/useFeed";
-import { useNow } from "../../hooks/useNow";
 import { useRound } from "../../hooks/useRound";
-import { ago, hubUrl, pct } from "../../lib/format";
-import { baselineOf, kingName, numeral } from "../../lib/kings";
-import { roundFacts, roundLabel, roundSlug } from "../../lib/rounds";
+import { hubUrl, pct } from "../../lib/format";
+import { baselineOf, kingName } from "../../lib/kings";
+import {
+  competitionOf,
+  formatsDiffer,
+  roundFacts,
+  roundFormat,
+  roundLabel,
+  roundModel,
+  roundSlug,
+} from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import type { Quant } from "../../types/feed";
 
 const t = page.roundTabs;
 const B = page.kings.beat;
+const H = page.dashHead;
 
-// the dashboard's head: the open competitions as tabs, and under them the picked one in three figures, the king to
-// beat, how far it has come and what takes its crown. A pick switches every section
-// below. Before the feed the same shapes hold the space
+// the dashboard's head: the page's title on the left; on the right a card with the open competitions as tabs (a third
+// each) and the picked one's king to beat, how far it has come and what takes its crown. A pick switches every section
+// below. Before the feed the card holds its place, empty
 export function RoundHead() {
-  const now = useNow();
   const { state } = useFeed();
   const { round, open, pick } = useRound();
   const feed = state.data;
-  if (!feed)
-    return (
-      <div className="round-head" aria-hidden="true">
-        <div className="round-tabs">
-          <span className="round-tab waiting" />
-          <span className="round-tab waiting" />
-        </div>
-        <div className="beat waiting" />
-      </div>
-    );
   const go = (e: MouseEvent<HTMLAnchorElement>, q: Quant) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     pick(q);
   };
-  const f = roundFacts(feed, round);
-  const king = f.king;
-  const margin = +(f.margin * 100).toFixed(2);
-  const teacher = fill(t.teacher, { teacher: f.teacher.split("/").pop() ?? f.teacher });
+  const f = feed ? roundFacts(feed, round) : null;
+  // the king to beat: the newest king, or while there is none genesis, each linked to its repo
+  const name = kingName(f?.king?.name ?? "GENESIS", round);
+  const repo = feed ? (f?.king?.hf_repo ?? competitionOf(feed, round)?.genesis) : null;
   return (
     <div className="round-head">
-      {open.length > 1 ? (
-        <div className="round-tabs" role="tablist" aria-label={t.label}>
-          {open.map((q) => {
-            const r = roundFacts(feed, q);
-            const on = q === round;
-            const gain = r.standing ? pct(r.standing.gain) : "—";
-            return (
-              <a
-                key={q}
-                role="tab"
-                aria-selected={on}
-                className={on ? "round-tab on" : "round-tab"}
-                href={`/dashboard?round=${roundSlug(q)}`}
-                onClick={(e) => go(e, q)}
-              >
-                <span className="round-tab-name">
-                  {roundLabel(q)}
-                </span>
-                <span className="round-tab-line">
-                  {r.king ? (
-                    <>
-                      {fill(t.king, { king: numeral(r.king.name, q) })} ·{" "}
-                      {fill(t.tabGain, { gain })}
-                    </>
-                  ) : (
-                    t.noKing
-                  )}
-                </span>
-              </a>
-            );
-          })}
+      <div className="round-intro">
+        <p className="round-eyebrow">{H.eyebrow}</p>
+        <h1 className="round-title">
+          {H.title} <span className="ink">{H.live}</span>
+        </h1>
+        <p className="round-lede">
+          <b>{roundModel(round)}</b> {fill(H.lede, { format: roundFormat(round).toLowerCase() })}
+        </p>
+      </div>
+      {!f ? (
+        <div className="round-card waiting" aria-hidden="true" />
+      ) : (
+        <div className="round-card">
+          {open.length > 1 ? (
+            <div className="round-tabs" role="tablist" aria-label={t.label}>
+              {open.map((q) => (
+                <a
+                  key={q}
+                  role="tab"
+                  aria-selected={q === round}
+                  className={q === round ? "round-tab on" : "round-tab"}
+                  href={`/dashboard?round=${roundSlug(q)}`}
+                  onClick={(e) => go(e, q)}
+                >
+                  <span className="round-tab-name">{roundModel(q)}</span>
+                  {formatsDiffer(open) ? <span className="round-tab-format">{roundFormat(q)}</span> : null}
+                </a>
+              ))}
+            </div>
+          ) : null}
+          <div role={open.length > 1 ? "tabpanel" : undefined} aria-label={roundLabel(round)}>
+            <dl className="beat">
+              <dt>{B.label}</dt>
+              <dd className="beat-name">
+                {repo ? (
+                  <a href={hubUrl(repo)} target="_blank" rel="noopener" title={`${name} on Hugging Face`}>
+                    {name}
+                  </a>
+                ) : (
+                  name
+                )}
+              </dd>
+            </dl>
+            <dl className="beat-facts">
+              <div className="beat-fact wide">
+                <dt title={fill(page.gain.title, { genesis: baselineOf(round) })}>
+                  <span>{fill(B.gain, { genesis: baselineOf(round).replaceAll(" ", "\u00a0") })}</span>
+                  <span>{B.gainOn}</span>
+                </dt>
+                <dd className="beat-value">{f.standing ? pct(f.standing.gain) : "—"}</dd>
+              </div>
+              <div className="beat-fact">
+                <dt>{B.win}</dt>
+                <dd className="beat-value">{fill(B.need, { margin: +(f.margin * 100).toFixed(2) })}</dd>
+              </div>
+            </dl>
+          </div>
         </div>
-      ) : null}
-      <dl className={open.length > 1 ? "beat" : "beat alone"} role={open.length > 1 ? "tabpanel" : undefined} aria-label={roundLabel(round)}>
-        <div>
-          <dt>{B.label}</dt>
-          <dd className="beat-name">
-            {king ? (
-              <a href={hubUrl(king.hf_repo)} target="_blank" rel="noopener" title={`${king.name} on Hugging Face`}>
-                {kingName(king.name, round)}
-              </a>
-            ) : (
-              kingName("GENESIS", round)
-            )}
-          </dd>
-          <dd className="beat-meta">{king ? fill(B.meta, { uid: king.uid ?? "?", ago: ago(king.crowned_at, now) }) : B.genesis}</dd>
-        </div>
-        <div>
-          <dt title={fill(page.gain.title, { genesis: baselineOf(round) })}>{fill(page.gain.label, { genesis: baselineOf(round) })}</dt>
-          <dd className="beat-gain">{f.standing ? pct(f.standing.gain) : "—"}</dd>
-          <dd className="beat-meta">
-            {king ? `${page.gain.note} · ${teacher}` : teacher}
-          </dd>
-        </div>
-        <div>
-          <dt>{B.win}</dt>
-          <dd className="beat-need">{fill(B.need, { margin })}</dd>
-          <dd className="beat-meta">
-            <a className="link" href="#method">
-              {B.how}
-            </a>
-          </dd>
-        </div>
-      </dl>
+      )}
     </div>
   );
 }

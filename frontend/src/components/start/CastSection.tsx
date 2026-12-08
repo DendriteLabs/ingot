@@ -9,7 +9,7 @@ export function CastSection() {
   const c = start.cast;
   const { round } = useRound();
   return (
-    <Section id="cast" meta={meta("cast")} headline={c.headline} tag={roundTitle(round)}>
+    <Section compact id="cast" meta={meta("cast")} headline={c.headline} tag={roundTitle(round)}>
       <div className="cast">
         <div className="cast-text">
           <ol className="cast-steps">

@@ -39,8 +39,8 @@ const gridFor = (width: number) => {
 // full-precision weights snap to −1, 0 or +1, a block at a time, and the file shrinks with them: from the picked
 // competition's original to its ternary file
 export function QuantCast({ round }: { round: Quant }) {
-  const spec = model.rounds[round] as { gb?: number; originalGb?: number; bits?: string };
-  const after = fill(fig.after, { bits: (spec.bits ?? "1.75-bit").replace(/-bit$/, "") });
+  const spec = model.rounds[round] as { gb?: number; originalGb?: number };
+  const after = fig.after;
   const FROM_GB = spec.originalGb ?? model.sizes[0].gb;
   const TO_GB = spec.gb ?? model.sizes.at(-1)!.gb;
   const still = useReducedMotion();

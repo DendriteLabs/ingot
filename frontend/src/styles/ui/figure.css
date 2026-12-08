@@ -58,8 +58,9 @@
   padding: 12px 14px;
   font-size: 13px;
   line-height: 1.55;
-  color: var(--bg);
-  background: var(--fg);
+  color: var(--fg-2);
+  border: 1px solid var(--line);
+  background: var(--bg);
   visibility: hidden;
   opacity: 0;
   transition:
@@ -83,9 +84,8 @@
 }
 .fig-body {
   padding: var(--s-5);
+  border: 1px solid var(--line);
   background-color: var(--panel);
-  background-image: radial-gradient(circle, var(--panel-dot) 0.8px, transparent 1.2px);
-  background-size: 14px 14px;
 }
 @media (hover: none) {
   .hide-touch {

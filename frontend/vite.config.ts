@@ -1,6 +1,23 @@
+import fs from "node:fs";
 import https from "node:https";
-import { defineConfig, loadEnv, type ProxyOptions } from "vite";
+import path from "node:path";
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
+
+// in dev, a feed file under .preview/ (not in git, not built) answers before the live site does: a feed not
+// published yet, such as .preview/api/heldout.json, can be looked at on the page first
+const preview = (): Plugin => ({
+  name: "ingot-preview-feeds",
+  configureServer(server) {
+    const root = path.resolve(".preview");
+    server.middlewares.use((req, res, next) => {
+      const file = path.join(root, decodeURIComponent((req.url ?? "").split("?")[0]));
+      if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next();
+      res.setHeader("Content-Type", file.endsWith(".json") ? "application/json" : "application/octet-stream");
+      fs.createReadStream(file).pipe(res);
+    });
+  },
+});
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ["INGOT_", "VITE_"]);
@@ -15,7 +32,7 @@ export default defineConfig(({ mode }) => {
   const proxy = { "/api": upstream, "/data": upstream, "/llms.txt": upstream };
 
   return {
-    plugins: [react()],
+    plugins: [react(), preview()],
     server: {
       host: "0.0.0.0",
       port: 5174,

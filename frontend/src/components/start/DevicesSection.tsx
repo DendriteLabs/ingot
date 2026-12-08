@@ -25,7 +25,7 @@ export function DevicesSection() {
   const top = Math.max(1, ...(m?.rows ?? []).map((r) => r.high ?? 0));
   const headline = `${size ? fill(d.headline, { gb: gb(size) }) : ""}${m ? ` ${m.memory}` : ""}`.trim();
   return (
-    <Section id="devices" meta={meta("devices")} headline={headline || undefined} tag={roundTitle(round)}>
+    <Section compact id="devices" meta={meta("devices")} headline={headline || undefined} tag={roundTitle(round)}>
       {m ? (
         <Figure className="devices-fig" label={d.label} caption={m.source} panel={false}>
           <ul className="devices">

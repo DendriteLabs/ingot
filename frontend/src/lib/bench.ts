@@ -21,6 +21,8 @@ export interface BenchSpec {
   // `when: "milestone"`: run at milestone kings only, not for every king
   benchmarks: { name: string; kind: string; when?: string }[];
   aa: AaConfig | null;
+  // reference runs recorded under the same settings before the protocol was renamed: old run name -> the name it counts as
+  carried?: { protocol: string; runs: Record<string, string> };
 }
 
 const SPECS = model.bench as Partial<Record<Quant, BenchSpec>>;
@@ -29,9 +31,14 @@ export const benchSpec = (round: Quant): BenchSpec | null => SPECS[round] ?? nul
 
 export const complete = (r: BenchRun) => r.status === "complete" && typeof r.score === "number" && Number.isFinite(r.score);
 
-// a round's runs: its protocol only, a stopped run left out
-export const roundRuns = (results: BenchRun[], protocol: string) =>
-  results.filter((r) => r.protocol?.id?.startsWith(`${protocol}-`) && r.status !== "stopped");
+// a round's runs: its protocol only, a stopped run left out, plus its carried reference runs under their new name
+export const roundRuns = (results: BenchRun[], { protocol, carried }: BenchSpec) =>
+  results.flatMap((r) => {
+    if (r.status === "stopped") return [];
+    if (r.protocol?.id?.startsWith(`${protocol}-`)) return [r];
+    const as = carried && r.protocol?.id?.startsWith(`${carried.protocol}-`) ? carried.runs[r.model] : undefined;
+    return as ? [{ ...r, model: as }] : [];
+  });
 
 // a model's run on a benchmark: the newest complete one, or the one under a given protocol version
 export function runOf(runs: BenchRun[], model: string, benchmark: string, protocol?: string) {

@@ -7,6 +7,10 @@
   grid-template-columns: 150px minmax(0, 1fr);
   gap: 0 40px;
 }
+/* a page without the section index: its content takes the frame's width */
+.shell.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
 .index {
   position: sticky;
   top: var(--header-h);

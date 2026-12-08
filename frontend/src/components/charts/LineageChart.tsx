@@ -30,6 +30,8 @@ interface Props {
   margin?: number | null;
   // a quiet line under the chart, where the chapters before this one are
   below?: ReactNode;
+  // the chart alone, for the dashboard: every king's time, the line below genesis, no notes, legend or controls
+  plain?: boolean;
 }
 
 const NO_CHAPTERS: Chapter[] = [];
@@ -56,7 +58,7 @@ function readingOf(line: ReturnType<typeof lineage>, kings: RankedKing[], metric
   };
 }
 
-export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS, only, margin = null, below }: Props) {
+export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS, only, margin = null, below, plain }: Props) {
   const { theme } = useTheme();
   const [metric, setMetric] = useState<Metric>("gain");
   const [range, setRange] = useState<Range>("all");
@@ -99,7 +101,7 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
 
   const crowned = useMemo(() => line.points.flatMap((p, i) => (p.kind === "king" || p.kind === "start" ? [i] : [])), [line]);
   const notes = useMemo(
-    () => ({
+    () => plain ? { target: null, start: null, none: null } : ({
       target:
         line.target != null
           ? { at: line.target, text: fill(crownedYet ? D.chartTarget : page.kings.noKingTarget, { value: value(metric, line.target) }) }
@@ -107,7 +109,7 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
       start: opening && dataset ? fill(D.chartOpening, { king: numeral(opening.label) }) : null,
       none: !open || line.crowned ? null : !crownedYet ? page.kings.noKing : opening && dataset ? D.chartNone : null,
     }),
-    [line, metric, opening, dataset, open, crownedYet],
+    [line, metric, opening, dataset, open, crownedYet, plain],
   );
   // read when drawn, so new data redraws the chart instead of rebuilding it (a rebuild starts over)
   const drawn = useRef({ yRange, crowned, notes });
@@ -195,18 +197,23 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
 
   // the pointer reads a point only when it is on it, within SNAP_PX both ways: a coronation or a lost challenge.
   // Anywhere else it reads the line under it
+  // where the point the pointer reads sits in the chart's box, for the plain chart's readout beside it
+  const hitAt = useRef<{ left: number; top: number; width: number } | null>(null);
   const pick = useCallback(
     (u: uPlot, left: number, top: number) => {
       const pts = line.points.map((p, i) => {
         const y = (p.kind === "king" || p.kind === "start") && shown[0] ? line.king[i] : p.kind === "challenger" && shown[1] ? line.challengers[i] : null;
         if (y == null) return null;
         const at = { x: u.valToPos(line.x[i], "x"), y: u.valToPos(y, "y") };
-        return Math.abs(at.x - left) <= SNAP_PX && Math.abs(at.y - top) <= SNAP_PX ? at : null;
+        // the plain chart reads a point by its time alone, wherever the pointer is up and down
+        return Math.abs(at.x - left) <= SNAP_PX && (plain || Math.abs(at.y - top) <= SNAP_PX) ? at : null;
       });
       const i = nearest2d(pts, left, top);
+      const p = i == null ? null : pts[i];
+      hitAt.current = p ? { left: u.over.offsetLeft + p.x, top: u.over.offsetTop + p.y, width: u.root.clientWidth } : null;
       return i == null ? null : { idx: i, series: line.points[i].kind === "challenger" ? 2 : 1 };
     },
-    [line, shown],
+    [line, shown, plain],
   );
   // the readout: the point under the pointer; else, on the plot, the line at the pointer's time; else the latest
   const at = useMemo(() => {
@@ -242,6 +249,45 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
       {pointed ? <span className="when">{r.when}</span> : null}
     </>
   );
+  const chart = line.x.length ? (
+    <ChartLink href={evalId != null ? `${page.links.evalPage}${evalId}` : null}>
+      <div className="chart-read">
+        <UPlot
+          options={options}
+          data={data}
+          height={plain ? 280 : 300}
+          range={windowed}
+          shown={shown}
+          onCursor={setIdx}
+          pick={pick}
+          onFree={setFree}
+          label={`Kings' ${metric === "gain" ? `KL below ${baselineOf(kings[0] ? roundOf(kings[0]) : undefined)}` : "KL"} over time`}
+        />
+        {/* the plain chart reads a point in a box above it: that coronation or lost challenge, and when */}
+        {plain && idx != null && hitAt.current ? (
+          <Readout
+            at={hitAt.current}
+            title={
+              idx != null && line.points[idx]?.kind === "challenger"
+                ? reading.challenger
+                : `${reading.king ?? ""} · ${reading.kingValue}`
+            }
+            note={reading.when}
+          />
+        ) : null}
+        {/* off a point: the line's own value at the pointer's time, on a chip that rides the cursor's line;
+            never a value the line does not hold */}
+        {free && idx == null && at != null ? (
+          <span className="chart-chip num" style={{ left: free.left }} aria-hidden="true">
+            {value(metric, line.king[at])}
+          </span>
+        ) : null}
+      </div>
+    </ChartLink>
+  ) : (
+    <p className="chart-empty">No kings in this round yet.</p>
+  );
+  if (plain) return <div className="lineage-plain">{chart}</div>;
   const note = opening && dataset ? ` ${D.chartNote}` : "";
   const genesis = baselineOf(kings[0] ? roundOf(kings[0]) : undefined);
 
@@ -268,33 +314,19 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
       <Legend widest={wide != null ? [legend(readingOf(line, own, metric, wide, on), false, true)] : []}>
         {legend(reading, true, idx != null || at != null)}
       </Legend>
-      {line.x.length ? (
-        <ChartLink href={evalId != null ? `${page.links.evalPage}${evalId}` : null}>
-          <div className="chart-read">
-            <UPlot
-              options={options}
-              data={data}
-              height={300}
-              range={windowed}
-              shown={shown}
-              onCursor={setIdx}
-              pick={pick}
-              onFree={setFree}
-              label={`Kings' ${metric === "gain" ? `KL below ${genesis}` : "KL"} over time`}
-            />
-            {/* off a point: the line's own value at the pointer's time, on a chip that rides the cursor's line;
-                never a value the line does not hold */}
-            {free && idx == null && at != null ? (
-              <span className="chart-chip num" style={{ left: free.left }} aria-hidden="true">
-                {value(metric, line.king[at])}
-              </span>
-            ) : null}
-          </div>
-        </ChartLink>
-      ) : (
-        <p className="chart-empty">No kings in this round yet.</p>
-      )}
+      {chart}
       {below ? <p className="fig-below">{below}</p> : null}
     </Figure>
+  );
+}
+
+// the plain chart's reading: a small box above the point or the pointer, turned to its left near the right edge
+function Readout({ at, title, note }: { at: { left: number; top: number; width?: number }; title: string; note: string }) {
+  const flip = at.width ? at.left > at.width * 0.7 : false;
+  return (
+    <span className={flip ? "chart-readout flip" : "chart-readout"} style={{ left: at.left, top: at.top }} aria-hidden="true">
+      <b>{title}</b>
+      <span>{note}</span>
+    </span>
   );
 }

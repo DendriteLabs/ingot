@@ -122,3 +122,16 @@
   padding: 2px 8px;
   background: var(--bg);
 }
+/* on the dashboard: the lineage's plain panel, and the line drawn tighter, room only for the labels above and below */
+.fig-plain .fig-body {
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--line);
+}
+.fig-plain .dline {
+  height: 136px;
+  margin: 0;
+}
+.fig-plain .dline-track,
+.fig-plain .dline-mark {
+  top: 68px;
+}

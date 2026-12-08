@@ -38,8 +38,9 @@
   z-index: 2;
   transform: translate(8px, -50%);
   padding: 2px 6px;
-  background: var(--fg);
-  color: var(--bg);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
   font-family: var(--mono);
   font-size: 12px;
   white-space: nowrap;
@@ -57,8 +58,9 @@
   top: 2px;
   transform: translateX(-50%);
   padding: 1px 6px;
-  background: var(--fg);
-  color: var(--bg);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
   font-size: 12px;
   line-height: 1.5;
   white-space: nowrap;
@@ -69,4 +71,40 @@
   margin-top: var(--s-3);
   font-size: var(--t-small);
   color: var(--muted);
+}
+/* the dashboard lineage's reading: above the point or the pointer, the king or challenger and its value, then when */
+.chart-readout {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  padding: var(--s-2) var(--s-3);
+  transform: translate(-50%, calc(-100% - 12px));
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: var(--t-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chart-readout.flip {
+  transform: translate(calc(-100% + 16px), calc(-100% - 12px));
+}
+.chart-readout b {
+  font-weight: 600;
+}
+.chart-readout span {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--muted);
+}
+/* the plot panels' ground: a faint square grid, as the old charts had, so a sparse line does not float on nothing;
+   every figure's panel has it */
+.lineage-plain,
+.fig-body,
+.bench-card-bars {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
 }

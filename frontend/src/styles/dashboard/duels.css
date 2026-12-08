@@ -1,110 +1,163 @@
-/* Duels: the queue, the history of finished duels, then the figures. */
-/* the queue every competition shares, one strip over the history: the eval running now, then who waits behind it */
-.queue-strip {
-  display: flex;
-  flex-wrap: wrap;
-  background: var(--panel);
+/* Duels: the queue every competition shares, the finished duels and the failures, each a table in a panel. */
+.d-box {
+  overflow: auto;
   border: 1px solid var(--line);
-  font-size: 17px;
+  background: var(--panel);
 }
-.q-now,
-.q-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
-  padding: 13px 18px;
+/* a long table scrolls inside its panel */
+.d-box.scroll {
+  max-height: 560px;
 }
-.q-now {
-  flex: 1 1 440px;
+.d-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
 }
-.q-next {
-  flex: 0 1 auto;
-  border-left: 1px solid var(--line);
-}
-.q-now .q-progress {
-  flex: 1 1 160px;
-  max-width: 320px;
-  font-size: 14px;
-}
-.q-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.d-tbl th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 13px 16px;
+  text-align: left;
   font-family: var(--mono);
-  font-size: 14px;
-}
-.q-list li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-/* a submission's competition */
-.q-tag {
-  padding: 1px 5px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  border: 1px solid var(--line-strong);
-}
-.queue-duel .q-tag {
-  margin-right: 4px;
-  vertical-align: 2px;
-}
-.queue-duel {
-  font-weight: 300;
-}
-.queue-duel .miner-link {
+  font-size: 12px;
   font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  background: var(--panel);
+  /* the head's rule, drawn as a shadow so it stays under the head while the body scrolls */
+  box-shadow: inset 0 -1px 0 var(--line);
 }
-.q-progress {
-  display: grid;
-  grid-template-columns: minmax(40px, 1fr) auto;
-  align-items: center;
-  gap: 12px;
+.d-tbl td {
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+  /* cells in two fonts line up on their text, and a wrapped reason's first line with the rest of its row */
+  vertical-align: baseline;
 }
-.q-progress .num {
+.d-tbl tbody tr:first-child td {
+  border-top: 0;
+}
+.d-tbl .r {
   text-align: right;
 }
-.q-progress .bar {
-  min-width: 0;
+.d-tbl .num,
+.d-tbl .soft {
+  font-family: var(--mono);
+  font-size: 13px;
 }
-/* Table 2, the history: like the other tables; the margin column takes the free width, a crowned row shaded brass */
-/* the history's rows a little lower than the other tables' */
-.tbl.history td {
-  padding-top: 7px;
-  padding-bottom: 7px;
+.d-tbl .soft {
+  color: var(--fg-2);
 }
-.tbl.history .margin {
-  width: 100%;
+.d-tbl .empty {
+  padding: 28px 16px !important;
 }
-.tbl.history tr.crowned td {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+.d-tbl tr.row-link {
+  cursor: pointer;
 }
-.tbl.history tr.crowned .margin {
-  font-weight: 500;
-  color: var(--ink);
+.d-tbl tr.row-link:hover td,
+.d-tbl tr.row-link:focus-visible td {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
 }
-.result {
+.d-tbl tr.row-link:focus-visible {
+  outline: none;
+}
+.d-comp {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--fg-2);
+}
+/* a stage or a result: small capitals in a box; a crowning in brass (its text in --ink: brass on dark, graphite on light) */
+.d-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-2);
+  border: 1px solid var(--line-strong);
+}
+.d-badge.lost {
   color: var(--muted);
 }
-.result.failed {
-  color: var(--bad);
+.d-badge.crowned {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
-@media (max-width: 760px) {
-  .q-next {
-    flex-basis: 100%;
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-  .tbl.history .col-hotkey {
-    display: none;
-  }
+/* the queue: the submission being worked on has a brass edge, its state and its progress in brass */
+.d-tbl tr.working td {
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
 }
-#queue {
-  margin-top: 32px;
+.d-tbl tr.working td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.q-state-cell {
+  width: 36%;
+}
+.q-state {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.q-state.on {
+  color: var(--ink);
+}
+.q-state.on::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  vertical-align: 2px;
+  background: var(--accent);
+}
+.q-prog {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.q-prog .bar {
+  flex: 1;
+  height: 3px;
+}
+/* the history: the king links out, a crowning's margin in brass */
+.d-king {
+  width: 30%;
+}
+.d-king a {
+  color: var(--fg);
+  transition: color 0.15s;
+}
+.d-king a:hover {
+  color: var(--accent);
+}
+.d-lead.won {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* the fails: the step that stopped a submission in small capitals, then why, wrapping */
+.d-tbl td.d-reason {
+  width: 100%;
+  white-space: normal;
+  color: var(--fg-2);
+  line-height: 1.45;
+}
+.d-code {
+  margin-right: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
 }

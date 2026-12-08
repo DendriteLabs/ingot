@@ -8,12 +8,13 @@
 .stats > div {
   min-width: 0;
   padding: var(--s-4);
+  border: 1px solid var(--line);
   background: var(--panel);
 }
 .stats dt {
   font-family: var(--mono);
   font-size: 12px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }

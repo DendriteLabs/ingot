@@ -7,7 +7,7 @@ import { chapterAt, chaptersOf, roundStart, type Chapter } from "./datasets";
 type RoundSpec = { family: string; quant: string };
 const ROUNDS = Object.entries(model.rounds) as [Quant, RoundSpec][];
 
-// a round is a model family and a quantization, as the validator's chain.toml pairs them: the 27B 1.75-bit round is
+// a round is a model family and a quantization, as the validator's chain.toml pairs them: the 27B ternary round is
 // qwen38_27b + q2, the 9B one qwen35_9b + q2. A family is matched by its start. A row that carries no family (from a
 // backend before rounds had one) goes by its quant alone, to the first round that has it; a backend from before the
 // 2-bit round sends no quant: everything it knew was 8-bit
@@ -18,7 +18,7 @@ export function roundOf(row: { quant: string | null; family?: string | null }): 
   return (hit ?? ROUNDS.find(([, r]) => r.quant === quant))?.[0] ?? "fp8";
 }
 
-// genesis goes by its name too where it has one, " (Bonsai 2)" in the 1.75-bit round; the live round when not known
+// genesis goes by its name too where it has one, " (Bonsai 2)" in the 27B ternary round; the live round when not known
 export const genesisTag = (quant: Quant = model.round as Quant) => {
   const name = model.rounds[quant].genesis;
   return name ? ` (${name})` : "";

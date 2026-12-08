@@ -223,8 +223,8 @@
   border: 1px solid var(--line);
 }
 .tok-sum-box h3 {
-  font-size: 17px;
-  font-weight: 500;
+  font-size: var(--t-body);
+  font-weight: 600;
 }
 .tok-sum-note {
   margin: 2px 0 12px;
@@ -288,8 +288,8 @@
   content: "−";
 }
 .tok-more-title {
-  font-size: 17px;
-  font-weight: 500;
+  font-size: var(--t-body);
+  font-weight: 600;
 }
 .tok-more > summary:hover .tok-more-title {
   text-decoration: underline;

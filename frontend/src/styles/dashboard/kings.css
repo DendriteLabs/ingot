@@ -1,18 +1,96 @@
-/* Kings: earning slots, king names. */
+/* Kings: earning slots, king names. Earning now and the registration cost share a row, the slots two thirds. */
+.earn-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: stretch;
+  margin-top: 40px;
+}
+.earn-row > .fig {
+  margin-top: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.earn-row > .fig > .fig-body,
+.earn-row > .fig > .earn-list {
+  height: 100%;
+}
+/* the kings earning now: one row per competition, as the king list draws them, the shown competition's marked */
+.earn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  grid-auto-rows: 1fr;
+  column-gap: var(--s-4);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.earn-list li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line);
+}
+.earn-list li:last-child {
+  border-bottom: 0;
+}
+.earn-list li.current {
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.earn-where {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--fg-2);
+}
+.earn-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.earn-who > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  transition: color 0.15s;
+}
+.earn-who a:hover {
+  color: var(--accent);
+}
+.earn-meta {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.earn-share {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .slots {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--s-3);
 }
-/* each slot a box like the stats; the newest king marked in brass, an open slot only outlined */
+/* each slot the lineage's plain panel; the shown competition's king marked in brass along the top */
 .slot {
   min-width: 0;
+  display: grid;
+  /* the name at the top, who and until when at the foot, as tall as the registration cost beside them */
+  align-content: space-between;
   padding: var(--s-4);
   background: var(--panel);
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
 }
 .slot.newest {
   box-shadow: inset 0 2px 0 var(--accent);
@@ -22,29 +100,35 @@
   border: 1px dashed var(--line-strong);
 }
 .slot-share {
-  font-size: 12px;
+  font-weight: 600;
+  font-size: var(--t-small);
 }
 .slot-top {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: var(--s-2);
 }
 .slot-n {
-  font-size: 24px;
-  font-weight: 300;
-  letter-spacing: -0.02em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 600;
+  transition: color 0.15s;
 }
 .slot-n:hover {
-  color: var(--ink);
+  color: var(--accent);
 }
 .slot.newest .slot-n {
   color: var(--ink);
 }
 .slot-meta {
-  margin-top: 6px;
+  margin-top: var(--s-2);
   line-height: 1.6;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .king-n {
@@ -59,6 +143,11 @@
 @media (max-width: 1100px) {
   .slots {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .earn-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 600px) {
@@ -85,7 +174,7 @@
 
 /* one slot per competition: as wide as the competitions above, the shown one's empty slot outlined in brass */
 .slots.per-round {
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 @media (max-width: 600px) {
   .slots.per-round {
@@ -95,7 +184,7 @@
     padding: 14px 14px 16px;
   }
   .slots.per-round .slot-n {
-    font-size: 24px;
+    font-size: 16px;
   }
 }
 .slot.open.current {
@@ -107,4 +196,148 @@
   margin-top: var(--s-1);
   font-size: 11px;
   opacity: 0.8;
+}
+
+/* the kings: the lineage beside the list of kings, the two the same height */
+.kings-board {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: stretch;
+}
+.lineage-plain {
+  min-width: 0;
+  padding: var(--s-3) var(--s-3) var(--s-1) 0;
+  border: 1px solid var(--line);
+  background-color: var(--panel);
+}
+/* as tall as the chart: a few kings share it, more scroll inside */
+.king-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: 0;
+  min-height: 100%;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  grid-auto-rows: max-content;
+  column-gap: var(--s-4);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.king-list li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line);
+}
+.king-list li:last-child {
+  border-bottom: 0;
+}
+/* the reigning king: a brass edge and a wash, as the old list had it */
+.king-list li.current {
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.king-list-n {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+.king-list-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.king-list-who a,
+.king-list-who > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  transition: color 0.15s;
+}
+.king-list-who a:hover {
+  color: var(--accent);
+}
+.king-list-meta {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.king-list-gain {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.king-list li.start:not(.current) .king-list-who a,
+.king-list li.start:not(.current) .king-list-who > :first-child,
+.king-list li.start:not(.current) .king-list-gain {
+  color: var(--muted);
+  font-weight: 500;
+}
+@media (max-width: 960px) {
+  .kings-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .king-list {
+    height: auto;
+    max-height: 320px;
+  }
+}
+
+/* what an eval draws: a row of outlined boxes on the lineage's plain panel, one per domain, as wide as its share; a
+   box is never narrower than its longest word, so every name is written in full (wrapping at its spaces) */
+.eval-mix {
+  list-style: none;
+  margin: 0;
+  display: flex;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.eval-mix li {
+  flex-basis: 0;
+  min-width: min-content;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 2px;
+  padding: var(--s-2);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--line-strong);
+  transition: border-color 0.15s;
+}
+.eval-mix-name {
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--fg-2);
+}
+.eval-mix-n {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.eval-mix li:hover {
+  border-color: var(--fg-2);
+  border-top-color: var(--accent);
+}
+.eval-mix li:hover .eval-mix-name {
+  color: var(--fg);
+}
+@media (max-width: 760px) {
+  .eval-mix {
+    flex-wrap: wrap;
+  }
+  .eval-mix li {
+    flex-basis: 30%;
+  }
 }

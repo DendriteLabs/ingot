@@ -153,8 +153,9 @@
   z-index: 2;
   transform: translateX(-50%);
   padding: 4px 8px;
-  background: var(--fg);
-  color: var(--bg);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
   font-family: var(--mono);
   font-size: 12px;
   white-space: nowrap;
@@ -177,4 +178,163 @@
 /* a benchmark no model has run yet: listed, quiet */
 .dots-row.unrun .name {
   color: var(--muted);
+}
+
+/* The dashboard's benchmark cards: one per benchmark, the original, genesis and the picked king as bars. The type
+   follows the head and the king list: names in semibold, figures in bold, notes in small mono. */
+.bench-cards {
+  --gap: var(--s-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5) var(--gap);
+}
+/* --cols to a row; a shorter last row's cards grow to fill it, so no row ends in an empty slot */
+.bench-card {
+  flex: 1 1 calc((100% - (var(--cols, 4) - 1) * var(--gap)) / var(--cols, 4));
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.bench-card-head {
+  display: grid;
+  gap: 2px;
+}
+.bench-card-name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bench-card-kind {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--muted);
+}
+/* the lineage's plain panel */
+.bench-card-body {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-2) var(--s-2);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.bench-card-values,
+.bench-card-bars,
+.bench-card-labels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--s-1);
+  text-align: center;
+}
+.bench-card-values .v {
+  display: grid;
+  gap: 2px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-2);
+}
+.bench-card-values .v.king {
+  color: var(--fg);
+  font-weight: 600;
+}
+.bench-card-values i {
+  font-style: normal;
+  font-weight: 400;
+  font-size: var(--t-label);
+  font-family: var(--mono);
+  line-height: 1.4;
+  color: var(--muted);
+}
+.bench-card-values small {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  font-weight: 400;
+  color: var(--muted);
+}
+.bench-card-values .v.king small {
+  color: var(--fg);
+}
+.bench-card-values .v.king small.noisy {
+  color: var(--muted);
+}
+/* the bars stand on one baseline; a dotted line marks genesis's height across the three */
+.bench-card-bars {
+  position: relative;
+  height: 112px;
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+}
+.bench-card-bars::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--base);
+  border-top: 1px dotted color-mix(in srgb, var(--muted) 45%, transparent);
+  pointer-events: none;
+}
+.bench-card-bars .bench-bar {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+/* each bar outlined on three sides: the original dashed and empty, genesis in grey, the king in brass that fades down
+   as the lineage's line does */
+.bench-card-bars .bench-bar i {
+  display: block;
+  width: min(30px, 64%);
+  border: 1px solid var(--fg-2);
+  border-bottom: 0;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.bench-card-bars .bench-bar.teacher i {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--fg-2) 40%, transparent);
+}
+.bench-card-bars .bench-bar.genesis i {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--fg-2) 30%, transparent), color-mix(in srgb, var(--fg-2) 6%, transparent));
+}
+.bench-card-bars .bench-bar.king i {
+  border-color: var(--accent);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 32%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+}
+/* a bar and its name under it are one link: pointing at either lights both, the outline in the page's ink (the king's
+   stays brass and deepens) and the name in the page's ink */
+.bench-card-body:has(.teacher:hover) .bench-bar.teacher i,
+.bench-card-body:has(.genesis:hover) .bench-bar.genesis i {
+  border-color: var(--fg);
+}
+.bench-card-body:has(.teacher:hover) .bench-card-labels .teacher,
+.bench-card-body:has(.genesis:hover) .bench-card-labels .genesis,
+.bench-card-body:has(.king:hover) .bench-card-labels .king {
+  color: var(--fg);
+}
+.bench-card-body:has(.king:hover) .bench-bar.king i {
+  border-color: var(--accent);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 45%, transparent), color-mix(in srgb, var(--accent) 8%, transparent));
+}
+.bench-card-labels a {
+  transition: color 0.15s;
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  line-height: 1.3;
+  color: var(--muted);
+  text-wrap: balance;
+}
+@media (max-width: 960px) {
+  .bench-cards {
+    --cols: 2 !important;
+  }
 }

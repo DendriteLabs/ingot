@@ -1,44 +1,25 @@
+import { useFeed } from "../../hooks/useFeed";
 import { useNow } from "../../hooks/useNow";
-import { useRound } from "../../hooks/useRound";
-import { useStream } from "../../hooks/useStream";
-import { queueView } from "../../lib/activity";
-import { numeral, roundOf } from "../../lib/kings";
-import { openRounds, roundFacts, roundShort } from "../../lib/rounds";
-import type { QueueRow } from "../../types/feed";
 import { Section } from "../shell/Section";
 import { Loading } from "../ui/Loading";
-import { DuelsTable } from "./DuelsTable";
-import { QueueNow } from "./QueueNow";
+import { FailsTable, HistoryTable, QueueTable } from "./DuelTables";
 
+// the queue every competition shares, then the finished duels and the failures of all of them, each row naming its
+// competition
 export function DuelsSection() {
   const now = useNow(10_000);
-  // the picked competition's duels: closed rounds keep theirs in the archive
-  const { round } = useRound();
-  const { feed, events } = useStream(round);
-  if (!feed)
-    return (
-      <Section id="duels" headline={<Loading height={96} />}>
-        <Loading height={200} />
-      </Section>
-    );
-
-  const facts = roundFacts(feed, round);
-  const margin = +(facts.margin * 100).toFixed(2);
-  // one queue serves every competition: each submission is tagged with its own and faces its own king
-  const queue = queueView(feed.queue.rows);
-  const open = openRounds(feed);
-  const roundOfRow = (q: QueueRow) => (q.quant ? roundOf({ quant: q.quant, family: q.family }) : round);
-  const tagFor = (q: QueueRow) => (open.length > 1 ? roundShort(roundOfRow(q)) : null);
-  const kingFor = (q: QueueRow) => {
-    const r = roundOfRow(q);
-    return roundFacts(feed, r).king?.name ?? numeral("GENESIS", r);
-  };
-
+  const feed = useFeed().state.data;
   return (
-    <Section id="duels" headline={<QueueNow view={queue} kingFor={kingFor} tagFor={tagFor} />}>
-      <div id="queue">
-        <DuelsTable events={events} now={now} margin={margin} netuid={feed.netuid} />
-      </div>
+    <Section compact id="duels">
+      {feed ? (
+        <>
+          <QueueTable rows={feed.queue.rows} now={now} netuid={feed.netuid} />
+          <HistoryTable feed={feed} now={now} />
+          <FailsTable feed={feed} now={now} />
+        </>
+      ) : (
+        <Loading height={320} />
+      )}
     </Section>
   );
 }

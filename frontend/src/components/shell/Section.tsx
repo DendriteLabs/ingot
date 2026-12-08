@@ -16,7 +16,7 @@ const chance = (a: number, b: number, c: number) => {
 const MARK = { cols: 16, rows: 3, cell: 7, pitch: 11 };
 
 // a decoration for a section's empty top right corner: a few rows of blocks that thin out toward the title, a
-// different scatter per section. It carries no meaning, takes no room, and only the pages that ask for it show it
+// different scatter per section. It carries no meaning and takes no room
 function SectionMark({ seed }: { seed: number }) {
   const cells = [];
   for (let x = 0; x < MARK.cols; x++)
@@ -24,7 +24,14 @@ function SectionMark({ seed }: { seed: number }) {
       const r = chance(x, y, seed);
       if (r > ((x + 1) / MARK.cols) ** 1.6) continue;
       cells.push(
-        <rect key={`${x}.${y}`} x={x * MARK.pitch} y={y * MARK.pitch} width={MARK.cell} height={MARK.cell} opacity={0.35 + 0.65 * chance(y, x, seed + 7)} />,
+        <rect
+          key={`${x}.${y}`}
+          x={x * MARK.pitch}
+          y={y * MARK.pitch}
+          width={MARK.cell}
+          height={MARK.cell}
+          opacity={0.35 + 0.65 * chance(y, x, seed + 7)}
+        />,
       );
     }
   const [w, h] = [MARK.cols * MARK.pitch - (MARK.pitch - MARK.cell), MARK.rows * MARK.pitch - (MARK.pitch - MARK.cell)];
@@ -42,15 +49,31 @@ export function Section({
   meta,
   headline,
   tag,
+  compact,
   children,
 }: {
   id: string;
   meta?: SectionMeta;
   headline?: ReactNode;
   tag?: string;
+  // one line under a rule: the number, the name and the competition in small capitals, the mark at the right
+  compact?: boolean;
   children?: ReactNode;
 }) {
   const s = meta ?? page.sections.find((x) => x.id === id)!;
+  if (compact)
+    return (
+      <section className="sec compact" id={id} aria-labelledby={`${id}-h`}>
+        <div className="sec-head">
+          <span className="num">{s.n}</span>
+          <h2 id={`${id}-h`}>{s.title}</h2>
+          {tag ? <span className="sec-tag">{tag}</span> : null}
+          {s.n ? <SectionMark seed={Number(s.n) || 1} /> : null}
+        </div>
+        {headline ? <div className="headline">{headline}</div> : null}
+        {children}
+      </section>
+    );
   return (
     <section className="sec" id={id} aria-labelledby={`${id}-h`}>
       <div className="sec-rule" aria-hidden="true">

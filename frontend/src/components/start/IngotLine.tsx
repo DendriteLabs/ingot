@@ -56,8 +56,9 @@ export function IngotLine({
         <b>{t.original}</b> · <span className="ink">{t.originalNote}</span>
       </>
     );
-  if (!slice && scale)
-    return scale.span < 100 ? (
+  // at rest a bar drawn the whole way says nothing; a zoomed one says it is zoomed, since it reads wrong otherwise
+  if (!slice && scale && scale.span < 100)
+    return (
       <span className="ingot-scale" title={fill(D.barZoomTitle, { span: scale.span, genesis: scale.genesis })}>
         {fill(D.barZoom, { span: scale.span })}
         {/* the whole way as a strip: the part the bar shows, and how much of it is filled */}
@@ -67,8 +68,6 @@ export function IngotLine({
           </i>
         </i>
       </span>
-    ) : (
-      <span className="ingot-scale">{fill(D.barTrue, { genesis: scale.genesis })}</span>
     );
   if (!slice) return null;
   if (slice.era)

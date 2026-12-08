@@ -1,6 +1,6 @@
 /* Hero and the king ingot. */
 .hero {
-  padding-top: 56px;
+  padding-top: var(--s-7);
 }
 .hero-text {
   display: grid;
@@ -8,32 +8,9 @@
   gap: 24px 48px;
   align-items: end;
 }
-.hero-title {
-  margin-top: 18px;
-  font-weight: 300;
-  font-size: clamp(40px, 5.2vw, 72px);
-  line-height: 1;
-  letter-spacing: -0.035em;
-}
-.hero-title em {
-  font-style: normal;
-  font-weight: 400;
-  color: var(--ink);
-  text-decoration-line: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 0.035em;
-  text-underline-offset: 0.16em;
-}
 .hero-lede {
   max-width: 500px;
-  font-size: 20px;
-  font-weight: 300;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-  color: var(--fg);
-}
-.hero-lede .link {
-  font-weight: 400;
+  color: var(--fg-2);
 }
 .hero-ingot {
   margin-top: 28px;
@@ -80,15 +57,16 @@
   position: relative;
   min-width: 0;
   min-height: 112px;
-  background: color-mix(in srgb, var(--panel) 55%, transparent);
-  box-shadow: inset 0 1px 0 var(--line);
+  border: 1px solid var(--line);
+  background: var(--panel);
 }
 .open-round.on {
   background: var(--panel);
   box-shadow: inset 0 3px 0 var(--accent);
 }
-.open-round:not(.on):hover {
-  background: var(--panel);
+.open-round:not(.on):hover .open-round-gain,
+.open-round:not(.on):hover .open-round-line {
+  color: var(--fg);
 }
 /* the whole card picks; the dashboard link lies over its corner */
 .open-round-pick {
@@ -112,7 +90,7 @@
   font-family: var(--mono);
   font-size: var(--t-label);
   line-height: 1;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -140,10 +118,10 @@
   text-underline-offset: 3px;
 }
 .open-round-gain {
-  font-size: var(--t-figure);
-  font-weight: 300;
+  font-size: var(--t-value);
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -160,7 +138,8 @@
   color: var(--fg-2);
 }
 .open-round-line small {
-  font-size: var(--t-small);
+  font-family: var(--mono);
+  font-size: var(--t-label);
   color: var(--muted);
 }
 /* three or more in the row: the number over its line, so the words keep their width */
@@ -244,7 +223,7 @@
     padding-right: var(--s-4);
   }
   .open-round-gain {
-    font-size: 36px;
+    font-size: var(--t-value);
   }
 }
 
@@ -261,16 +240,17 @@
   align-content: start;
   gap: var(--s-2);
   padding: var(--s-6);
+  border: 1px solid var(--line);
   background: var(--panel);
 }
 .closing-way:first-of-type {
   box-shadow: inset 0 3px 0 var(--accent);
 }
 .closing-way h3 {
-  font-size: 34px;
-  font-weight: 300;
+  font-size: var(--t-value);
+  font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
 }
 .closing-way p:not(.label) {
   max-width: 46ch;
@@ -288,7 +268,7 @@
     padding: var(--s-5);
   }
   .closing-way h3 {
-    font-size: 28px;
+    font-size: 26px;
   }
 }
 /* a competition still on its genesis has words where the figure will be */

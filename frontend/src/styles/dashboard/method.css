@@ -1,7 +1,7 @@
 /* Method: three steps joined by a line, on a panel; its links a row at the panel's foot. */
 .method-panel {
-  margin-top: var(--s-5);
   padding: var(--s-5);
+  border: 1px solid var(--line);
   background: var(--panel);
 }
 .method {

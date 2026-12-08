@@ -10,7 +10,7 @@ export interface PickOption {
 }
 
 const t = start.bench.picker;
-const fmt = (aa: number | null) => (aa == null ? "—" : `≈${Math.round(aa)}`);
+const fmt = (aa: number | null) => (aa == null ? "—" : `≈${aa.toFixed(1)}`);
 
 // the king to compare, each with its estimated AA index as a bar on the original's scale, as theingot.ai lists them
 export function KingPicker({

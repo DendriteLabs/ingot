@@ -2,6 +2,7 @@
 .code {
   position: relative;
   min-width: 0;
+  border: 1px solid var(--line);
   background: var(--code);
   color: #efede8;
   font-family: var(--mono);

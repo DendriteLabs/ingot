@@ -44,11 +44,11 @@ export function Hero() {
     <header className="hero">
       <div className="hero-text">
         <div>
-          <p className="label">{start.hero.eyebrow}</p>
-          <h1 className="hero-title">
+          <p className="round-eyebrow">{start.hero.eyebrow}</p>
+          <h1 className="round-title">
             {h.title}
             <br />
-            <em>{h.titleAccent}</em>
+            <span className="ink">{h.titleAccent}</span>
           </h1>
         </div>
         <div className="hero-side">
@@ -57,7 +57,12 @@ export function Hero() {
             <a className="btn primary" href={start.hero.primaryHref}>
               {start.hero.primary}
             </a>
-            <a className="btn" href={king ? hubUrl(king.hf_repo) : page.links.huggingface} target="_blank" rel="noopener">
+            <a
+              className="btn"
+              href={king ? hubUrl(king.hf_repo) : page.links.huggingface}
+              target="_blank"
+              rel="noopener"
+            >
               {start.hero.secondary}
             </a>
           </div>

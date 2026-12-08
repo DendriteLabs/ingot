@@ -28,7 +28,7 @@ export function MethodSection() {
   const dataset = feed?.links.dataset;
   const protocol = spec ? protocolSentence(runs, spec.topK) : null;
   return (
-    <Section id="method">
+    <Section compact id="method">
       <div className="method-panel">
         <ol className="method">
           {m.steps.map((s) => {

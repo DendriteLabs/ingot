@@ -1,5 +1,7 @@
 // The distance line: common quantizations and measured kings by KL to the original, on the same held-out steps.
 
+import { numeral, romanValue } from "./kings";
+
 export interface KlLadder {
   measured_on: string;
   models: { label: string; repo: string | null; gb: number; kl: number }[];
@@ -16,9 +18,15 @@ export interface LadderMark {
   pos: number;
 }
 
-// a king not measured yet takes the closest measured king's KL, marked as an estimate
-export function ladderMarks(ladder: KlLadder, king: { name: string; hf_repo: string } | null, kingLabel: string, gb: number) {
-  const measured = Object.values(ladder.kings).sort((a, b) => a - b)[0];
+// a king not measured yet takes the newest measured king's KL, marked as an estimate
+export function ladderMarks(
+  ladder: KlLadder,
+  king: { name: string; hf_repo: string } | null,
+  kingLabel: string,
+  gb: number,
+) {
+  const from = measuredKing(ladder);
+  const measured = from ? ladder.kings[from] : undefined;
   const own = king ? ladder.kings[king.name] : undefined;
   const estimated = own == null;
   const kl = own ?? measured;
@@ -31,9 +39,10 @@ export function ladderMarks(ladder: KlLadder, king: { name: string; hf_repo: str
   return { marks: marks.map<LadderMark>((m) => ({ ...m, pos: (100 * m.kl) / top })), kl: kl ?? null, estimated, top };
 }
 
-// the measured king whose KL stands in for one not measured yet: the closest of them
+// the measured king whose KL stands in for one not measured yet: the newest of them, the one it took the crown from
+// or the closest before that
 export function measuredKing(ladder: KlLadder): string | null {
-  return Object.entries(ladder.kings).sort((a, b) => a[1] - b[1])[0]?.[0] ?? null;
+  return Object.keys(ladder.kings).sort((a, b) => romanValue(numeral(b)) - romanValue(numeral(a)))[0] ?? null;
 }
 
 // how much closer the king is than a named baseline, in %
@@ -43,7 +52,8 @@ export function closerThan(ladder: KlLadder, baseline: string, kl: number | null
 }
 
 // where a mark's label sits along the line: centred on it, or running inwards from either end
-export const labelCentre = (pos: number, minGap: number) => (pos < START ? pos + minGap / 2 : pos > END ? pos - minGap / 2 : pos);
+export const labelCentre = (pos: number, minGap: number) =>
+  pos < START ? pos + minGap / 2 : pos > END ? pos - minGap / 2 : pos;
 export const START = 6;
 export const END = 88;
 

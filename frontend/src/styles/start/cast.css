@@ -46,8 +46,8 @@
   color: var(--ink);
 }
 .cast-steps h3 {
-  font-size: 17px;
-  font-weight: 500;
+  font-size: var(--t-body);
+  font-weight: 600;
 }
 .cast-steps li + li .num,
 .cast-steps li + li h3 {
@@ -65,17 +65,16 @@
   margin-bottom: var(--s-3);
 }
 .quant-size {
-  font-size: 24px;
-  font-weight: 300;
+  font-size: 22px;
+  font-weight: 700;
   line-height: 32px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .quant-box {
   padding: 4px 0;
+  border: 1px solid var(--line);
   background-color: var(--panel);
-  background-image: radial-gradient(circle, var(--panel-dot) 0.8px, transparent 1.2px);
-  background-size: 14px 14px;
 }
 .quant-box canvas {
   display: block;

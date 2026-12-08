@@ -72,11 +72,14 @@
   display: flex;
   gap: 4px;
   margin-left: -16px;
-  font-size: 14px;
+  font-size: 15px;
+  /* medium weight and the second ink, not the muted one: the two pages read at a glance against the dark header */
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 .pages a {
   padding: 11px 12px;
-  color: var(--muted);
+  color: var(--fg-2);
   border-bottom: 2px solid transparent;
 }
 .pages a:hover {
@@ -84,6 +87,7 @@
 }
 .pages a[aria-current="page"] {
   color: var(--fg);
+  font-weight: 600;
   border-bottom-color: var(--accent);
 }
 @media (max-width: 600px) {
@@ -103,7 +107,7 @@
   }
   .pages {
     margin-left: -6px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .pages a {
     padding: 11px 6px;

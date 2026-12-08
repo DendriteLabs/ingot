@@ -74,7 +74,7 @@ export function ResultsSection() {
   ];
 
   return (
-    <Section id="results" meta={meta("results")} tag={roundTitle(round)}>
+    <Section compact id="results" meta={meta("results")} tag={roundTitle(round)}>
       <div className="results">
         <p className="results-key label">
           <span className="live">{fill(r.round.label, { label: roundLabel(round) })}</span>

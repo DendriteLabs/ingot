@@ -7,10 +7,6 @@
   border: 1px solid var(--line);
   background: var(--panel);
 }
-.round-menu:hover,
-.round-menu:focus-within {
-  border-color: var(--muted);
-}
 /* a round's state as a square, sized from the label's type and whole pixels at 100%; its row centres it */
 .round-mark {
   flex: none;
@@ -78,23 +74,36 @@
   color: var(--fg);
 }
 .round-pop {
+  /* hung from the button's bottom edge, its borders on the button's own: one piece, as wide as the button unless a
+     row needs more, then it grows to the left */
   position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
+  right: -1px;
+  top: 100%;
   z-index: 25;
-  width: 380px;
+  width: calc(100% + 2px);
+  min-width: max-content;
   max-width: calc(100vw - 40px);
   border: 1px solid var(--line);
   background: var(--bg);
+  /* closed: out of sight and out of reach; it slides down a little as it fades in, and back as it goes */
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    visibility 0s linear 0.18s;
 }
-.round-pop-head {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--line);
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+.round-pop.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .round-pop {
+    transition: none;
+  }
 }
 .round-pop ul {
   margin: 0;
@@ -106,49 +115,38 @@
 }
 .round-pop a {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 12px;
+  /* the square and the model where the button has its own: the same left padding and gap */
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
   align-items: center;
-  padding: 14px 16px;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
 }
 .round-pop a:hover,
 .round-pop a[aria-current="page"] {
   background: var(--panel);
 }
-/* the round on screen: its name in the highlight colour, as the king list marks the king on show */
-.round-pop a[aria-current="page"] .round-pop-name {
+.round-pop-model {
+  color: var(--fg);
+}
+.round-pop-format {
+  color: var(--muted);
+  font-weight: 400;
+}
+/* the competition on screen: its model in the highlight colour, as the king list marks the king on show */
+.round-pop a[aria-current="page"] .round-pop-model {
   color: var(--ink);
   font-weight: 500;
 }
-.round-pop-name {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 16px;
-  color: var(--fg);
-}
 .round-pop-tag {
-  padding: 2px 8px;
+  padding: 1px 6px;
   border: 1px solid var(--line);
-  font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--muted);
   white-space: nowrap;
-}
-.round-pop-tag.on {
-  border-color: transparent;
-  background: var(--accent-soft);
-  color: var(--fg);
-}
-.round-pop-head + ul + .round-pop-head {
-  border-top: 1px solid var(--line);
-}
-.round-pop-line {
-  grid-column: 1 / -1;
-  font-size: 14px;
-  color: var(--muted);
 }
 .round-more-king {
   display: none;

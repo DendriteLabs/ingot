@@ -50,8 +50,8 @@
 }
 .rounds h3 {
   margin-top: 12px;
-  font-size: 20px;
-  font-weight: 500;
+  font-size: var(--t-body);
+  font-weight: 600;
 }
 .rounds h3 a:hover {
   text-decoration: underline;
@@ -64,7 +64,7 @@
   color: var(--fg-2);
 }
 .rounds p.num {
-  font-size: 13px;
+  font-size: var(--t-label);
 }
 /* the closed rounds, one under another in their step */
 .round-list {
@@ -77,8 +77,8 @@
 }
 .rounds .later .badge,
 .rounds .next .badge {
-  background: none;
   padding-left: 0;
+  border-color: transparent;
   color: var(--muted);
 }
 @media (max-width: 960px) {

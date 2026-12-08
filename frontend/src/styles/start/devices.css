@@ -1,29 +1,33 @@
 /* 04 On device. */
 .devices-fig {
-  margin-top: 28px;
+  margin-top: var(--s-5);
 }
 .devices {
   list-style: none;
   margin: 0;
-  border-top: 1px solid var(--line);
   padding: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
 }
 .devices li {
   display: grid;
   grid-template-columns: minmax(0, 250px) minmax(0, 1fr) 140px;
   gap: 6px 28px;
   align-items: center;
-  padding: 9px 0;
+  padding: var(--s-3) var(--s-4);
   line-height: 1.35;
-  border-bottom: 1px solid var(--line);
+}
+.devices li + li {
+  border-top: 1px solid var(--line);
 }
 .dev-name b {
   display: block;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: var(--t-body);
+  font-weight: 600;
 }
 .dev-name span {
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .dev-bar {
@@ -45,12 +49,16 @@
   background-size: 7px 2px;
 }
 .dev-val {
-  font-size: 18px;
+  font-size: var(--t-body);
+  font-weight: 600;
   text-align: right;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .dev-val small {
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  font-weight: 400;
   color: var(--muted);
 }
 .devices .soon b,
@@ -64,8 +72,5 @@
   .dev-bar {
     grid-column: 1 / -1;
     grid-row: 2;
-  }
-  .dev-val {
-    font-size: 16px;
   }
 }

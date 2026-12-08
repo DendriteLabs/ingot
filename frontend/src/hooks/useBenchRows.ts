@@ -22,7 +22,8 @@ export interface BenchRow {
 }
 
 // one row per benchmark for the picked king, and the kings that can be picked: every king with a score or a run
-// going on the suite, with how many benchmarks it has finished and, for a full suite, its estimated AA index where
+// going on the suite. A benchmark only the original has a score on (run now and then, not for every king) gets no
+// row until genesis or a king of the round has one; with how many benchmarks it has finished and, for a full suite, its estimated AA index where
 // the round has one
 export function useBenchRows(
   runs: BenchRun[],
@@ -54,7 +55,11 @@ export function useBenchRows(
   }, [kings, runs, spec]);
   const rows = useMemo<BenchRow[]>(() => {
     if (!spec) return [];
-    return spec.benchmarks.map(({ name, kind, when }) => {
+    const models = [spec.genesisRun, ...kings.filter((k) => k.submission_id).map((k) => k.name)];
+    const ran = (model: string, name: string) =>
+      scoreOf(runs, model, name) != null || runningOf(runs, model, name) != null;
+    return spec.benchmarks.flatMap(({ name, kind, when }) => {
+      if (!models.some((m) => ran(m, name))) return [];
       const teacher = scoreOf(runs, spec.teacherRun, name);
       const genesis = scoreOf(runs, spec.genesisRun, name);
       const king = picked ? scoreOf(runs, picked, name) : null;
@@ -83,6 +88,6 @@ export function useBenchRows(
         running,
       };
     });
-  }, [runs, picked, noise, spec]);
+  }, [runs, kings, picked, noise, spec]);
   return { options, rows };
 }

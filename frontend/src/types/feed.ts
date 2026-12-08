@@ -1,6 +1,6 @@
 // The validator's feed as the site reads it: /api/state.json, /api/benchmarks.json, /api/noise.json.
 
-// a round's key in content/model.json: a model family and a quantization (q2 is the 27B 1.75-bit round)
+// a round's key in content/model.json: a model family and a quantization (q2 is the 27B ternary round)
 export type Quant = "q2" | "q2_9b" | "q2_35b" | "fp8";
 
 export interface King {

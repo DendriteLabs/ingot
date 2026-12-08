@@ -52,12 +52,12 @@ export const cursorWith = (skip: number[] = []): uPlot.Cursor => ({
 
 export const cursor = cursorWith();
 
-// an area fill that fades from color under the line to nothing at the bottom of the plot
+// an area fill that fades from color under the line to nothing (or to `bottom`) at the bottom of the plot
 export const fade =
-  (color: string) =>
+  (color: string, bottom = "rgba(0, 0, 0, 0)") =>
   (u: uPlot): CanvasGradient => {
     const g = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height);
     g.addColorStop(0, color);
-    g.addColorStop(1, "rgba(0, 0, 0, 0)");
+    g.addColorStop(1, bottom);
     return g;
   };

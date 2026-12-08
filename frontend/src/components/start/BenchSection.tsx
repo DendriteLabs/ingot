@@ -25,16 +25,20 @@ export function BenchSection() {
   const b = start.bench;
   if (!isBenchRound(round))
     return (
-      <Section id="benchmarks" meta={meta("benchmarks")} tag={roundTitle(round)}>
+      <Section compact id="benchmarks" meta={meta("benchmarks")} tag={roundTitle(round)}>
         <p className="sec-none">{fill(b.none, { model: roundModel(round) })}</p>
       </Section>
     );
   const ladder = ladders.data?.[round] ?? null;
 
   return (
-    <Section id="benchmarks" meta={meta("benchmarks")} tag={roundTitle(round)}>
+    <Section compact id="benchmarks" meta={meta("benchmarks")} tag={roundTitle(round)}>
       {ladder ? (
-        <Figure label={b.figDistance} caption={fill(b.captionDistance, { measured: ladder.measured_on })}>
+        <Figure
+          className="fig-plain"
+          label={b.figDistance}
+          caption={fill(b.captionDistance, { measured: ladder.measured_on })}
+        >
           <DistanceLine
             key={round}
             ladder={ladder}
@@ -49,7 +53,7 @@ export function BenchSection() {
         <Loading height={268} phone={471} />
       )}
 
-      <BenchFigure key={round} round={round} />
+      <BenchFigure key={round} round={round} bars />
     </Section>
   );
 }

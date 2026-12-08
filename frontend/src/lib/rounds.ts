@@ -6,7 +6,7 @@ import { chaptersOf, roundStart } from "./datasets";
 import { relIn, roundOf, standingOf, withGains, type RankedKing, type Standing } from "./kings";
 import type { Dataset } from "../types/feed";
 
-type RoundSpec = { label: string; short?: string; slug?: string; open: boolean; start?: boolean; teacher?: string; bits?: string };
+type RoundSpec = { label: string; short?: string; slug?: string; open: boolean; start?: boolean; teacher?: string; format?: string };
 const ROUNDS = model.rounds as Record<Quant, RoundSpec>;
 const KEYS = Object.keys(ROUNDS) as Quant[];
 
@@ -26,9 +26,13 @@ export const roundOfSlug = (slug: string): Quant | null => KEYS.find((q) => roun
 export const roundShort = (q: Quant) => ROUNDS[q]?.short ?? roundLabel(q);
 
 // the model a round shrinks, by the name people know it under (Qwen3.8-27B), and the round as a section names it
-// (Qwen3.8-27B · 1.75-bit); both from the content, so they read the same before the feed arrives
+// (Qwen3.8-27B · Ternary); both from the content, so they read the same before the feed arrives
 export const roundModel = (q: Quant) => ROUNDS[q]?.teacher?.split("/").pop() ?? roundShort(q);
-export const roundTitle = (q: Quant) => (ROUNDS[q]?.bits ? `${roundModel(q)} · ${ROUNDS[q].bits}` : roundModel(q));
+export const roundTitle = (q: Quant) => (ROUNDS[q]?.format ? `${roundModel(q)} · ${ROUNDS[q].format}` : roundModel(q));
+// a round's weight format (Ternary, FP8), not a bit count: one model packed two ways keeps its outputs and changes its size
+export const roundFormat = (q: Quant) => ROUNDS[q]?.format ?? "";
+// whether the open competitions differ in format: only then do the list and the tabs name it beside each model
+export const formatsDiffer = (rounds: Quant[]) => new Set(rounds.map(roundFormat)).size > 1;
 
 // the competition last picked, kept across pages and visits; an address that names one (?round=9b) comes first
 const PICKED = "ingot-round";
@@ -83,7 +87,7 @@ export interface ClosedRound {
 // the crowned kings of one round, the genesis not counted
 export const crownedIn = (kings: King[], quant: Quant) => kings.filter((k) => roundOf(k) === quant && k.submission_id).length;
 
-// a round's name as people say it: 8-bit, 1.75-bit
+// a round's name as people say it: 27B ternary, 27B FP8
 export const roundLabel = (q: Quant): string => ROUNDS[q]?.label ?? q;
 
 // the start page's round: the newest of the rounds it follows
