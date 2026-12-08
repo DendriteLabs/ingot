@@ -199,6 +199,24 @@ def current_king(conn: Conn, family: str, quant: str) -> Row:
     return row
 
 
+# Where a king's line starts: its pair's newest genesis row at or before it (alias k). A pair set
+# back to genesis (create_genesis.py --reset) starts a new line at that row: its kings are numbered
+# from I again and the rows before it are retired.
+LINE_START = (
+    "COALESCE((SELECT max(g.id) FROM kings g WHERE g.submission_id IS NULL"
+    " AND g.family = k.family AND g.quant = k.quant AND g.id <= k.id), 0)"
+)
+# A crowned king's number in its line (alias k).
+ORDINAL = (
+    "(SELECT count(*) FROM kings o WHERE o.submission_id IS NOT NULL AND o.family = k.family"
+    f" AND o.quant = k.quant AND o.id <= k.id AND o.id > {LINE_START})"
+)
+
+
+def ordinal(conn: Conn, king_id: int) -> int:
+    return one(conn, f"SELECT {ORDINAL} AS n FROM kings k WHERE k.id = %s", (king_id,))["n"]
+
+
 def paid_kings(conn: Conn, spec: ChainSpec) -> list[Row]:
     rows = conn.execute(
         "SELECT *, row_number() OVER (PARTITION BY family, quant ORDER BY id DESC) AS slot"

@@ -305,3 +305,36 @@ def test_the_chart_chains_duels_scored_under_the_current_rule(conn, s, spec, tmp
     assert Rescorer(s).score("hk-w", won) == pytest.approx((0.18, 0.1))
     cached = json.loads((tmp_path / "rescored.json").read_text())
     assert cached == {str(won): pytest.approx([0.18, 0.1])}
+
+
+def test_a_pair_set_back_to_genesis_numbers_its_kings_from_one_again(conn, s):
+    spec = fp8_spec()
+
+    def crown(hotkey, uid):
+        sid = submit(conn, hotkey=hotkey, uid=uid)
+        return conn.execute(
+            "INSERT INTO kings (submission_id, hotkey, uid, model_uri, hf_repo, family, quant)"
+            " VALUES (%s, %s, %s, 'u', 'org/k', 'qwen38_27b', 'fp8') RETURNING id",
+            (sid, hotkey, uid),
+        ).fetchone()["id"]
+
+    crown_genesis(conn)
+    first, second = crown("hk-a", 4), crown("hk-b", 5)
+    assert [db.ordinal(conn, first), db.ordinal(conn, second)] == [1, 2]
+    crown_genesis(conn)  # create_genesis.py --reset
+    assert db.current_king(conn, "qwen38_27b", "fp8")["submission_id"] is None
+    assert [r["id"] for r in db.paid_kings(conn, spec)] == [second], "the last king keeps the slot"
+    third = crown("hk-c", 6)
+    assert [db.ordinal(conn, second), db.ordinal(conn, third)] == [2, 1]
+    assert [r["id"] for r in db.paid_kings(conn, spec)] == [third]
+    doc = state.build(conn, s=s, spec=spec)
+    kings = [(k["name"], k["retired"]) for k in doc["kings"]]
+    title = spec.king_name("qwen38_27b", "fp8")
+    assert kings == [
+        ("GENESIS", True),
+        (f"Ingot-I-{title}", True),
+        (f"Ingot-II-{title}", True),
+        ("GENESIS", False),
+        (f"Ingot-I-{title}", False),
+    ]
+    assert len(promoter.lineage(conn, third, spec.pair("qwen38_27b", "fp8"))) == 0

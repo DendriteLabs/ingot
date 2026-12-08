@@ -77,14 +77,12 @@ def build(
 
 def _kings(conn: db.Conn, spec: ChainSpec, rescore: Rescore | None = None) -> list[dict[str, Any]]:
     rows = conn.execute(
-        """
+        f"""
         SELECT k.id, k.submission_id, k.hotkey, k.uid, k.hf_repo, k.crowned_at,
                k.family, k.quant, s.hotkey AS eval_hotkey,
-               CASE WHEN k.submission_id IS NOT NULL
-                    THEN row_number() OVER (
-                        PARTITION BY k.family, k.quant, k.submission_id IS NULL ORDER BY k.id
-                    )
-               END AS ordinal,
+               CASE WHEN k.submission_id IS NOT NULL THEN {db.ORDINAL} END AS ordinal,
+               k.id < (SELECT max(g.id) FROM kings g WHERE g.submission_id IS NULL
+                       AND g.family = k.family AND g.quant = k.quant) AS retired,
                COALESCE(w.score_challenger, first.score_king) AS score,
                w.score_challenger AS duel_challenger, w.score_king AS duel_king, w.id AS eval_id
         FROM kings k

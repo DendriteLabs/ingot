@@ -60,12 +60,7 @@ def run_once(
             (row["id"], row["hotkey"], row["uid"], row["model_uri"], row["family"], row["quant"]),
         )
         # numbered per pair: the first q2 king is Ingot-I-27B-Q2
-        ordinal = db.one(
-            conn,
-            "SELECT count(*) AS n FROM kings"
-            " WHERE submission_id IS NOT NULL AND family = %s AND quant = %s AND id <= %s",
-            (row["family"], row["quant"], king["id"]),
-        )["n"]
+        ordinal = db.ordinal(conn, king["id"])
         pair = spec.pair(row["family"], row["quant"])
         title = reign.name(ordinal, pair.king_name)
         if not king["hf_repo"] and s.king_hf_namespace:
@@ -130,12 +125,7 @@ def mlx_once(
         return False
     try:
         pair = spec.pair(king["family"], king["quant"])
-        ordinal = db.one(
-            conn,
-            "SELECT count(*) AS n FROM kings"
-            " WHERE submission_id IS NOT NULL AND family = %s AND quant = %s AND id <= %s",
-            (king["family"], king["quant"], king["id"]),
-        )["n"]
+        ordinal = db.ordinal(conn, king["id"])
         title = reign.name(ordinal, pair.king_name)
         repo_mlx = f"{s.king_hf_namespace}/{models.mlx_repo_name(title)}"
         try:
@@ -273,9 +263,9 @@ class Step:
 
 
 def lineage(conn: db.Conn, king_id: int, pair: Quant) -> list[Step]:
-    """The winning duels of the pair's kings up to this one, oldest first."""
+    """The winning duels of the kings of this one's line up to it, oldest first."""
     rows = conn.execute(
-        """
+        f"""
         SELECT e.score_challenger, e.score_king
         FROM kings k
         JOIN LATERAL (
@@ -283,9 +273,10 @@ def lineage(conn: db.Conn, king_id: int, pair: Quant) -> list[Step]:
             ORDER BY e.id DESC LIMIT 1
         ) e ON TRUE
         WHERE k.family = %s AND k.quant = %s AND k.id <= %s
+          AND k.id > (SELECT {db.LINE_START} FROM kings k WHERE k.id = %s)
         ORDER BY k.id
         """,
-        (pair.family, pair.name, king_id),
+        (pair.family, pair.name, king_id, king_id),
     ).fetchall()
     return [Step(float(r["score_challenger"]), float(r["score_king"])) for r in rows]
 
