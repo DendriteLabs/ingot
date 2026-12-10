@@ -140,8 +140,6 @@
     "legend": "KL per token",
     "stream": "The original's answer, each token shaded by the chosen model's KL; arrow keys move between tokens",
     "sumNote": "KL over {n} agent steps · lower is closer",
-    "bestTag": "best",
-    "bestTitle": "The lowest held-out KL of any king so far",
     "compare": "Compare them token by token",
     "compareNote": "{n} steps · {models} on the same answers",
     "viewer": "The original's answer",

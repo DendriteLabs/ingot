@@ -64,30 +64,23 @@ export function withHeldout(
   };
 }
 
-// the token summary from the held-out results: per benchmark the newest scored king, the best scored king (by the
-// headline KL) when it is another, and genesis, keyed as the token figure keys its readers ("xix", "genesis"); a
-// benchmark's box holds the readers scored on it
+// the token summary from the held-out results: per benchmark the newest scored king and genesis, keyed as the token
+// figure keys its readers ("xix", "genesis"); a benchmark's box holds the readers scored on it
 export function heldoutSummary(
   held: HeldoutFeed,
   feed: FeedState,
   round: Quant,
-): (Pick<KlDemo, "summary" | "summary_models"> & { best: string | null }) | null {
+): Pick<KlDemo, "summary" | "summary_models"> | null {
   const { genesis, kings } = heldoutOf(held, feed, round);
   const newest = kings.at(-1);
   if (!genesis || !newest) return null;
-  const top = kings.reduce((a, b) => (b.result.kl < a.result.kl ? b : a));
-  const shown = top === newest ? [newest] : [newest, top];
-  const key = (k: (typeof kings)[number]) => numeral(k.king.name).toLowerCase();
+  const key = numeral(newest.king.name).toLowerCase();
   const summary: DemoSummary[] = Object.entries(held.benchmarks).flatMap(([id, b]) => {
     const g = genesis.benchmarks[id];
-    const kl = Object.fromEntries(
-      shown.flatMap((k) => (k.result.benchmarks[id] != null ? [[key(k), k.result.benchmarks[id]]] : [])),
-    );
-    return g != null && Object.keys(kl).length
-      ? [{ domain: b.name, n: newest.result.steps?.[id] ?? b.steps, kl: { ...kl, genesis: g } }]
+    const kl = newest.result.benchmarks[id];
+    return g != null && kl != null
+      ? [{ domain: b.name, n: newest.result.steps?.[id] ?? b.steps, kl: { [key]: kl, genesis: g } }]
       : [];
   });
-  return summary.length
-    ? { summary, summary_models: [...shown.map(key), "genesis"], best: top === newest ? null : key(top) }
-    : null;
+  return summary.length ? { summary, summary_models: [key, "genesis"] } : null;
 }

@@ -327,9 +327,3 @@
     gap: 10px;
   }
 }
-/* the best king so far, beside its name when it is not the newest */
-.tok-sum-tag {
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  color: var(--ink);
-}

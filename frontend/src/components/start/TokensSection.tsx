@@ -34,7 +34,7 @@ export function TokensSection() {
   return (
     <Section compact id="tokens" meta={meta("tokens")} info={held ? t.caption : undefined}>
       {held ? (
-        <TokenSummary summary={held.summary} models={held.summary_models ?? []} versus={spec.versus} best={held.best} />
+        <TokenSummary summary={held.summary} models={held.summary_models ?? []} versus={spec.versus} />
       ) : (
         <p className="sec-none">{fill(t.none, { model: roundModel(round) })}</p>
       )}
@@ -81,7 +81,6 @@ function TokenFigures({ versus, held }: { versus: string; held: ReturnType<typeo
       <TokenSummary
         summary={held?.summary ?? demo.summary}
         models={held?.summary_models ?? demo.summary_models ?? demo.models}
-        best={held?.best}
         versus={versus}
       />
       <details className="tok-more">
