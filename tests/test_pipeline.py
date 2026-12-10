@@ -18,7 +18,7 @@ from common.config import chain_spec
 from dashboard import state as dashboard_state
 from eval_service import config as eval_config
 from eval_service import main as eval_service
-from eval_service import servers
+from eval_service import run, servers
 from eval_service.dataset import Dataset, Sample
 from eval_service.run import Duel, Score, Scorer
 from model_dedup import config as dedup_config
@@ -749,6 +749,24 @@ def test_a_challenger_that_does_not_load_is_invalid_not_retried(conn, s, spec):
     assert state(conn, sid) == states.INVALID
     error = db.one(conn, "SELECT error FROM submissions WHERE id = %s", (sid,))["error"]
     assert error == f"the model does not run: {reason}"
+
+
+def test_a_preempted_eval_is_queued_again_without_spending_an_attempt(conn, s, spec):
+    crown_genesis(conn)
+    sid = submit(conn)
+    validate(conn, s, spec)
+    dedup(conn, s)
+
+    def preempted(*_a, **_k) -> Duel:
+        raise run.Preempted("vLLM preempted requests: their answer rows came from a prefill pass")
+
+    for _ in range(eval_config.MAX_ATTEMPTS + 1):
+        evaluate(conn, s, preempted)
+        row = db.one(conn, "SELECT state, attempts, error FROM submissions WHERE id = %s", (sid,))
+        assert (row["state"], row["attempts"]) == (states.UNIQUE, 0)
+        assert row["error"] == "the eval box preempted requests; queued again"
+    errors = [r["error"] for r in conn.execute("SELECT error FROM evals").fetchall()]
+    assert errors and all(e.startswith("vLLM preempted requests") for e in errors)
 
 
 def test_a_hotkey_is_barred_after_max_invalid(conn, s, spec):

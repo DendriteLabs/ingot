@@ -13,6 +13,7 @@ import threading
 import time
 from collections.abc import Callable, Generator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -65,6 +66,11 @@ def _finite(s: Score) -> bool:
 
 
 DIVERGED = Score(kl=math.inf)
+
+
+class Preempted(RuntimeError):
+    """A model server ran out of KV cache and preempted a request. It is the box's failure, not
+    the submission's: main.py queues the eval again without spending an attempt."""
 
 
 class LeftAnswer(ValueError):
@@ -189,7 +195,9 @@ class _Evaluation:
             futures = [started[i] for i in range(len(samples))]
             for sample, future in zip(samples, futures, strict=True):
                 try:
-                    results.append(future.result())
+                    results.append(self._await(future))
+                except Preempted:
+                    raise  # the answers cannot be trusted from here: the eval ends now
                 except servers.ServerExited:
                     raise  # a dead model server ends the eval; main.py blames its GPU's model
                 except Exception as exc:
@@ -204,10 +212,7 @@ class _Evaluation:
             pool.shutdown(cancel_futures=True)
             for executor in self.compare_on.values():
                 executor.shutdown()
-        if self._preemptions() != self.preemptions_at_start:
-            raise RuntimeError(
-                "vLLM preempted requests: their answer rows came from a prefill pass"
-            )
+        self._check_preemptions()
         if not results:
             raise RuntimeError("no sample was scored")
         return results
@@ -346,6 +351,23 @@ class _Evaluation:
 
     def _preemptions(self) -> float:
         return sum(group.preemptions() for group in self.groups.values())
+
+    def _check_preemptions(self) -> None:
+        """Ends the eval once a server has preempted a request: vLLM recomputes it in one prefill
+        pass, so its answer rows are no longer decode rows."""
+        if self._preemptions() != self.preemptions_at_start:
+            raise Preempted("vLLM preempted requests: their answer rows came from a prefill pass")
+
+    def _await(self, future: Future[Result]) -> Result:
+        """A sample's result, looking for preemptions while it is awaited: a preempted eval ends
+        when it happens, not after its last sample."""
+        while True:
+            try:
+                return future.result(timeout=config.PREEMPTION_POLL_S)
+            except FutureTimeout:
+                if future.done():
+                    return future.result()  # the sample itself timed out: its own failure
+                self._check_preemptions()
 
 
 def by_domain(sums: Sequence[tuple[str, Any]]) -> Score:

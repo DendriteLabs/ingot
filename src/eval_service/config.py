@@ -275,7 +275,9 @@ EXPECTED_ANSWER_TOKENS = {
         "swe": 290,
     },
 }
-BOOKED_MARGIN = 1.2
+BOOKED_MARGIN = 1.5
+# how often a running eval looks at its servers' preemption counters
+PREEMPTION_POLL_S = 15.0
 # A request that has generated for longer than its booked answer tokens take at the fastest
 # decode step may have outrun its booking: from then on it books its whole budget.
 REBOOK_STEP_S = 0.046

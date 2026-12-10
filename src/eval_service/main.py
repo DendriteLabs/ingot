@@ -152,6 +152,16 @@ def run_once(
             )
             db.finish(conn, row["id"], states.UNIQUE, "the king's server failed; queued again")
             return True
+        if isinstance(exc, run.Preempted):
+            # the box ran out of KV cache, not this challenger: back in line, no attempt spent
+            conn.execute(
+                "UPDATE evals SET error = %s, finished_at = now() WHERE id = %s",
+                (str(exc), eval_id),
+            )
+            db.finish(
+                conn, row["id"], states.UNIQUE, "the eval box preempted requests; queued again"
+            )
+            return True
         conn.execute(
             "UPDATE evals SET error = %s, finished_at = now() WHERE id = %s", (str(exc), eval_id)
         )

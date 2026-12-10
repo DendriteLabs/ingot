@@ -1,4 +1,5 @@
-"""A failed sample is left out and the eval goes on, within the cap; the draw sizes prompts without
+"""A failed sample is left out and the eval goes on, within the cap; a preemption ends it when it
+happens; the draw sizes prompts without
 rendering short ones; orphaned state files are swept; GPUs lent out between evals are taken back
 from strangers only."""
 
@@ -8,6 +9,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -51,6 +53,42 @@ def test_failed_samples_are_left_out_up_to_the_cap(monkeypatch):
     monkeypatch.setattr(config, "MAX_FAILED_SHARE", 1.0)
     with pytest.raises(RuntimeError, match="no sample was scored"):
         Scripted([no_room] * 5).run(SAMPLES)
+
+
+class Preempting(Scripted):
+    """Its first sample moves the servers' counter, then hangs until the eval has looked at it."""
+
+    def __init__(self) -> None:
+        super().__init__([OK] * len(SAMPLES))
+        self.count, self.seen = 0.0, threading.Event()
+
+    def _preemptions(self) -> float:
+        if self.count:
+            self.seen.set()
+        return self.count
+
+    def _sample(self, i: int, sample: Sample) -> Result:
+        if i == 0:
+            self.count = 1.0
+            self.seen.wait(10)
+        return OK
+
+
+def test_a_preemption_ends_the_eval_when_it_happens(monkeypatch):
+    monkeypatch.setattr(config, "PREEMPTION_POLL_S", 0.05)
+    started = time.monotonic()
+    with pytest.raises(run.Preempted, match="vLLM preempted requests"):
+        Preempting().run(SAMPLES)
+    assert time.monotonic() - started < 5, "seen while the sample ran, not after its ten seconds"
+
+
+def test_a_preemption_seen_only_at_the_end_still_ends_the_eval():
+    class Late(Scripted):
+        def _preemptions(self) -> float:
+            return 1.0
+
+    with pytest.raises(run.Preempted):
+        Late([OK] * len(SAMPLES)).run(SAMPLES)
 
 
 class Words:
