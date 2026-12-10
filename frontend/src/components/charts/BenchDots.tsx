@@ -6,6 +6,11 @@ import { Crosshair } from "./Crosshair";
 
 export interface DotModel {
   label: string;
+  // the start and the end of the name that a phone's narrow card leaves out (Ingot-, the size)
+  lead?: string;
+  tail?: string;
+  // a second line under the name on the cards: its precision
+  sub?: string;
   repo: string;
 }
 const WHICH: Which[] = ["teacher", "genesis", "king"];
@@ -52,7 +57,10 @@ function Track({ r, models }: { r: BenchRow; models: Record<Which, DotModel> }) 
       onClick={() => on && window.open(hubUrl(models[on].repo), "_blank", "noopener")}
     >
       {r.genesis != null && r.king != null ? (
-        <i className="span" style={{ left: at(Math.min(r.genesis, r.king)), width: at(Math.abs(r.king - r.genesis)) }} />
+        <i
+          className="span"
+          style={{ left: at(Math.min(r.genesis, r.king)), width: at(Math.abs(r.king - r.genesis)) }}
+        />
       ) : null}
       {r.teacher != null ? <i className="t" style={{ left: at(r.teacher) } as CSSProperties} /> : null}
       {r.genesis != null ? <i className="g" style={{ left: at(r.genesis) }} /> : null}
@@ -60,7 +68,8 @@ function Track({ r, models }: { r: BenchRow; models: Record<Which, DotModel> }) 
       {x != null ? <Crosshair x={value ?? x} reading={on ? undefined : `${x.toFixed(1)}%`} /> : null}
       {on && value != null ? (
         <span className={`dot-tip${value > 70 ? " left" : ""}`} style={{ left: at(value) }}>
-          <b>{models[on].label}</b> {value.toFixed(1)}%{vs != null ? ` · ${signed(vs)} pts over ${models.genesis.label}` : ""}
+          <b>{models[on].label}</b> {value.toFixed(1)}%
+          {vs != null ? ` · ${signed(vs)} pts over ${models.genesis.label}` : ""}
         </span>
       ) : null}
     </div>

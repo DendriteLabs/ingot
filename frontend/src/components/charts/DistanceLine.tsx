@@ -21,7 +21,10 @@ interface Props {
 // every model as a point on one line out from the original; the king in brass.
 // A line follows the pointer and reads the KL under it; near a model it snaps there and shows its numbers, a click opens it.
 export function DistanceLine({ ladder, king, kingLabel, gb, teacherRepo, originalGb }: Props) {
-  const { marks, estimated, top } = useMemo(() => ladderMarks(ladder, king, kingLabel, gb), [ladder, king, kingLabel, gb]);
+  const { marks, estimated, top } = useMemo(
+    () => ladderMarks(ladder, king, kingLabel, gb),
+    [ladder, king, kingLabel, gb],
+  );
   const line = useRef<HTMLDivElement>(null);
   const width = useWidth(line);
   const below = useMemo(() => placeLabels(marks, width ? (100 * LABEL_PX) / width : 9), [marks, width]);
@@ -65,7 +68,10 @@ export function DistanceLine({ ladder, king, kingLabel, gb, teacherRepo, origina
       >
         <i className="dline-track" aria-hidden="true" />
         {x != null ? (
-          <Crosshair x={on != null ? marks[on].pos : x} reading={on != null ? undefined : `KL ${((x * top) / 100).toFixed(3)}`} />
+          <Crosshair
+            x={on != null ? marks[on].pos : x}
+            reading={on != null ? undefined : `KL ${((x * top) / 100).toFixed(3)}`}
+          />
         ) : null}
         {marks.map((m, i) => (
           <div

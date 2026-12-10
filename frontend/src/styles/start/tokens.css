@@ -8,12 +8,12 @@
 }
 .tok-ctx {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .tok-last {
   margin-top: 10px;
-  font-size: 13px;
+  font-size: var(--t-small);
 }
 .tok-last summary {
   cursor: pointer;
@@ -28,7 +28,7 @@
   margin: 8px 0 0;
   padding: 10px 12px;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -40,7 +40,7 @@
 .tok-last-note {
   margin-top: 6px;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .tok-main {
@@ -56,7 +56,7 @@
   overflow: auto;
   padding: 12px 14px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-small);
   line-height: 1.8;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -84,7 +84,7 @@
 .tok.mark {
   margin: 0 2px;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
   border: 1px solid var(--line-strong);
 }
@@ -97,7 +97,7 @@
   gap: 12px;
 }
 .tok-head {
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .tok-head code,
 .tok-row code {
@@ -111,7 +111,7 @@
   flex-wrap: wrap;
   gap: 4px 20px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--t-label);
 }
 .tok-reads div {
   display: flex;
@@ -149,7 +149,7 @@
   align-items: center;
   gap: 3px 6px;
   padding: 3px 0;
-  font-size: 12px;
+  font-size: var(--t-label);
 }
 .tok-row code {
   justify-self: start;
@@ -189,7 +189,7 @@
   gap: 8px 16px;
   margin-top: 12px;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .tok-key {
@@ -214,11 +214,12 @@
 /* the summary: per benchmark, each model's mean KL per token as a bar */
 .tok-sum {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .tok-sum-box {
-  padding: 16px 20px 18px;
+  padding: var(--s-5);
   background: var(--panel);
   border: 1px solid var(--line);
 }
@@ -227,28 +228,33 @@
   font-weight: 600;
 }
 .tok-sum-note {
-  margin: 2px 0 12px;
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--muted);
+  margin: var(--s-1) 0 var(--s-5);
+  font-size: var(--t-small);
+  line-height: 1.4;
+  color: var(--fg-2);
 }
 .tok-sum-row {
   display: grid;
-  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 52px;
+  grid-template-columns: minmax(0, 1fr) 96px 52px;
   align-items: center;
   gap: 14px;
-  padding: 5px 0;
-  font-size: 14px;
+  padding: 7px 0;
+  font-size: var(--t-small);
 }
 .tok-sum-row .bar {
   height: 6px;
   min-width: 0;
 }
+.tok-sum-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tok-sum-row.best .tok-sum-name {
   color: var(--ink);
 }
 .tok-sum-name small {
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .tok-sum-row .num {
@@ -280,7 +286,7 @@
   content: "+";
   width: 1ch;
   font-family: var(--mono);
-  font-size: 18px;
+  font-size: var(--t-lead);
   line-height: 1;
   color: var(--accent);
 }
@@ -298,7 +304,7 @@
 }
 .tok-more-note {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .tok-more > .fig {
@@ -313,10 +319,17 @@
 }
 @media (max-width: 760px) {
   .tok-sum {
+    grid-auto-flow: row;
     grid-template-columns: minmax(0, 1fr);
   }
   .tok-sum-row {
-    grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 48px;
+    grid-template-columns: minmax(0, 1fr) 96px 48px;
     gap: 10px;
   }
+}
+/* the best king so far, beside its name when it is not the newest */
+.tok-sum-tag {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--ink);
 }

@@ -19,13 +19,13 @@ const BRAND = {
   x: "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z",
 } as const;
 
-// pixel sun and moon, the theme each one switches to
-const PIXEL = {
-  sun: "M5 5h4v4H5zM6 1h2v2H6zM6 11h2v2H6zM1 6h2v2H1zM11 6h2v2h-2zM2 2h2v2H2zM10 2h2v2h-2zM2 10h2v2H2zM10 10h2v2h-2z",
-  moon: "M5 1h4v1H7v1H6v2H5v4h1v2h1v1h2v1H5v-1H3v-1H2V9H1V5h1V3h1V2h2z",
+// the sun and the moon, the theme each one switches to: a filled shape, the sun's rays stroked
+const SOLID = {
+  sun: "M7 .9v1.7M7 11.4v1.7M.9 7h1.7M11.4 7h1.7M2.7 2.7l1.2 1.2M10.1 10.1l1.2 1.2M2.7 11.3l1.2-1.2M10.1 3.9l1.2-1.2",
+  moon: "M8.6 1.1A6 6 0 1 0 12.9 9 4.9 4.9 0 0 1 8.6 1.1z",
 } as const;
 
-export type IconName = keyof typeof LINE | keyof typeof BRAND | keyof typeof PIXEL;
+export type IconName = keyof typeof LINE | keyof typeof BRAND | keyof typeof SOLID;
 
 export function Icon({ name, size = 15 }: { name: IconName; size?: number }) {
   if (name in BRAND)
@@ -34,10 +34,17 @@ export function Icon({ name, size = 15 }: { name: IconName; size?: number }) {
         <path d={BRAND[name as keyof typeof BRAND]} />
       </svg>
     );
-  if (name in PIXEL)
+  if (name === "sun")
     return (
-      <svg width={size} height={size} viewBox="0 0 14 14" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
-        <path d={PIXEL[name as keyof typeof PIXEL]} />
+      <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden="true">
+        <circle cx="7" cy="7" r="2.7" fill="currentColor" />
+        <path d={SOLID.sun} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      </svg>
+    );
+  if (name === "moon")
+    return (
+      <svg width={size} height={size} viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+        <path d={SOLID.moon} />
       </svg>
     );
   return (

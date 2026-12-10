@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import page from "../../content/page.json";
+import { Icon } from "../ui/Icon";
 
 export interface SectionMeta {
   id: string;
@@ -50,6 +51,8 @@ export function Section({
   headline,
   tag,
   compact,
+  info,
+  tools,
   children,
 }: {
   id: string;
@@ -58,17 +61,34 @@ export function Section({
   tag?: string;
   // one line under a rule: the number, the name and the competition in small capitals, the mark at the right
   compact?: boolean;
+  // compact only: what the section shows, in a tooltip beside its name
+  info?: ReactNode;
+  // compact only: controls at the head's right end, where the mark would be
+  tools?: ReactNode;
   children?: ReactNode;
 }) {
   const s = meta ?? page.sections.find((x) => x.id === id)!;
+  const tipId = useId();
   if (compact)
     return (
       <section className="sec compact" id={id} aria-labelledby={`${id}-h`}>
         <div className="sec-head">
           <span className="num">{s.n}</span>
-          <h2 id={`${id}-h`}>{s.title}</h2>
+          <div className="fig-title sec-title">
+            <h2 id={`${id}-h`}>{s.title}</h2>
+            {info ? (
+              <>
+                <button type="button" className="info" aria-describedby={tipId} aria-label={page.info}>
+                  <Icon name="info" size={14} />
+                </button>
+                <div className="tip" id={tipId} role="tooltip">
+                  {info}
+                </div>
+              </>
+            ) : null}
+          </div>
           {tag ? <span className="sec-tag">{tag}</span> : null}
-          {s.n ? <SectionMark seed={Number(s.n) || 1} /> : null}
+          {tools ? <div className="sec-tools">{tools}</div> : s.n ? <SectionMark seed={Number(s.n) || 1} /> : null}
         </div>
         {headline ? <div className="headline">{headline}</div> : null}
         {children}

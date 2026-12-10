@@ -2,7 +2,7 @@
 .spec {
   display: grid;
   gap: 14px;
-  font-size: 15px;
+  font-size: var(--t-small);
 }
 .spec > div {
   display: flex;
@@ -17,5 +17,5 @@
   text-align: right;
 }
 .spec dd.num {
-  font-size: 14px;
+  font-size: var(--t-small);
 }

@@ -24,54 +24,18 @@
         "slots": 1
       },
       "mix": [
-        [
-          "function_calling",
-          308
-        ],
-        [
-          "policy_tool_use",
-          220
-        ],
-        [
-          "instruction_following",
-          176
-        ],
-        [
-          "long_context",
-          176
-        ],
-        [
-          "knowledge",
-          154
-        ],
-        [
-          "math",
-          154
-        ],
-        [
-          "reasoning",
-          132
-        ],
-        [
-          "terminal",
-          132
-        ],
-        [
-          "science_hard",
-          88
-        ],
-        [
-          "swe",
-          88
-        ],
-        [
-          "date_time",
-          88
-        ],
-        [
-          "competitive_coding",
-          44
-        ]
+        ["function_calling", 308],
+        ["policy_tool_use", 220],
+        ["instruction_following", 176],
+        ["long_context", 176],
+        ["knowledge", 154],
+        ["math", 154],
+        ["reasoning", 132],
+        ["terminal", 132],
+        ["science_hard", 88],
+        ["swe", 88],
+        ["date_time", 88],
+        ["competitive_coding", 44]
       ]
     },
     "q2": {
@@ -97,50 +61,17 @@
         "slots": 1
       },
       "mix": [
-        [
-          "policy_tool_use",
-          220
-        ],
-        [
-          "function_calling",
-          140
-        ],
-        [
-          "terminal",
-          100
-        ],
-        [
-          "long_context",
-          60
-        ],
-        [
-          "reasoning",
-          60
-        ],
-        [
-          "science_hard",
-          60
-        ],
-        [
-          "instruction_following",
-          40
-        ],
-        [
-          "knowledge",
-          40
-        ],
-        [
-          "swe",
-          40
-        ],
-        [
-          "math",
-          20
-        ],
-        [
-          "date_time",
-          20
-        ]
+        ["policy_tool_use", 220],
+        ["function_calling", 140],
+        ["terminal", 100],
+        ["long_context", 60],
+        ["reasoning", 60],
+        ["science_hard", 60],
+        ["instruction_following", 40],
+        ["knowledge", 40],
+        ["swe", 40],
+        ["math", 20],
+        ["date_time", 20]
       ]
     },
     "q2_35b": {
@@ -170,50 +101,17 @@
         "genesisRepo": "dendriteholdings/Ingot-genesis-35B-Q2"
       },
       "mix": [
-        [
-          "policy_tool_use",
-          200
-        ],
-        [
-          "function_calling",
-          140
-        ],
-        [
-          "terminal",
-          80
-        ],
-        [
-          "long_context",
-          80
-        ],
-        [
-          "instruction_following",
-          80
-        ],
-        [
-          "reasoning",
-          60
-        ],
-        [
-          "swe",
-          40
-        ],
-        [
-          "knowledge",
-          40
-        ],
-        [
-          "science_hard",
-          40
-        ],
-        [
-          "math",
-          20
-        ],
-        [
-          "date_time",
-          20
-        ]
+        ["policy_tool_use", 200],
+        ["function_calling", 140],
+        ["terminal", 80],
+        ["long_context", 80],
+        ["instruction_following", 80],
+        ["reasoning", 60],
+        ["swe", 40],
+        ["knowledge", 40],
+        ["science_hard", 40],
+        ["math", 20],
+        ["date_time", 20]
       ]
     },
     "fp8": {
@@ -240,7 +138,8 @@
       "carried": {
         "protocol": "t1-minp05-32k-150",
         "runs": {
-          "Qwen3.8-27B-BF16-t1minp05-32k": "Qwen3.8-27B-BF16-g2"
+          "Qwen3.8-27B-BF16-t1minp05-32k": "Qwen3.8-27B-BF16-g2",
+          "Ingot-genesis-27B-Q2-t1minp05-32k": "Ingot-genesis-27B-Q2-g2"
         }
       },
       "benchmarks": [
@@ -285,24 +184,12 @@
         "teacher": 34,
         "exponent": 2.1,
         "shared": {
-          "τ³-bench Airline": [
-            "τ³-bench Airline"
-          ],
-          "τ³-bench Banking": [
-            "τ³-bench Banking"
-          ],
-          "BFCL v4 Multi-turn": [
-            "BFCL v4 Multi-turn"
-          ],
-          "AutomationBench": [
-            "AutomationBench"
-          ],
-          "LongBench v2 Medium": [
-            "LongBench v2 Medium"
-          ],
-          "GPQA Diamond": [
-            "GPQA Diamond"
-          ]
+          "τ³-bench Airline": ["τ³-bench Airline"],
+          "τ³-bench Banking": ["τ³-bench Banking"],
+          "BFCL v4 Multi-turn": ["BFCL v4 Multi-turn"],
+          "AutomationBench": ["AutomationBench"],
+          "LongBench v2 Medium": ["LongBench v2 Medium"],
+          "GPQA Diamond": ["GPQA Diamond"]
         }
       }
     },
@@ -358,27 +245,13 @@
         "teacher": 11,
         "exponent": 2.1,
         "shared": {
-          "BFCL v4 Multi-turn": [
-            "BFCL v4 Multi-turn"
-          ],
-          "IFBench": [
-            "IFBench"
-          ],
-          "LongBench v2 Short": [
-            "LongBench v2 Short"
-          ],
-          "GPQA Diamond": [
-            "GPQA Diamond"
-          ],
-          "MMLU-Pro": [
-            "MMLU-Pro"
-          ],
-          "PolyMATH": [
-            "PolyMATH"
-          ],
-          "BBEH Time Arithmetic": [
-            "BBEH Time Arithmetic"
-          ]
+          "BFCL v4 Multi-turn": ["BFCL v4 Multi-turn"],
+          "IFBench": ["IFBench"],
+          "LongBench v2 Short": ["LongBench v2 Short"],
+          "GPQA Diamond": ["GPQA Diamond"],
+          "MMLU-Pro": ["MMLU-Pro"],
+          "PolyMATH": ["PolyMATH"],
+          "BBEH Time Arithmetic": ["BBEH Time Arithmetic"]
         }
       }
     },
@@ -429,18 +302,10 @@
         "teacher": 25,
         "exponent": 2.1,
         "shared": {
-          "BFCL v4 Multi-turn": [
-            "BFCL v4 Multi-turn"
-          ],
-          "AutomationBench": [
-            "AutomationBench"
-          ],
-          "LongBench v2 Medium": [
-            "LongBench v2 Medium"
-          ],
-          "GPQA Diamond": [
-            "GPQA Diamond"
-          ]
+          "BFCL v4 Multi-turn": ["BFCL v4 Multi-turn"],
+          "AutomationBench": ["AutomationBench"],
+          "LongBench v2 Medium": ["LongBench v2 Medium"],
+          "GPQA Diamond": ["GPQA Diamond"]
         }
       }
     }

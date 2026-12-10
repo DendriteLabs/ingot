@@ -58,7 +58,8 @@ export function UPlot({ options, data, height, range = null, shown, onCursor, pi
     const cursor: uPlot.Cursor = latest.current.pick
       ? {
           ...options.cursor,
-          dataIdx: (u, series, closest) => (series === 0 ? closest : pickAt(u)?.series === series ? pickAt(u)!.idx : null),
+          dataIdx: (u, series, closest) =>
+            series === 0 ? closest : pickAt(u)?.series === series ? pickAt(u)!.idx : null,
         }
       : (options.cursor ?? {});
     const u = new uPlot(
@@ -72,7 +73,8 @@ export function UPlot({ options, data, height, range = null, shown, onCursor, pi
           setScale: [
             ...(options.hooks?.setScale ?? []),
             (p, key) => {
-              if (key === "x" && !fitting.current && chart.current === p) zoom.current = { min: p.scales.x.min!, max: p.scales.x.max! };
+              if (key === "x" && !fitting.current && chart.current === p)
+                zoom.current = { min: p.scales.x.min!, max: p.scales.x.max! };
             },
           ],
           setCursor: [
@@ -81,14 +83,22 @@ export function UPlot({ options, data, height, range = null, shown, onCursor, pi
               // the cursor line stands on the point the pointer reads; uPlot's own cursor stays where the pointer
               // is, since moving it would swallow the click that opens the point
               const line = p.root.querySelector<HTMLElement>(".u-cursor-x");
-              if (hit && line) line.style.transform = `translate(${Math.round(p.valToPos((p.data[0] as number[])[hit.idx], "x"))}px, 0)`;
+              if (hit && line)
+                line.style.transform = `translate(${Math.round(p.valToPos((p.data[0] as number[])[hit.idx], "x"))}px, 0)`;
               latest.current.onCursor?.(latest.current.pick ? (hit?.idx ?? null) : (p.cursor.idx ?? null));
               const { left = -1, top = -1 } = p.cursor;
               const free = latest.current.pick && !hit && left >= 0 && top >= 0;
               // off a point the line goes back to the pointer, where uPlot keeps it
               if (free && line) line.style.transform = `translate(${Math.round(left)}px, 0)`;
               latest.current.onFree?.(
-                free ? { x: p.posToVal(left, "x"), y: p.posToVal(top, "y"), left: p.over.offsetLeft + left, top: p.over.offsetTop + top } : null,
+                free
+                  ? {
+                      x: p.posToVal(left, "x"),
+                      y: p.posToVal(top, "y"),
+                      left: p.over.offsetLeft + left,
+                      top: p.over.offsetTop + top,
+                    }
+                  : null,
               );
             },
           ],
@@ -120,7 +130,9 @@ export function UPlot({ options, data, height, range = null, shown, onCursor, pi
     };
     el.addEventListener("pointermove", place, true);
     el.addEventListener("pointerenter", place, true);
-    const ro = new ResizeObserver(([entry]) => u.setSize({ width: Math.max(240, Math.round(entry.contentRect.width)), height }));
+    const ro = new ResizeObserver(([entry]) =>
+      u.setSize({ width: Math.max(240, Math.round(entry.contentRect.width)), height }),
+    );
     ro.observe(el);
     return () => {
       el.removeEventListener("dblclick", reset);

@@ -79,7 +79,7 @@ dd {
 }
 .label {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);

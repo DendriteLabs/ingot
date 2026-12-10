@@ -21,8 +21,8 @@ export interface BenchRow {
   running: Partial<Record<Which, string>>;
 }
 
-// one row per benchmark for the picked king, and the kings that can be picked: every king with a score or a run
-// going on the suite. A benchmark only the original has a score on (run now and then, not for every king) gets no
+// one row per benchmark for the picked king (a milestone benchmark only when that king ran it), and the kings that
+// can be picked: every king with a score or a run going on the suite. A benchmark only the original has a score on (run now and then, not for every king) gets no
 // row until genesis or a king of the round has one; with how many benchmarks it has finished and, for a full suite, its estimated AA index where
 // the round has one
 export function useBenchRows(
@@ -35,17 +35,26 @@ export function useBenchRows(
   const options = useMemo(() => {
     if (!spec) return [];
     const { aa } = spec;
-    // a king's progress counts the benchmarks genesis has a score on
-    const benchmarks = spec.benchmarks.filter((b) => scoreOf(runs, spec.genesisRun, b.name) != null);
+    // a king's progress counts the benchmarks genesis has a score on; those run at milestone kings only are counted
+    // apart, for the kings that have them
+    const measured = spec.benchmarks.filter((b) => scoreOf(runs, spec.genesisRun, b.name) != null);
+    const benchmarks = measured.filter((b) => b.when !== "milestone");
+    const milestone = measured.filter((b) => b.when === "milestone");
     return kings
       .filter((k) => k.submission_id)
       .map((king) => {
-        const done = benchmarks.filter((b) => scoreOf(runs, king.name, b.name) != null).length;
+        // a king that ran milestone benchmarks is counted over those too
+        const own = milestone.filter(
+          (b) => scoreOf(runs, king.name, b.name) != null || runningOf(runs, king.name, b.name) != null,
+        );
+        const counted = [...benchmarks, ...own];
+        const done = counted.filter((b) => scoreOf(runs, king.name, b.name) != null).length;
         const going = spec.benchmarks.some((b) => runningOf(runs, king.name, b.name) != null);
         return {
           king,
           done,
-          total: benchmarks.length,
+          total: counted.length,
+          extra: own.length,
           listed: done > 0 || going,
           aa: aa ? (aaEstimate(runs, king.name, spec.teacherRun, aa)?.aa ?? null) : null,
         };
@@ -60,6 +69,8 @@ export function useBenchRows(
       scoreOf(runs, model, name) != null || runningOf(runs, model, name) != null;
     return spec.benchmarks.flatMap(({ name, kind, when }) => {
       if (!models.some((m) => ran(m, name))) return [];
+      // a milestone benchmark the picked king did not run has no card for that king
+      if (when === "milestone" && picked && !ran(picked, name)) return [];
       const teacher = scoreOf(runs, spec.teacherRun, name);
       const genesis = scoreOf(runs, spec.genesisRun, name);
       const king = picked ? scoreOf(runs, picked, name) : null;

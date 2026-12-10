@@ -7,7 +7,7 @@ import { useQueryParam } from "../../hooks/useQueryParam";
 import { useRound } from "../../hooks/useRound";
 import model from "../../content/model.json";
 import { day, hubUrl } from "../../lib/format";
-import { crownedIn, liveRound, roundFacts, roundSlug, roundSpans, roundTitle } from "../../lib/rounds";
+import { crownedIn, liveRound, roundFacts, roundSlug, roundSpans } from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import type { Quant } from "../../types/feed";
 import { KingIngot } from "./KingIngot";
@@ -70,7 +70,6 @@ export function Hero() {
       </div>
       <OpenRounds />
       <div className="hero-ingot" role="tabpanel" aria-labelledby={`round-tab-${roundSlug(round)}`}>
-        <p className="hero-ingot-name label">{roundTitle(round)}</p>
         {state.data && from ? (
           <p className="ingot-waiting">{fill(start.ingot.waiting, { margin, from: day(Date.parse(from)) })}</p>
         ) : state.data ? (

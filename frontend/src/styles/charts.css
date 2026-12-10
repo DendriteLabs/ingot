@@ -42,7 +42,7 @@
   background: var(--bg);
   color: var(--fg);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -61,7 +61,7 @@
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--fg);
-  font-size: 12px;
+  font-size: var(--t-label);
   line-height: 1.5;
   white-space: nowrap;
   pointer-events: none;

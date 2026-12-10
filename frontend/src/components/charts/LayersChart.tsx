@@ -11,17 +11,27 @@ import { UPlot } from "./UPlot";
 export function LayersChart({ samples, field, label }: { samples: EvalSample[]; field: LayerField; label: string }) {
   const { theme } = useTheme();
   const [idx, setIdx] = useState<number | null>(null);
-  const series = useMemo(() => ["king", "challenger"].map((role) => layerMeans(samples, role, field)), [samples, field]);
+  const series = useMemo(
+    () => ["king", "challenger"].map((role) => layerMeans(samples, role, field)),
+    [samples, field],
+  );
   const layers = series[0].length ? series[0] : series[1];
   const data = useMemo<uPlot.AlignedData>(
-    () => [layers.map((_, i) => i), ...series.map((s) => layers.map((l) => s.find((p) => p.layer === l.layer)?.v ?? null))],
+    () => [
+      layers.map((_, i) => i),
+      ...series.map((s) => layers.map((l) => s.find((p) => p.layer === l.layer)?.v ?? null)),
+    ],
     [layers, series],
   );
   const options = useMemo<Omit<uPlot.Options, "width" | "height">>(() => {
     const c = colors();
     void theme;
     const ax = axes(c, (v) => v.toFixed(3), 56);
-    ax[0] = { ...ax[0], values: (_u, ticks) => ticks.map((t) => layers[t]?.layer.replace(/^\D+/, "") ?? ""), font: FONT };
+    ax[0] = {
+      ...ax[0],
+      values: (_u, ticks) => ticks.map((t) => layers[t]?.layer.replace(/^\D+/, "") ?? ""),
+      font: FONT,
+    };
     return {
       cursor,
       legend: { show: false },

@@ -12,7 +12,7 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  font-size: 14px;
+  font-size: var(--t-small);
   color: var(--muted);
 }
 .foot nav {

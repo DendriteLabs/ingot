@@ -19,8 +19,8 @@
   background: var(--accent);
 }
 .sec-rule .num {
-  font-size: 12px;
-  letter-spacing: 0.08em;
+  font-size: var(--t-label);
+  letter-spacing: 0.06em;
   color: var(--ink);
 }
 .sec-rule::after {
@@ -37,15 +37,15 @@
   gap: 8px 18px;
 }
 .sec-label h2 {
-  font-size: 26px;
+  font-size: var(--t-title);
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   line-height: 1.1;
 }
 .headline {
   margin-top: 14px;
   max-width: 780px;
-  font-size: 25px;
+  font-size: var(--t-title);
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.015em;
@@ -92,7 +92,7 @@
   margin-top: var(--s-5);
   font-size: var(--t-lead);
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 .sec-head h2 {
   font-size: inherit;
@@ -111,15 +111,15 @@
     padding-top: 32px;
   }
   .sec-label h2 {
-    font-size: 24px;
+    font-size: var(--t-title);
   }
   .headline {
-    font-size: 22px;
+    font-size: var(--t-lead);
   }
 }
 @media (max-width: 600px) {
   .headline {
-    font-size: 20px;
+    font-size: var(--t-lead);
   }
 }
 
@@ -163,4 +163,28 @@
 }
 .sec-label + .sec-none {
   margin-top: var(--s-5);
+}
+
+/* a section's name with its tooltip, and controls at the head's right end; both in the page's own face */
+.sec-head {
+  flex-wrap: wrap;
+}
+.sec-head .sec-title {
+  align-self: center;
+  gap: var(--s-1);
+}
+.sec-head .info {
+  height: 18px;
+}
+.sec-head .tip,
+.sec-head .sec-tools {
+  font-family: var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.sec-head .sec-tools {
+  margin: -6px 0 -6px auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
 }

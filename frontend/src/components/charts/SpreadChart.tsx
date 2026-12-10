@@ -32,7 +32,13 @@ export function SpreadChart({ x, y, needed, won }: { x: number[]; y: number[]; n
       axes: ax,
       series: [
         {},
-        { label: "Lead", stroke: won ? c.accent : c.fg2, width: 2, fill: won ? c.accentSoft : undefined, points: { show: false } },
+        {
+          label: "Lead",
+          stroke: won ? c.accent : c.fg2,
+          width: 2,
+          fill: won ? c.accentSoft : undefined,
+          points: { show: false },
+        },
         { label: "Zero", stroke: c.line, width: 1, points: { show: false } },
         { label: "Margin", stroke: c.fg2, width: 1, dash: [4, 4], points: { show: false } },
       ],
@@ -63,7 +69,13 @@ export function SpreadChart({ x, y, needed, won }: { x: number[]; y: number[]; n
   return (
     <>
       <Legend widest={[key, wide != null ? reading(wide) : null]}>{idx != null ? reading(idx) : key}</Legend>
-      <UPlot options={options} data={data} height={280} onCursor={setIdx} label="Every sample's lead over the king, sorted" />
+      <UPlot
+        options={options}
+        data={data}
+        height={280}
+        onCursor={setIdx}
+        label="Every sample's lead over the king, sorted"
+      />
     </>
   );
 }

@@ -42,7 +42,7 @@
   display: grid;
   justify-items: center;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: var(--t-small);
   line-height: 1.35;
 }
 .dline-mark.below .dline-label {
@@ -65,15 +65,15 @@
   font-weight: 500;
 }
 .dline-label small {
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 @media (max-width: 600px) {
   .dline-label {
-    font-size: 12px;
+    font-size: var(--t-label);
   }
   .dline-label small {
-    font-size: 12px;
+    font-size: var(--t-label);
   }
 }
 .dlist {
@@ -88,11 +88,11 @@
   gap: 12px;
   padding: 10px 0;
   border-top: 1px solid var(--grid);
-  font-size: 15px;
+  font-size: var(--t-small);
 }
 .dlist li span:not(:first-child) {
   text-align: right;
-  font-size: 14px;
+  font-size: var(--t-small);
 }
 .dlist li.king span:first-child {
   font-weight: 500;

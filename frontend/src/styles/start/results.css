@@ -28,7 +28,7 @@
 .results-source {
   margin-top: 20px;
   max-width: 760px;
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--muted);
 }
 .results .stats.trio {
@@ -48,30 +48,28 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: var(--s-4) var(--s-5) var(--s-5);
+  padding: var(--s-5);
   overflow: hidden;
 }
 .results .stats.trio > div::after {
   position: absolute;
-  top: 20px;
+  top: 26px;
   right: 20px;
 }
 .results .stats.trio dt {
   padding-right: 16px;
 }
 .results .stats.trio dd:not(.stat-note) {
-  margin-top: auto;
-  padding-top: var(--s-4);
+  padding-top: var(--s-6);
   font-size: var(--t-value);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.015em;
 }
 .results .stats.trio .stat-note {
-  /* two lines kept for every note, so the three numbers sit on one line */
-  min-height: 2.8em;
-  margin-top: var(--s-2);
-  font-size: 14px;
+  margin-top: var(--s-3);
+  font-size: var(--t-small);
+  line-height: 1.4;
   color: var(--fg-2);
 }
 /* the line that fills along the tile's foot as its number counts */
@@ -101,5 +99,16 @@
 @media (max-width: 600px) {
   .results .stats.trio > div {
     padding: 22px 20px 24px;
+  }
+}
+
+/* three tiles: two lines kept for every note, so the three numbers sit on one line */
+.results .stats.trio.n3 .stat-note {
+  min-height: 2.8em;
+}
+@media (max-width: 600px) {
+  .results .stats.trio,
+  .results .stats.trio.n2 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

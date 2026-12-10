@@ -86,8 +86,8 @@
       "label": "{label} round · open",
       "closer": {
         "label": "Closer than {versus}",
-        "note": "King {king}, same size · KL to the original on 236 held-out agent steps",
-        "noteEstimated": "King {king}, same size · ≈ from King {measured}'s KL to the original on 236 held-out agent steps",
+        "note": "King {king} · on {n} agent steps the eval never scores",
+        "noteEstimated": "King {king} · ≈ from King {measured} · {n} agent steps the eval never scores",
         "none": "Not measured for {model} yet"
       },
       "aa": {
@@ -96,6 +96,10 @@
         "waiting": "No king benchmarked since the restart · the original scores {teacher}",
         "href": "#benchmarks",
         "none": "Not estimated for {model}"
+      },
+      "size": {
+        "label": "Smaller than the original",
+        "note": "King {king} is {gb} · the original is {original}"
       }
     }
   },
@@ -113,14 +117,13 @@
       "label": "King to compare",
       "head": "AA Intelligence Index, our estimate",
       "recommended": "recommended",
-      "done": "{done}/{total} done"
+      "done": "{done}/{total} done",
+      "extra": "+{n} benchmarks"
     },
     "none": "No benchmark suite for {model} yet."
   },
   "tokens": {
-    "headline": "Each model reads the original's answer and guesses every next token.",
-    "fig": "Held-out steps",
-    "caption": "The validator scores a model by the KL divergence of its next-token guesses from the original's, at every token of the original's answers. These answers are the original's next step in its own Terminal-Bench 2.1 and SWE-bench Multilingual runs, which the validator never scores on, and both models read the same answer. Point at a token to see the original's five likeliest next tokens beside each model's.",
+    "caption": "The validator scores a model by the KL divergence of its next-token guesses from the original's, at every token of the original's answers. These are agent steps the validator never scores on: cut from Terminal-Bench 2.1 and SWE-bench Multilingual runs, and from sessions of Bitts, our personal agent, kept out of the dataset. The original answers each one and every model reads the same answers. Each new king is scored on them after its crowning.",
     "domain": "Benchmark",
     "domains": {
       "swe": "SWE-bench",
@@ -136,30 +139,34 @@
     "original": "Original",
     "legend": "KL per token",
     "stream": "The original's answer, each token shaded by the chosen model's KL; arrow keys move between tokens",
-    "sumNote": "{n} steps · KL to the original per token, lower is closer",
+    "sumNote": "KL over {n} agent steps · lower is closer",
+    "bestTag": "best",
+    "bestTitle": "The lowest held-out KL of any king so far",
     "compare": "Compare them token by token",
     "compareNote": "{n} steps · {models} on the same answers",
     "viewer": "The original's answer",
     "intro": "The end of the original's thinking through its first tool call, each token shaded by the chosen model's KL there. Point at a token to see the original's five likeliest next tokens beside each model's.",
     "exitCode": "exit code {code}",
     "decoded": "Shown decoded. The model reads this output as JSON, with escapes such as \\u003c for <.",
-    "none": "Not measured for {model} yet.",
-    "captionSummary": "The validator scores a model by the KL divergence of its next-token guesses from the original's, at every token of the original's answers. These are agent steps cut from Terminal-Bench 2.1 and SWE-bench Multilingual runs, which the validator never scores on: the original answers each one and every model reads the same answers. Each new king is scored on them after its crowning."
+    "none": "Not measured for {model} yet."
   },
   "cast": {
-    "headline": "Miners compete to make it smaller while keeping it close to the original.",
+    "label": "For model owners",
     "steps": [
       {
         "n": "1",
-        "title": "You provide the model"
+        "title": "You provide the model",
+        "text": "An open model your product depends on."
       },
       {
         "n": "2",
-        "title": "We shrink it"
+        "title": "We shrink it",
+        "text": "Miners compete to make it smaller while keeping it close to the original."
       },
       {
         "n": "3",
-        "title": "You ship it"
+        "title": "You ship it",
+        "text": "One file that runs with llama.cpp, on a laptop or a single GPU."
       }
     ],
     "cta": "ingot@dendrite.holdings",
@@ -167,12 +174,7 @@
     "fig": {
       "before": "BF16 · 16 bits per weight",
       "after": "Ternary · −1, 0 or +1 per weight",
-      "legend": [
-        "+1",
-        "0",
-        "−1",
-        "block scale"
-      ],
+      "legend": ["+1", "0", "−1", "block scale"],
       "aria": "Weights at full precision snap, one by one, to −1, 0 or +1 with one shared scale per block, and the file shrinks from {from} GB to {to} GB."
     }
   },
@@ -181,7 +183,6 @@
     "headline": "One {gb} file.",
     "unit": "tokens/s",
     "run": {
-      "label": "Run it",
       "copy": "Copy commands",
       "copied": "Copied",
       "genesis": "Run it · the genesis, until a king is crowned"
@@ -241,8 +242,7 @@
         ],
         "source": "Measured by the Ingot team: King XLII on the RTX 5070, 4070 Ti and 4060 Ti (a short chat through llama-server, 5 runs), King XVI on the rest. llama.cpp is our fork (CUDA or Metal). A range spans the two packings of the same weights, 7.2 and 6.0 GB; on the MacBook its top is speculative decoding with DFlash, which the Mac Studio's MLX number uses too."
       }
-    },
-    "none": "Speeds not measured for {model} yet."
+    }
   },
   "rounds": {
     "items": [
@@ -280,20 +280,9 @@
     "final": "{n} kings · final king {king}"
   },
   "closing": {
-    "title": "What to do next",
     "genesis": "the genesis",
-    "miner": {
-      "label": "For miners",
-      "title": "Take the crown",
-      "text": "{margin}% lower KL than {king} makes your model the next king, with {share} of the emission for {days} days.",
-      "loading": "A lower KL than the king's, by the margin, makes your model the next king."
-    },
-    "user": {
-      "label": "For everyone else",
-      "title": "Run the model",
-      "text": "One {gb} file on Hugging Face.",
-      "loading": "One file on Hugging Face."
-    }
+    "text": "{margin}% lower KL than {king} takes the crown: {share} of the emission for {days} days.",
+    "loading": "A lower KL than the king's, by the margin, takes the crown."
   },
   "switch": {
     "label": "Competition",

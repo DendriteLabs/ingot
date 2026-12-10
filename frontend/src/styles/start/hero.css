@@ -184,7 +184,7 @@
 }
 .round-switch .seg button {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-label);
 }
 @media (max-width: 600px) {
   .round-pick {
@@ -229,51 +229,42 @@
 
 /* where the page ends: the two ways on, the miner's first and marked */
 .closing {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-3);
-  margin-top: var(--s-9);
-}
-.closing-way {
-  display: grid;
-  justify-items: start;
-  align-content: start;
-  gap: var(--s-2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-5) var(--s-6);
+  flex-wrap: wrap;
+  margin-top: var(--s-8);
   padding: var(--s-6);
   border: 1px solid var(--line);
   background: var(--panel);
-}
-.closing-way:first-of-type {
   box-shadow: inset 0 3px 0 var(--accent);
 }
-.closing-way h3 {
-  font-size: var(--t-value);
-  font-weight: 700;
-  line-height: 1.1;
+.closing-text {
+  max-width: 34ch;
+  font-size: var(--t-title);
+  font-weight: 600;
+  line-height: 1.25;
   letter-spacing: -0.015em;
-}
-.closing-way p:not(.label) {
-  max-width: 46ch;
-  color: var(--fg-2);
-}
-.closing-way .btn {
-  margin-top: var(--s-4);
 }
 @media (max-width: 760px) {
   .closing {
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: var(--s-8);
-  }
-  .closing-way {
     padding: var(--s-5);
   }
-  .closing-way h3 {
-    font-size: 26px;
+  .closing-text {
+    font-size: var(--t-lead);
+  }
+  .closing .model-actions {
+    width: 100%;
+  }
+  .closing .model-actions .btn {
+    flex: 1 1 auto;
+    text-align: center;
   }
 }
 /* a competition still on its genesis has words where the figure will be */
 .open-round-gain.none {
   font-size: var(--t-value);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   color: var(--fg-2);
 }

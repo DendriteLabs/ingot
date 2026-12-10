@@ -18,7 +18,9 @@
   --s-7: 48px;
   --s-8: 64px;
   --s-9: 96px;
-  /* the type scale: notes and labels, small text, body, lead, a section's name, a figure's value, the one number */
+  /* the type scale, the only font sizes on the site: notes and labels, small text, body, lead, a section's name, a
+     figure's value, the one number; and the second line under a bar on a phone's narrow card */
+  --t-tiny: 10px;
   --t-label: 12px;
   --t-small: 14px;
   --t-body: 16px;

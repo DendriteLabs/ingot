@@ -11,7 +11,7 @@
 .d-tbl {
   width: 100%;
   border-collapse: collapse;
-  font-size: 15px;
+  font-size: var(--t-small);
 }
 .d-tbl th {
   position: sticky;
@@ -20,7 +20,7 @@
   padding: 13px 16px;
   text-align: left;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   font-weight: 400;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -46,7 +46,7 @@
 .d-tbl .num,
 .d-tbl .soft {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-label);
 }
 .d-tbl .soft {
   color: var(--fg-2);
@@ -66,7 +66,7 @@
 }
 .d-comp {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--fg-2);
 }
 /* a stage or a result: small capitals in a box; a crowning in brass (its text in --ink: brass on dark, graphite on light) */
@@ -74,7 +74,7 @@
   display: inline-block;
   padding: 2px 8px;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--t-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--fg-2);
@@ -100,7 +100,7 @@
 }
 .q-state {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -124,7 +124,7 @@
   max-width: 360px;
   margin-top: 8px;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .q-prog .bar {
@@ -156,7 +156,7 @@
 .d-code {
   margin-right: 10px;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--t-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);

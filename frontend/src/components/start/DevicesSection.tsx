@@ -2,7 +2,6 @@ import model from "../../content/model.json";
 import start from "../../content/start.json";
 import { useRound } from "../../hooks/useRound";
 import { gb } from "../../lib/format";
-import { roundModel, roundTitle } from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import { Section } from "../shell/Section";
 import { Figure } from "../ui/Figure";
@@ -23,9 +22,9 @@ export function DevicesSection() {
   const size = (model.rounds[round] as { gb?: number }).gb;
   const m = BY_ROUND[round];
   const top = Math.max(1, ...(m?.rows ?? []).map((r) => r.high ?? 0));
-  const headline = `${size ? fill(d.headline, { gb: gb(size) }) : ""}${m ? ` ${m.memory}` : ""}`.trim();
+  const headline = m ? `${size ? fill(d.headline, { gb: gb(size) }) : ""} ${m.memory}`.trim() : "";
   return (
-    <Section compact id="devices" meta={meta("devices")} headline={headline || undefined} tag={roundTitle(round)}>
+    <Section compact id="devices" meta={meta("devices")} headline={headline || undefined}>
       {m ? (
         <Figure className="devices-fig" label={d.label} caption={m.source} panel={false}>
           <ul className="devices">
@@ -46,16 +45,18 @@ export function DevicesSection() {
                   )}
                 </div>
                 <div className="dev-val num">
-                  {r.high == null || r.low == null ? "—" : tps(r.low) === tps(r.high) ? `≈${tps(r.high)}` : `${tps(r.low)}–${tps(r.high)}`}
+                  {r.high == null || r.low == null
+                    ? "—"
+                    : tps(r.low) === tps(r.high)
+                      ? `≈${tps(r.high)}`
+                      : `${tps(r.low)}–${tps(r.high)}`}
                   {r.high != null ? <small> {d.unit}</small> : null}
                 </div>
               </li>
             ))}
           </ul>
         </Figure>
-      ) : (
-        <p className="sec-none">{fill(d.none, { model: roundModel(round) })}</p>
-      )}
+      ) : null}
       <RunIt round={round} />
     </Section>
   );

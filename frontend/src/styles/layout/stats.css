@@ -13,21 +13,21 @@
 }
 .stats dt {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .stats dd {
   margin: 6px 0 0;
-  font-size: 26px;
+  font-size: var(--t-title);
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .stats .stat-note {
   margin-top: 6px;
-  font-size: 13px;
+  font-size: var(--t-small);
   line-height: 1.4;
   color: var(--muted);
 }
@@ -40,6 +40,6 @@
     padding: 14px 14px 16px;
   }
   .stats dd {
-    font-size: 24px;
+    font-size: var(--t-title);
   }
 }

@@ -54,7 +54,8 @@ export function KingIngot({
 }) {
   const live = liveRound(kings);
   const quant = round ?? live ?? undefined;
-  const closedAt = quant && quant !== live ? (closedRounds(kings).find((r) => r.quant === quant)?.closed ?? null) : null;
+  const closedAt =
+    quant && quant !== live ? (closedRounds(kings).find((r) => r.quant === quant)?.closed ?? null) : null;
   const slices = useMemo(() => slicesOf(kings, quant, datasets), [kings, quant, datasets]);
   const era = slices.find((s) => s.era);
   // the scale is said under a bar that started again on a new dataset, where the fill is short; a zoomed bar's span
@@ -267,13 +268,19 @@ export function KingIngot({
         <span className="ingot-key">
           {(era ? LEGEND_ERA : LEGEND).map((k) => (
             <span key={k}>
-              <i className={(k === "king" && closedAt) || (k === "era" && !closedAt) ? "king silver" : k === "era" ? "king" : k} />
+              <i
+                className={
+                  (k === "king" && closedAt) || (k === "era" && !closedAt) ? "king silver" : k === "era" ? "king" : k
+                }
+              />
               {k === "era"
                 ? start.ingot.eraKey
                 : k === "original" && span < 100
                   ? // a zoomed bar's outline ends short of the original
                     fill(page.dataset.barEnd, { span })
-                  : k === "king" && era ? start.ingot.sinceKey : start.ingot.legend[k]}
+                  : k === "king" && era
+                    ? start.ingot.sinceKey
+                    : start.ingot.legend[k]}
             </span>
           ))}
         </span>

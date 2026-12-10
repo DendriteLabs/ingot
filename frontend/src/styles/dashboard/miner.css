@@ -51,7 +51,7 @@
   outline: 0;
   background: none;
   font-family: var(--mono);
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .lookup .btn {
   flex: none;
@@ -92,14 +92,14 @@
   align-items: baseline;
   gap: var(--s-3);
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-label);
 }
 .reg-now .v {
   font-family: var(--sans);
-  font-size: 22px;
+  font-size: var(--t-lead);
   font-weight: 600;
   line-height: 1.1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
 }
 .reg-now .when {
@@ -120,7 +120,7 @@
 .miner-sum .v {
   margin-top: 4px;
   font-family: var(--mono);
-  font-size: 22px;
+  font-size: var(--t-lead);
 }
 .timeline {
   list-style: none;
@@ -152,11 +152,11 @@
 }
 .timeline .what {
   margin-top: 2px;
-  font-size: 16px;
+  font-size: var(--t-body);
 }
 .timeline .why {
   margin-top: 2px;
-  font-size: 14px;
+  font-size: var(--t-small);
   color: var(--muted);
 }
 @media (max-width: 600px) {
@@ -170,5 +170,5 @@
 }
 .miner-sum .sub {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: var(--t-label);
 }

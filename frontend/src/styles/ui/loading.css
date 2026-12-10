@@ -23,7 +23,7 @@
   animation: none;
   font-family: var(--mono);
   font-size: var(--t-label);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--muted);
 }
 /* a placeholder that stands for a section's whole figure keeps the figure's distance from what is over it */

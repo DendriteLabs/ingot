@@ -9,7 +9,11 @@ const D = page.dataset;
 
 // what a slice is called: the genesis by its name, a king by its numeral, a closed chapter's kings by their span
 export const sliceName = (s: Slice) =>
-  s.genesis ? s.numeral : s.era ? fill(s.era.kings > 1 ? t.era : t.eraOne, { first: s.era.first, last: s.era.last }) : `King ${s.numeral}`;
+  s.genesis
+    ? s.numeral
+    : s.era
+      ? fill(s.era.kings > 1 ? t.era : t.eraOne, { first: s.era.first, last: s.era.last })
+      : `King ${s.numeral}`;
 
 // a few words under the bar: the king being cast or pointed at with its gain, the next king's blocks, or the
 // original; nothing while the bar rests
@@ -73,19 +77,14 @@ export function IngotLine({
   if (slice.era)
     return (
       <>
-        <b>{sliceName(slice)}</b> ·{" "}
-        <span className="ink">{fill(t.eraNote, { gain: pct(slice.gain) })}</span>
+        <b>{sliceName(slice)}</b> · <span className="ink">{fill(t.eraNote, { gain: pct(slice.gain) })}</span>
       </>
     );
   return (
     <>
       {writing ? `${t.writing} ` : ""}
       <b>{sliceName(slice)}</b> ·{" "}
-      {slice.genesis ? (
-        t.genesisNote
-      ) : (
-        <span className="ink">{fill(t.gain, { gain: pct(slice.gain), genesis })}</span>
-      )}
+      {slice.genesis ? t.genesisNote : <span className="ink">{fill(t.gain, { gain: pct(slice.gain), genesis })}</span>}
     </>
   );
 }

@@ -28,7 +28,7 @@ export function RunIt({ round }: { round: Quant }) {
   const commands = [`hf download ${repo} ${file} --local-dir .`, `llama-server -m ${file} ${flags}`];
   return (
     <div className="run" id="run">
-      <div className="label">{king ? t.label : t.genesis}</div>
+      {king ? null : <div className="label">{t.genesis}</div>}
       <div className="code">
         <div className="code-lines">
           {commands.map((c) => (

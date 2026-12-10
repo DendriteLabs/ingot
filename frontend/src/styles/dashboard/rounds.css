@@ -20,7 +20,7 @@
 }
 .round-title {
   margin-top: var(--s-3);
-  font-size: 44px;
+  font-size: var(--t-figure);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.015em;
@@ -142,7 +142,7 @@
   margin: 0;
 }
 .beat-value {
-  font-size: 22px;
+  font-size: var(--t-lead);
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -165,6 +165,6 @@
     margin-top: var(--s-6);
   }
   .round-title {
-    font-size: 34px;
+    font-size: var(--t-value);
   }
 }

@@ -66,10 +66,20 @@ export function QuantCast({ round }: { round: Quant }) {
     draw: ({ ctx, w, h, dpr, now }) => {
       const { w: wts, t, cell, t0 } = layer.current;
       const cols = wts[0]?.length ?? 0;
-      const f = still ? { scan: cols + 3, scale: 1, alpha: 1, gb: TO_GB } : frameAt((now - t0) % LOOP, cols, FROM_GB, TO_GB);
+      const f = still
+        ? { scan: cols + 3, scale: 1, alpha: 1, gb: TO_GB }
+        : frameAt((now - t0) % LOOP, cols, FROM_GB, TO_GB);
       const c = colors();
       const ink = { pos: c.accent, neg: c.fg, zero: c.muted, rule: c.lineStrong };
-      paintQuant(ctx, { w: wts, t, scan: f.scan, scale: f.scale, time: still ? 0 : now, alpha: f.alpha }, ink, w, h, cell, dpr);
+      paintQuant(
+        ctx,
+        { w: wts, t, scan: f.scan, scale: f.scale, time: still ? 0 : now, alpha: f.alpha },
+        ink,
+        w,
+        h,
+        cell,
+        dpr,
+      );
       if (phase.current) phase.current.textContent = f.scan > cols ? after : fig.before;
       if (size.current) size.current.textContent = `${f.gb.toFixed(2)} GB`;
       return !still;

@@ -35,7 +35,8 @@ export function TokenInspect({ passage, vocab, models, names, at }: Props) {
   return (
     <div className="tok-inspect" aria-live="polite">
       <p className="tok-head">
-        {t.wrote} <code>{piece(actual)}</code> <span className="muted">{fill(t.gave, { p: prob(passage.teacher.p[at]) })}</span>
+        {t.wrote} <code>{piece(actual)}</code>{" "}
+        <span className="muted">{fill(t.gave, { p: prob(passage.teacher.p[at]) })}</span>
       </p>
       <dl className="tok-reads">
         {models.map((m) => (

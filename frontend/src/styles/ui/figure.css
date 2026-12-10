@@ -21,11 +21,11 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: var(--t-small);
 }
 .fig-hint {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .fig-title {
@@ -56,7 +56,7 @@
   max-width: min(400px, calc(100vw - 40px));
   margin-top: 4px;
   padding: 12px 14px;
-  font-size: 13px;
+  font-size: var(--t-small);
   line-height: 1.55;
   color: var(--fg-2);
   border: 1px solid var(--line);
@@ -98,7 +98,7 @@
   }
 }
 .fig-note {
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--muted);
 }
 @media (max-width: 600px) {

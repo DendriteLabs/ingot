@@ -9,7 +9,12 @@ export function RoundSwitch({ className = "" }: { className?: string }) {
   const { round, open, pick } = useRound();
   return (
     <div className={`round-switch ${className}`}>
-      <Seg label={start.switch.label} value={round} onChange={pick} options={open.map((q) => ({ value: q, label: roundModel(q) }))} />
+      <Seg
+        label={start.switch.label}
+        value={round}
+        onChange={pick}
+        options={open.map((q) => ({ value: q, label: roundModel(q) }))}
+      />
     </div>
   );
 }

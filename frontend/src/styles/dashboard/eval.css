@@ -1,7 +1,7 @@
 /* The eval page: back link, setup and files, KL by domain. */
 .domain-n {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: var(--t-label);
 }
 .domains {
   display: grid;
@@ -14,7 +14,7 @@
   align-items: center;
 }
 .domain-name {
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .domain-bars {
   display: grid;
@@ -37,7 +37,7 @@
   color: var(--bad);
 }
 .domain-v {
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--muted);
   text-align: right;
 }
@@ -46,7 +46,7 @@
   color: var(--fg);
 }
 .domain-gain {
-  font-size: 13px;
+  font-size: var(--t-label);
   text-align: right;
 }
 @media (max-width: 600px) {
@@ -60,7 +60,7 @@
 .back {
   display: inline-block;
   margin-bottom: 20px;
-  font-size: 14px;
+  font-size: var(--t-small);
   color: var(--muted);
 }
 .back:hover {
@@ -73,7 +73,7 @@
 }
 .setup-stats dd {
   font-family: var(--mono);
-  font-size: 17px;
+  font-size: var(--t-body);
 }
 .setup-stats .stat-note {
   font-family: var(--sans);
@@ -86,7 +86,7 @@
   white-space: normal;
 }
 .setup-foot .num {
-  font-size: 13px;
+  font-size: var(--t-label);
 }
 .setup-foot {
   display: flex;
@@ -127,7 +127,7 @@
   grid-template-columns: 150px minmax(0, 1fr) 36px;
   gap: var(--s-4);
   align-items: center;
-  font-size: 15px;
+  font-size: var(--t-small);
   color: var(--fg-2);
 }
 .mix .bar i {
@@ -135,7 +135,7 @@
 }
 .mix .num {
   text-align: right;
-  font-size: 13px;
+  font-size: var(--t-label);
 }
 @media (max-width: 760px) {
   .mix {

@@ -44,7 +44,7 @@
 }
 .earn-where {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--fg-2);
 }
 .earn-who {
@@ -114,7 +114,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 18px;
+  font-size: var(--t-lead);
   font-weight: 600;
   transition: color 0.15s;
 }
@@ -184,7 +184,7 @@
     padding: 14px 14px 16px;
   }
   .slots.per-round .slot-n {
-    font-size: 16px;
+    font-size: var(--t-body);
   }
 }
 .slot.open.current {
@@ -194,7 +194,7 @@
 .slot-why {
   display: block;
   margin-top: var(--s-1);
-  font-size: 11px;
+  font-size: var(--t-label);
   opacity: 0.8;
 }
 
@@ -243,7 +243,7 @@
   box-shadow: inset 3px 0 0 var(--accent);
 }
 .king-list-n {
-  font-size: 22px;
+  font-size: var(--t-lead);
   font-weight: 700;
   line-height: 1;
 }
@@ -316,7 +316,7 @@
   transition: border-color 0.15s;
 }
 .eval-mix-name {
-  font-size: 13px;
+  font-size: var(--t-small);
   line-height: 1.25;
   color: var(--fg-2);
 }

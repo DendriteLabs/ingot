@@ -7,7 +7,7 @@ export { colors };
 
 export const DAY = 86_400;
 
-export const FONT = '11px "IBM Plex Mono", ui-monospace, monospace';
+export const FONT = '12px "IBM Plex Mono", ui-monospace, monospace';
 
 // times on the axes in UTC, like every time on the page
 export const tzDate = (ts: number) => uPlot.tzDate(new Date(ts * 1000), "Etc/UTC");

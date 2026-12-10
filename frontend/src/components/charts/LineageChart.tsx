@@ -54,11 +54,23 @@ function readingOf(line: ReturnType<typeof lineage>, kings: RankedKing[], metric
     genesis: reigning?.name === "GENESIS",
     kingValue: `${value(metric, line.king[at])}${on}`,
     challenger:
-      point?.kind === "challenger" ? `uid ${point.uid ?? "?"} lost · ${value(metric, line.challengers[at])}` : page.kings.challengers,
+      point?.kind === "challenger"
+        ? `uid ${point.uid ?? "?"} lost · ${value(metric, line.challengers[at])}`
+        : page.kings.challengers,
   };
 }
 
-export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS, only, margin = null, below, plain }: Props) {
+export function LineageChart({
+  kings,
+  losers,
+  now,
+  open,
+  chapters = NO_CHAPTERS,
+  only,
+  margin = null,
+  below,
+  plain,
+}: Props) {
   const { theme } = useTheme();
   const [metric, setMetric] = useState<Metric>("gain");
   const [range, setRange] = useState<Range>("all");
@@ -75,7 +87,16 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
   const line = useMemo(
     // the line to beat is drawn where the chart is fitted to it: in a chapter that opened on a new dataset, and in
     // a round still on its genesis
-    () => lineage(kings, losers, metric, open ? now : null, chapters, only, open && (dataset || !crownedYet) ? margin : null),
+    () =>
+      lineage(
+        kings,
+        losers,
+        metric,
+        open ? now : null,
+        chapters,
+        only,
+        open && (dataset || !crownedYet) ? margin : null,
+      ),
     [kings, losers, metric, now, open, chapters, only, margin, dataset, crownedYet],
   );
   const data = useMemo<uPlot.AlignedData>(() => [line.x, line.king, line.challengers], [line]);
@@ -99,16 +120,28 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
       : ([lo * 0.92, hi * 1.25] as [number, number]);
   }, [line, metric, opening]);
 
-  const crowned = useMemo(() => line.points.flatMap((p, i) => (p.kind === "king" || p.kind === "start" ? [i] : [])), [line]);
+  const crowned = useMemo(
+    () => line.points.flatMap((p, i) => (p.kind === "king" || p.kind === "start" ? [i] : [])),
+    [line],
+  );
   const notes = useMemo(
-    () => plain ? { target: null, start: null, none: null } : ({
-      target:
-        line.target != null
-          ? { at: line.target, text: fill(crownedYet ? D.chartTarget : page.kings.noKingTarget, { value: value(metric, line.target) }) }
-          : null,
-      start: opening && dataset ? fill(D.chartOpening, { king: numeral(opening.label) }) : null,
-      none: !open || line.crowned ? null : !crownedYet ? page.kings.noKing : opening && dataset ? D.chartNone : null,
-    }),
+    () =>
+      plain
+        ? { target: null, start: null, none: null }
+        : {
+            target:
+              line.target != null
+                ? {
+                    at: line.target,
+                    text: fill(crownedYet ? D.chartTarget : page.kings.noKingTarget, {
+                      value: value(metric, line.target),
+                    }),
+                  }
+                : null,
+            start: opening && dataset ? fill(D.chartOpening, { king: numeral(opening.label) }) : null,
+            none:
+              !open || line.crowned ? null : !crownedYet ? page.kings.noKing : opening && dataset ? D.chartNone : null,
+          },
     [line, metric, opening, dataset, open, crownedYet, plain],
   );
   // read when drawn, so new data redraws the chart instead of rebuilding it (a rebuild starts over)
@@ -124,7 +157,11 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
       cursor,
       legend: { show: false },
       scales: { x: { time: true }, y: { range: () => drawn.current.yRange ?? [0, 1] } },
-      axes: axes(c, (v) => (metric === "gain" ? `${+v.toFixed(1)}%` : v.toFixed(3)), metric === "gain" ? (fitted ? 48 : 44) : 56),
+      axes: axes(
+        c,
+        (v) => (metric === "gain" ? `${+v.toFixed(1)}%` : v.toFixed(3)),
+        metric === "gain" ? (fitted ? 48 : 44) : 56,
+      ),
       series: [
         {},
         {
@@ -137,7 +174,12 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
           // a mark at each coronation only; the line holds between them
           points: { show: true, size: 6, fill: c.accent, stroke: c.bg, width: 1, filter: () => drawn.current.crowned },
         },
-        { label: "Challengers", stroke: c.dot, paths: () => null, points: { show: true, size: 4, fill: c.dot, stroke: c.dot, width: 0 } },
+        {
+          label: "Challengers",
+          stroke: c.dot,
+          paths: () => null,
+          points: { show: true, size: 4, fill: c.dot, stroke: c.dot, width: 0 },
+        },
       ],
       hooks: {
         // what the plot says in words: the line a challenger has to reach, where the chapter starts, and that no
@@ -202,7 +244,12 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
   const pick = useCallback(
     (u: uPlot, left: number, top: number) => {
       const pts = line.points.map((p, i) => {
-        const y = (p.kind === "king" || p.kind === "start") && shown[0] ? line.king[i] : p.kind === "challenger" && shown[1] ? line.challengers[i] : null;
+        const y =
+          (p.kind === "king" || p.kind === "start") && shown[0]
+            ? line.king[i]
+            : p.kind === "challenger" && shown[1]
+              ? line.challengers[i]
+              : null;
         if (y == null) return null;
         const at = { x: u.valToPos(line.x[i], "x"), y: u.valToPos(y, "y") };
         // the plain chart reads a point by its time alone, wherever the pointer is up and down
@@ -210,7 +257,9 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
       });
       const i = nearest2d(pts, left, top);
       const p = i == null ? null : pts[i];
-      hitAt.current = p ? { left: u.over.offsetLeft + p.x, top: u.over.offsetTop + p.y, width: u.root.clientWidth } : null;
+      hitAt.current = p
+        ? { left: u.over.offsetLeft + p.x, top: u.over.offsetTop + p.y, width: u.root.clientWidth }
+        : null;
       return i == null ? null : { idx: i, series: line.points[i].kind === "challenger" ? 2 : 1 };
     },
     [line, shown, plain],
@@ -223,7 +272,8 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
     return i < 0 ? null : i;
   }, [idx, free, line]);
   const base = readingOf(line, own, metric, idx ?? at ?? line.x.length - 1, on);
-  const reading: Reading = idx == null && at != null && free ? { ...base, when: when(free.x), challenger: page.kings.challengers } : base;
+  const reading: Reading =
+    idx == null && at != null && free ? { ...base, when: when(free.x), challenger: page.kings.challengers } : base;
   // a click opens the eval of the point the legend reads; only while the pointer is on that point
   const evalId = idx != null ? (line.points[idx]?.evalId ?? null) : null;
   const wide = useMemo(
@@ -237,12 +287,22 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
   // the time is read only under the pointer; at rest the legend is the round as it stands
   const legend = (r: Reading, live: boolean, pointed: boolean) => (
     <>
-      <button type="button" tabIndex={live ? undefined : -1} aria-pressed={shown[0]} onClick={() => setShown(([a, b]) => [!a, b])}>
+      <button
+        type="button"
+        tabIndex={live ? undefined : -1}
+        aria-pressed={shown[0]}
+        onClick={() => setShown(([a, b]) => [!a, b])}
+      >
         <span className="swatch-line" aria-hidden="true" />
         {r.genesis ? null : "King "}
         {r.king ? <b>{r.king}</b> : null} {r.kingValue}
       </button>
-      <button type="button" tabIndex={live ? undefined : -1} aria-pressed={shown[1]} onClick={() => setShown(([a, b]) => [a, !b])}>
+      <button
+        type="button"
+        tabIndex={live ? undefined : -1}
+        aria-pressed={shown[1]}
+        onClick={() => setShown(([a, b]) => [a, !b])}
+      >
         <span className="swatch-dot" aria-hidden="true" />
         {r.challenger}
       </button>
@@ -321,10 +381,22 @@ export function LineageChart({ kings, losers, now, open, chapters = NO_CHAPTERS,
 }
 
 // the plain chart's reading: a small box above the point or the pointer, turned to its left near the right edge
-function Readout({ at, title, note }: { at: { left: number; top: number; width?: number }; title: string; note: string }) {
+function Readout({
+  at,
+  title,
+  note,
+}: {
+  at: { left: number; top: number; width?: number };
+  title: string;
+  note: string;
+}) {
   const flip = at.width ? at.left > at.width * 0.7 : false;
   return (
-    <span className={flip ? "chart-readout flip" : "chart-readout"} style={{ left: at.left, top: at.top }} aria-hidden="true">
+    <span
+      className={flip ? "chart-readout flip" : "chart-readout"}
+      style={{ left: at.left, top: at.top }}
+      aria-hidden="true"
+    >
       <b>{title}</b>
       <span>{note}</span>
     </span>

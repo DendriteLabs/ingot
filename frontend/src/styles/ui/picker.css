@@ -8,7 +8,7 @@
   border: 1px solid var(--line);
   background: var(--input);
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--fg);
   white-space: nowrap;
 }
@@ -32,7 +32,7 @@
   right: 0;
   top: calc(100% + 4px);
   z-index: 15;
-  width: 380px;
+  width: 430px;
   max-width: calc(100vw - 40px);
   border: 1px solid var(--line);
   background: var(--bg);
@@ -41,7 +41,7 @@
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -62,7 +62,7 @@
   align-items: center;
   padding: 8px 12px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-label);
   cursor: pointer;
 }
 .picker-pop li.on {
@@ -80,7 +80,7 @@
 }
 .picker-name small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--t-label);
 }
 .picker-bar {
   position: relative;

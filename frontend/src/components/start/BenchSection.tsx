@@ -4,7 +4,7 @@ import { useFeed } from "../../hooks/useFeed";
 import { useModel } from "../../hooks/useModel";
 import { useRound } from "../../hooks/useRound";
 import { numeral } from "../../lib/kings";
-import { roundModel, roundTitle } from "../../lib/rounds";
+import { roundModel } from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import { DistanceLine } from "../charts/DistanceLine";
 import { Section } from "../shell/Section";
@@ -25,35 +25,38 @@ export function BenchSection() {
   const b = start.bench;
   if (!isBenchRound(round))
     return (
-      <Section compact id="benchmarks" meta={meta("benchmarks")} tag={roundTitle(round)}>
+      <Section compact id="benchmarks" meta={meta("benchmarks")}>
         <p className="sec-none">{fill(b.none, { model: roundModel(round) })}</p>
       </Section>
     );
   const ladder = ladders.data?.[round] ?? null;
 
+  // the scores first, under the section's own head; the distance line, where the competition has one, after them
+  const distance = ladder ? (
+    <Figure
+      className="fig-plain"
+      label={b.figDistance}
+      caption={fill(b.captionDistance, { measured: ladder.measured_on })}
+    >
+      <DistanceLine
+        key={round}
+        ladder={ladder}
+        king={king}
+        kingLabel={king ? `King ${numeral(king.name)}` : "King"}
+        gb={r.gb ?? 0}
+        teacherRepo={r.teacher}
+        originalGb={r.originalGb ?? 1}
+      />
+    </Figure>
+  ) : ladders.data ? null : (
+    <Loading height={268} phone={471} />
+  );
   return (
-    <Section compact id="benchmarks" meta={meta("benchmarks")} tag={roundTitle(round)}>
-      {ladder ? (
-        <Figure
-          className="fig-plain"
-          label={b.figDistance}
-          caption={fill(b.captionDistance, { measured: ladder.measured_on })}
-        >
-          <DistanceLine
-            key={round}
-            ladder={ladder}
-            king={king}
-            kingLabel={king ? `King ${numeral(king.name)}` : "King"}
-            gb={r.gb ?? 0}
-            teacherRepo={r.teacher}
-            originalGb={r.originalGb ?? 1}
-          />
-        </Figure>
-      ) : ladders.data ? null : (
-        <Loading height={268} phone={471} />
-      )}
-
-      <BenchFigure key={round} round={round} bars />
-    </Section>
+    <BenchFigure
+      key={round}
+      round={round}
+      bars
+      section={{ id: "benchmarks", meta: meta("benchmarks"), after: distance }}
+    />
   );
 }

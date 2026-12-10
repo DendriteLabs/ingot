@@ -17,7 +17,7 @@
   min-height: 27px;
   padding-bottom: 6px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-label);
 }
 .legend .when {
   color: var(--muted);
@@ -68,7 +68,7 @@
   align-items: center;
   gap: 18px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .key span {

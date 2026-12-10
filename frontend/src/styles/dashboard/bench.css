@@ -9,8 +9,8 @@
 .dots-head {
   padding-bottom: 8px;
   font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.04em;
+  font-size: var(--t-label);
+  letter-spacing: 0.06em;
   color: var(--muted);
 }
 .dots-head span:nth-child(n + 3),
@@ -22,22 +22,22 @@
   border-top: 1px solid var(--grid);
 }
 .dots-row .name {
-  font-size: 15px;
+  font-size: var(--t-body);
 }
 .dots-row .kind {
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .dots-row > span {
   font-family: var(--mono);
-  font-size: 14px;
+  font-size: var(--t-small);
 }
 .dots-row .t {
   color: var(--muted);
 }
 /* the picked king's score is the column to read; the others step back */
 .dots-row .k {
-  font-size: 16px;
+  font-size: var(--t-body);
   font-weight: 500;
   color: var(--fg);
 }
@@ -58,8 +58,9 @@
   height: 20px;
   /* faint guides at the scale's marks, 0 to 100 */
   background-image:
-    linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)),
-    linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line));
+    linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)),
+    linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)),
+    linear-gradient(var(--line), var(--line));
   background-size: 1px 100%;
   background-repeat: no-repeat;
   background-position:
@@ -157,7 +158,7 @@
   background: var(--bg);
   color: var(--fg);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-label);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -236,7 +237,7 @@
 .bench-card-values .v {
   display: grid;
   gap: 2px;
-  font-size: 16px;
+  font-size: var(--t-body);
   font-weight: 400;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -304,11 +305,19 @@
   border-color: color-mix(in srgb, var(--fg-2) 40%, transparent);
 }
 .bench-card-bars .bench-bar.genesis i {
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--fg-2) 30%, transparent), color-mix(in srgb, var(--fg-2) 6%, transparent));
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--fg-2) 30%, transparent),
+    color-mix(in srgb, var(--fg-2) 6%, transparent)
+  );
 }
 .bench-card-bars .bench-bar.king i {
   border-color: var(--accent);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 32%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--accent) 32%, transparent),
+    color-mix(in srgb, var(--accent) 5%, transparent)
+  );
 }
 /* a bar and its name under it are one link: pointing at either lights both, the outline in the page's ink (the king's
    stays brass and deepens) and the name in the page's ink */
@@ -323,18 +332,54 @@
 }
 .bench-card-body:has(.king:hover) .bench-bar.king i {
   border-color: var(--accent);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 45%, transparent), color-mix(in srgb, var(--accent) 8%, transparent));
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--accent) 45%, transparent),
+    color-mix(in srgb, var(--accent) 8%, transparent)
+  );
 }
 .bench-card-labels a {
+  display: grid;
+  gap: 3px;
+  align-content: start;
   transition: color 0.15s;
+  color: var(--fg-2);
+}
+.bench-card-labels b {
+  font-size: var(--t-small);
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.bench-card-labels .king b {
+  font-weight: 700;
+  color: var(--fg);
+}
+.bench-card-labels small {
   font-family: var(--mono);
   font-size: var(--t-label);
-  line-height: 1.3;
+  line-height: 1.2;
+  white-space: nowrap;
   color: var(--muted);
-  text-wrap: balance;
 }
 @media (max-width: 960px) {
   .bench-cards {
     --cols: 2 !important;
+  }
+}
+@media (max-width: 600px) {
+  .bench-card-labels {
+    column-gap: 2px;
+  }
+  .bench-card-labels b {
+    font-size: var(--t-label);
+  }
+  .bench-card-labels .tail {
+    display: none;
+  }
+  .bench-card-labels small {
+    font-size: var(--t-tiny);
+    letter-spacing: -0.015em;
+    white-space: normal;
   }
 }

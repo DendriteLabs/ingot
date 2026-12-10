@@ -45,7 +45,7 @@
   gap: 8px;
   padding: 0 4px 0 12px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-label);
   color: var(--fg-2);
   white-space: nowrap;
 }
@@ -121,7 +121,7 @@
   align-items: center;
   padding: 10px 12px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--t-small);
   color: var(--muted);
 }
 .round-pop a:hover,
@@ -143,7 +143,7 @@
 .round-pop-tag {
   padding: 1px 6px;
   border: 1px solid var(--line);
-  font-size: 11px;
+  font-size: var(--t-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -169,7 +169,7 @@
     align-items: center;
     gap: 8px;
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--t-label);
   }
   .round-pop {
     position: fixed;
@@ -192,7 +192,7 @@
     right: 9px;
   }
   .round-more-king {
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
   }
   .round-more-king .round-mark:not(.stale) {
     display: none;

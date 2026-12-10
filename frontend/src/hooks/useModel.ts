@@ -19,8 +19,13 @@ export function useModel(round: Quant = "q2") {
     const chapters = chaptersOf(feed?.datasets, round, roundStart(kings));
     const standing = standingOf(kings, round, feed?.datasets);
     const runs = results && spec ? roundRuns(results, spec) : [];
-    // kings are ranked on the benchmarks genesis has a score on: a suite still being baselined counts what is measured
-    const suite = spec ? spec.benchmarks.map((b) => b.name).filter((b) => scoreOf(runs, spec.genesisRun, b) != null) : [];
+    // kings are ranked on the benchmarks genesis has a score on: a suite still being baselined counts what is measured.
+    // A benchmark run at milestone kings only is not part of the count
+    const suite = spec
+      ? spec.benchmarks
+          .filter((b) => b.when !== "milestone" && scoreOf(runs, spec.genesisRun, b.name) != null)
+          .map((b) => b.name)
+      : [];
     const king = reigning(kings);
     // the benchmarks show genesis and the kings crowned since the eval dataset was last replaced: an earlier king was
     // tuned to the earlier samples and is not offered

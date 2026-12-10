@@ -4,7 +4,7 @@ import start from "../../content/start.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useKlDemo } from "../../hooks/useKlDemo";
 import { useRound } from "../../hooks/useRound";
-import { roundModel, roundTitle } from "../../lib/rounds";
+import { roundModel } from "../../lib/rounds";
 import { int } from "../../lib/format";
 import { heldoutSummary } from "../../lib/heldout";
 import { fill } from "../../lib/text";
@@ -30,14 +30,11 @@ export function TokensSection() {
   const { heldout, state } = useFeed();
   const spec = model.rounds[round] as RoundSpec;
   const held = heldout.data && state.data ? heldoutSummary(heldout.data, state.data, round) : null;
-  const tag = roundTitle(round);
-  if (spec.tokenDemo) return <TokenFigures key={round} versus={spec.versus} tag={tag} held={held} />;
+  if (spec.tokenDemo) return <TokenFigures key={round} versus={spec.versus} held={held} />;
   return (
-    <Section compact id="tokens" meta={meta("tokens")} headline={held ? t.headline : undefined} tag={tag}>
+    <Section compact id="tokens" meta={meta("tokens")} info={held ? t.caption : undefined}>
       {held ? (
-        <Figure label={t.fig} caption={t.captionSummary} panel={false}>
-          <TokenSummary summary={held.summary} models={held.summary_models ?? []} versus={spec.versus} />
-        </Figure>
+        <TokenSummary summary={held.summary} models={held.summary_models ?? []} versus={spec.versus} best={held.best} />
       ) : (
         <p className="sec-none">{fill(t.none, { model: roundModel(round) })}</p>
       )}
@@ -45,7 +42,7 @@ export function TokensSection() {
   );
 }
 
-function TokenFigures({ versus, tag, held }: { versus: string; tag: string; held: ReturnType<typeof heldoutSummary> }) {
+function TokenFigures({ versus, held }: { versus: string; held: ReturnType<typeof heldoutSummary> }) {
   const polled = useKlDemo();
   const demo = polled.data;
   const [domain, setDomain] = useState<Domain>("swe");
@@ -55,7 +52,7 @@ function TokenFigures({ versus, tag, held }: { versus: string; tag: string; held
 
   if (!demo)
     return (
-      <Section compact id="tokens" meta={meta("tokens")} headline={t.headline} tag={tag}>
+      <Section compact id="tokens" meta={meta("tokens")} info={t.caption}>
         <Loading height={260} phone={514} failed={polled.error != null} />
       </Section>
     );
@@ -79,15 +76,14 @@ function TokenFigures({ versus, tag, held }: { versus: string; tag: string; held
   };
 
   return (
-    <Section compact id="tokens" meta={meta("tokens")} headline={t.headline} tag={tag}>
-      <Figure label={t.fig} caption={t.caption} panel={false}>
-        {/* the held-out results' newest king when there is one, else the summary the passages file came with */}
-        <TokenSummary
-          summary={held?.summary ?? demo.summary}
-          models={held?.summary_models ?? demo.summary_models ?? demo.models}
-          versus={versus}
-        />
-      </Figure>
+    <Section compact id="tokens" meta={meta("tokens")} info={t.caption}>
+      {/* the held-out results' newest king when there is one, else the summary the passages file came with */}
+      <TokenSummary
+        summary={held?.summary ?? demo.summary}
+        models={held?.summary_models ?? demo.summary_models ?? demo.models}
+        best={held?.best}
+        versus={versus}
+      />
       <details className="tok-more">
         <summary>
           <span className="tok-more-title">{t.compare}</span>

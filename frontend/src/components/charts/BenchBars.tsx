@@ -61,9 +61,14 @@ function Card({ r, models }: { r: BenchRow; models: Record<Which, DotModel> }) {
               href={hubUrl(models[w].repo)}
               target="_blank"
               rel="noopener"
-              title={`${models[w].label} on Hugging Face`}
+              title={`${models[w].repo.split("/").pop()} on Hugging Face`}
             >
-              {models[w].label}
+              <b>
+                {models[w].lead ? <span className="tail">{models[w].lead}</span> : null}
+                {models[w].label}
+                {models[w].tail ? <span className="tail">{models[w].tail}</span> : null}
+              </b>
+              {models[w].sub ? <small>{models[w].sub}</small> : null}
             </a>
           ))}
         </div>

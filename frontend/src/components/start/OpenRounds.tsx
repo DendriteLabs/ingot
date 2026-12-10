@@ -3,8 +3,7 @@ import page from "../../content/page.json";
 import start from "../../content/start.json";
 import { useFeed } from "../../hooks/useFeed";
 import { useRound } from "../../hooks/useRound";
-import model from "../../content/model.json";
-import { gb, pct } from "../../lib/format";
+import { pct } from "../../lib/format";
 import { baselineOf, numeral } from "../../lib/kings";
 import { roundFacts, roundLabel, roundModel, roundSlug } from "../../lib/rounds";
 import { fill } from "../../lib/text";
@@ -16,7 +15,7 @@ const t = page.roundTabs;
 const S = start.switch;
 
 // the open competitions under the hero's words, one card each, and the page's one switch: the picked card is marked
-// and everything under the hero shows that competition. A card holds the model and its file's size, then how much
+// and everything under the hero shows that competition. A card holds the model, then how much
 // lower its king's KL is than the baseline's, the number with what it measures beside it (a KL, on the eval's
 // samples: not a benchmark), and the king; the arrow in its corner is a link of its own to that competition on the
 // dashboard. The cards are tabs: arrow keys move the pick along the row. A competition that started again on a new
@@ -33,8 +32,16 @@ export function OpenRounds() {
       </div>
     );
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    const to = e.key === "Home" ? 0 : e.key === "End" ? open.length - 1 : step ? (open.indexOf(round) + step + open.length) % open.length : -1;
+    const step =
+      e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const to =
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? open.length - 1
+          : step
+            ? (open.indexOf(round) + step + open.length) % open.length
+            : -1;
     if (to < 0) return;
     e.preventDefault();
     pick(open[to]);
@@ -47,7 +54,6 @@ export function OpenRounds() {
         {open.map((q: Quant) => {
           const f = roundFacts(feed, q);
           const margin = +(f.margin * 100).toFixed(2);
-          const size = (model.rounds[q] as { gb?: number }).gb;
           const below = fill(t.below, { genesis: baselineOf(q) });
           const picked = q === round;
           return (
@@ -62,14 +68,12 @@ export function OpenRounds() {
                 title={fill(t.takes, { margin })}
                 onClick={() => pick(q)}
               >
-                <span className="open-round-name">{size ? fill(t.file, { model: roundModel(q), size: gb(size) }) : roundModel(q)}</span>
-                <span className={f.standing ? "open-round-gain" : "open-round-gain none"}>{f.standing ? pct(f.standing.gain) : t.freshFigure}</span>
+                <span className="open-round-name">{roundModel(q)}</span>
+                <span className={f.standing ? "open-round-gain" : "open-round-gain none"}>
+                  {f.standing ? pct(f.standing.gain) : t.freshFigure}
+                </span>
                 <span className="open-round-line">
-                  {!f.king ? (
-                    t.fresh
-                  ) : (
-                    below
-                  )}
+                  {!f.king ? t.fresh : below}
                   {!f.king ? <small>{fill(t.freshNote, { margin })}</small> : null}
                   {f.king ? (
                     <small>
