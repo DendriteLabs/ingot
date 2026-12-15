@@ -187,9 +187,10 @@ def _mirrored(model_dir: Path, repo_id: str, pair: Quant) -> dict[str, Path]:
 
 
 def packing_of(gguf: Path, pair: Quant) -> str | None:
-    """The packing a king's file is named for: the pair's (PQ2_0) when the file says it is
-    mostly that, else none. A king of a quant with a memory limit may be stored otherwise, and
-    a name that promised PQ2_0 would be read off it by Hugging Face and llama.cpp tooling."""
+    """The packing a king's file is named for: the pair's (PQ2_0) when its tensors are stored
+    in that (ptq1.is_pq2), else none. A king of a quant with a memory limit may be stored
+    otherwise, and a name that promised PQ2_0 would be read off it by Hugging Face and
+    llama.cpp tooling."""
     from common.gguf import GgufError, read_header
     from common.gguf.ptq1 import is_pq2
 

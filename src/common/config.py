@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     hidden_states_dir: Path = Path("/dev/shm/ingot-hidden-states")
     hf_token: str = Field("", validation_alias=AliasChoices("HF_TOKEN", "INGOT_HF_TOKEN"))
     king_hf_namespace: str = "dendriteholdings"
+    # the teacher mirror's GGUF converter: python and the llama.cpp fork's convert_hf_to_gguf.py,
+    # one command line; unset, no head gets a GGUF
+    gguf_convert: str = ""
     # the promoter deletes an older king's download only once its mirror matches it byte for byte
     verify_mirror_before_delete: bool = True
     wallet_coldkey: str = ""

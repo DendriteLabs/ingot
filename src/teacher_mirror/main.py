@@ -14,8 +14,8 @@ rotation. The repo is public (PRIVATE says how a new one is created).
 Each head in the schedule also gets a BF16 GGUF in a public repo of its own (GGUF_REPO, one
 file), which the benchmark controller serves with llama.cpp to benchmark that head. A head
 missing it is converted on the next poll, so a failed conversion is tried again. The converter
-is the llama.cpp fork's convert_hf_to_gguf.py in a venv with torch: INGOT_GGUF_CONVERT holds the
-command (python and script); unset, no GGUF is made.
+is the llama.cpp fork's convert_hf_to_gguf.py in a venv with torch: INGOT_GGUF_CONVERT (in .env)
+holds the command (python and script); unset, no GGUF is made.
 
     ingot-teacher-mirror              # the service
     ingot-teacher-mirror --dry-run    # what is due now, once
@@ -27,7 +27,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import shlex
 import shutil
 import subprocess
@@ -210,9 +209,10 @@ def gguf_heads(*, apply: bool, work_dir: Path | None = None, api: Any = None) ->
     from huggingface_hub import HfApi
     from huggingface_hub.errors import EntryNotFoundError, RepositoryNotFoundError
 
+    from common.config import settings
     from common.models import _token
 
-    convert = os.environ.get("INGOT_GGUF_CONVERT", "").strip()
+    convert = settings().gguf_convert.strip()
     teacher = chain_spec().teacher(FAMILY)
     if teacher.schedule is None:
         return []

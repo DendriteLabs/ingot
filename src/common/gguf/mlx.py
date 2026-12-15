@@ -162,7 +162,7 @@ def convert(src: Path, template: Path, out: Path) -> int:
     tensor whose shape or dtype is not the template's."""
     g = read_header(src)
     if not is_pq2(g):
-        raise ValueError(f"{src}: general.file_type is not MOSTLY_PQ2_0")
+        raise ValueError(f"{src}: not every tensor stored in blocks is PQ2_0")
     geo = Geometry.read(g)
     tpl, tpl_start = header(template / WEIGHTS)
     produced = _producers(g)

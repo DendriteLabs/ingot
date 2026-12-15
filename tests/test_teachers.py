@@ -188,7 +188,9 @@ def test_each_scheduled_head_gets_its_bf16_gguf_once(tmp_path: Path, monkeypatch
     # a stand-in converter: writes the --outfile it is given
     fake = tmp_path / "convert.py"
     fake.write_text("import sys; open(sys.argv[sys.argv.index('--outfile') + 1], 'w').write('x')")
-    monkeypatch.setenv("INGOT_GGUF_CONVERT", f"{sys.executable} {fake}")
+    from common.config import settings
+
+    monkeypatch.setattr(settings(), "gguf_convert", f"{sys.executable} {fake}")
     assert mirror.gguf_heads(apply=False, api=Api()) == ["r000301"]
     assert uploads == []
     assert mirror.gguf_heads(apply=True, work_dir=tmp_path, api=Api()) == ["r000301"]

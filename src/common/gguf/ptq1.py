@@ -17,15 +17,16 @@ from common.gguf.types import PQ2_0, TYPES
 # block_ptq1_0 (llama-prism ggml-common.h): qs[24], 5 trits a byte; qh[2], 4 a byte; fp16 d.
 # Not in TYPES, which lists what a submission may use.
 PTQ1_0, PTQ1_0_BYTES = 143, 28
-# general.file_type holds a llama_ftype (llama.h), not a ggml type: 141 MOSTLY_PQ2_0 (142 its
-# legacy value), 143 MOSTLY_PTQ1_0
-PQ2_0_FILE_TYPES, PTQ1_0_FILE_TYPE = (141, 142), 143
+# general.file_type holds a llama_ftype (llama.h), not a ggml type: 143 MOSTLY_PTQ1_0
+PTQ1_0_FILE_TYPE = 143
 CHUNK = 1 << 19  # blocks per numpy pass: about 0.5 GB of working arrays
 
 
 def is_pq2(g: Gguf) -> bool:
-    file_type = g.kv.get("general.file_type")
-    return file_type is not None and file_type.value in PQ2_0_FILE_TYPES
+    """Every tensor stored in blocks is PQ2_0. Read off the tensor types: general.file_type is a
+    label the miner sets."""
+    blocks = [t.ggml_type for t in g.tensors.values() if TYPES[t.ggml_type].block_elems > 1]
+    return bool(blocks) and all(t == PQ2_0 for t in blocks)
 
 
 def pack(codes: np.ndarray, scale: np.ndarray) -> np.ndarray:
@@ -68,7 +69,7 @@ def repack(src: Path, dst: Path) -> int:
     or a code 3 (+2, not ternary), raises ValueError."""
     g = read_header(src)
     if not is_pq2(g):
-        raise ValueError(f"{src}: general.file_type is not MOSTLY_PQ2_0")
+        raise ValueError(f"{src}: not every tensor stored in blocks is PQ2_0")
     with open(src, "rb") as f:
         head = bytearray(f.read(g.header_end))
     original = _tensor_infos(g, {t.name: (t.ggml_type, t.offset) for t in g.tensors.values()})

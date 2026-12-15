@@ -7,10 +7,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from common import models
 from common.gguf.dequant import pq2_codes
 from common.gguf.ptq1 import PTQ1_0, PTQ1_0_BYTES, PTQ1_0_FILE_TYPE, pack, repack, unpack
 from common.gguf.reader import STRING, U32, read_header
-from common.gguf.types import F32, PQ2_0
+from common.gguf.types import F32, PQ2_0, STOCK
 from tests.test_gguf import _kv, write_gguf
 
 
@@ -94,3 +95,27 @@ def test_a_fourth_level_is_refused(tmp_path: Path) -> None:
     codes[1, 5] = 3
     with pytest.raises(ValueError, match="not ternary"):
         repack(q2_file(tmp_path / "q2.gguf", codes), tmp_path / "q1.gguf")
+
+
+Q4_K = next(i for i, kind in STOCK.items() if kind.name == "Q4_K")
+
+
+@pytest.mark.parametrize(
+    ("label", "stored", "pq2"),
+    [(141, PQ2_0, True), (Q4_K, PQ2_0, True), (141, Q4_K, False)],
+)
+def test_pq2_is_read_off_the_tensor_types_not_the_label(
+    tmp_path: Path, spec, label: int, stored: int, pq2: bool
+) -> None:
+    tensors: list[tuple[str, int, tuple[int, ...], int]] = [
+        ("a.weight", F32, (4, 2), 0),
+        ("b.weight", PQ2_0, (128, 2), 32),
+        ("c.weight", stored, (256, 1), 128),
+    ]
+    kv = [_kv("general.alignment", U32, 32), _kv("general.file_type", U32, label)]
+    path = write_gguf(tmp_path / "king.gguf", kv=kv, tensors=tensors)
+    pair = spec.pair("qwen38_27b", "q2")
+    assert models.packing_of(path, pair) == ("PQ2_0" if pq2 else None)
+    if not pq2:
+        with pytest.raises(ValueError, match="not every tensor stored in blocks is PQ2_0"):
+            repack(path, tmp_path / "q1.gguf")
