@@ -53,10 +53,13 @@ export function Section({
   compact,
   info,
   tools,
+  n,
   children,
 }: {
   id: string;
   meta?: SectionMeta;
+  // the section's number where the page numbers its sections itself
+  n?: string;
   headline?: ReactNode;
   tag?: string;
   // one line under a rule: the number, the name and the competition in small capitals, the mark at the right
@@ -67,7 +70,8 @@ export function Section({
   tools?: ReactNode;
   children?: ReactNode;
 }) {
-  const s = meta ?? page.sections.find((x) => x.id === id)!;
+  const found = meta ?? page.sections.find((x) => x.id === id)!;
+  const s = n ? { ...found, n } : found;
   const tipId = useId();
   if (compact)
     return (

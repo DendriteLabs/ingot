@@ -29,7 +29,7 @@ export function EarningSlots({ feed, round, now }: { feed: FeedState; round: Qua
         <div className="fig-hint">{note}</div>
       </div>
       <ol className="earn-list">
-        {slots.map(({ key, round: q, king: k, unpaid, earlier }, i) => {
+        {slots.map(({ key, round: q, king: k, unpaid, earlier, standIn }, i) => {
           const marked = perRound != null ? q === round : i === 0;
           const where = q && perRound != null ? roundShort(q) : "";
           return k ? (
@@ -43,8 +43,22 @@ export function EarningSlots({ feed, round, now }: { feed: FeedState; round: Qua
                     {kingName(k.name)}
                   </a>
                 )}
-                <span className="earn-meta">
-                  uid {k.uid} · ends {until(k.ends_at, now)}
+                <span
+                  className="earn-meta"
+                  title={
+                    standIn && q
+                      ? fill(page.kings.standInTitle, { from: roundShort(standIn), to: roundShort(q) })
+                      : undefined
+                  }
+                >
+                  {standIn && q
+                    ? fill(page.kings.standIn, {
+                        uid: k.uid,
+                        ends: until(k.ends_at, now),
+                        from: roundShort(standIn),
+                        to: roundShort(q),
+                      })
+                    : `uid ${k.uid} · ends ${until(k.ends_at, now)}`}
                 </span>
               </span>
               <span className="earn-share">{Math.round(k.weight * 100)}%</span>

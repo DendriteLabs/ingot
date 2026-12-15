@@ -4,7 +4,7 @@ import { useFeed } from "../../hooks/useFeed";
 import { useNow } from "../../hooks/useNow";
 import { useRound } from "../../hooks/useRound";
 import { ago } from "../../lib/format";
-import { roundModel, roundShort } from "../../lib/rounds";
+import { roundModel, roundTiny } from "../../lib/rounds";
 import { statusParts } from "../../lib/status";
 import { fill } from "../../lib/text";
 import { RoundMark } from "../ui/RoundMark";
@@ -84,13 +84,25 @@ export function RoundMenu({ viewing, here }: { viewing: string; here: string }) 
           <span className={state.error ? "round-more-king stale" : "round-more-king"}>
             <RoundMark state={state.error ? "stale" : "live"} />
             <span>
-              <span className={crowned ? "round-more-size" : undefined}>{s ? `${roundShort(live)}${crowned ? " · " : ""}` : ""}</span>
+              <span className={crowned ? "round-more-size" : undefined}>
+                {s ? `${roundTiny(live)}${crowned ? " · " : ""}` : ""}
+              </span>
               <span className="ink">{s ? (crowned ? s.king : "") : state.error ? m.offline : "…"}</span>
             </span>
           </span>
         </span>
       </button>
-      {feed ? <RoundPop id={id} open={open} feed={feed} live={live} viewing={viewing} here={here} onPick={() => setOpen(false)} /> : null}
+      {feed ? (
+        <RoundPop
+          id={id}
+          open={open}
+          feed={feed}
+          live={live}
+          viewing={viewing}
+          here={here}
+          onPick={() => setOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

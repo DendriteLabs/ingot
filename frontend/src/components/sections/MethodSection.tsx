@@ -13,7 +13,7 @@ const m = page.method;
 // how to take part, as three steps on one line, each a label and one short line with the competition's own figures;
 // under them one quiet row of links: the settings every model runs with (in the link's tooltip), the dataset, the
 // repo and the version for agents
-export function MethodSection() {
+export function MethodSection({ n }: { n?: string }) {
   const { state } = useFeed();
   const { round } = useRound();
   const { runs, spec } = useModel(round);
@@ -28,7 +28,7 @@ export function MethodSection() {
   const dataset = feed?.links.dataset;
   const protocol = spec ? protocolSentence(runs, spec.topK) : null;
   return (
-    <Section compact id="method">
+    <Section compact id="method" n={n}>
       <div className="method-panel">
         <ol className="method">
           {m.steps.map((s) => {

@@ -16,7 +16,7 @@ import { EarningSlots } from "./EarningSlots";
 import { KingList } from "./KingList";
 import { RegistrationChart } from "../charts/RegistrationChart";
 
-export function KingsSection() {
+export function KingsSection({ n }: { n?: string }) {
   const now = useNow();
   const { ladders } = useFeed();
   // the competition picked over the dashboard; closed rounds are in the archive
@@ -27,11 +27,19 @@ export function KingsSection() {
   const ladder = ladders.data?.[round] ?? null;
 
   return (
-    <Section compact id="kings">
+    <Section compact id="kings" n={n}>
       {feed ? (
         <>
           <div className="kings-board">
-            <LineageChart key={`lineage-${round}`} kings={kings} losers={feed.losers} now={now} open chapters={chapters} plain />
+            <LineageChart
+              key={`lineage-${round}`}
+              kings={kings}
+              losers={feed.losers}
+              now={now}
+              open
+              chapters={chapters}
+              plain
+            />
             <KingList
               kings={kings}
               round={round}
@@ -60,7 +68,6 @@ export function KingsSection() {
           ) : null}
 
           {isBenchRound(round) ? <BenchFigure key={`bench-${round}`} round={round} bars /> : null}
-
 
           <div className="earn-row">
             <EarningSlots feed={feed} round={round} now={now} />

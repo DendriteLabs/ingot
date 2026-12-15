@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -38,11 +38,13 @@ def build(
     spec: ChainSpec,
     now: datetime | None = None,
     rescore: Rescore | None = None,
+    schedules: Mapping[str, dict[str, Any]] | None = None,
 ) -> dict:
+    """`schedules`: family -> common.teachers.describe() of a teacher that changes over time."""
     now = now or datetime.now(UTC)
     kings = _kings(conn, spec, rescore)
     names = {k["id"]: k["name"] for k in kings}
-    competitions = _competitions(spec, kings)
+    competitions = _competitions(spec, kings, schedules or {})
     first = spec.open_quants[0]
     return {
         "updated_at": now,
@@ -119,7 +121,9 @@ def _kings(conn: db.Conn, spec: ChainSpec, rescore: Rescore | None = None) -> li
     ]
 
 
-def _competitions(spec: ChainSpec, kings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _competitions(
+    spec: ChainSpec, kings: list[dict[str, Any]], schedules: Mapping[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
     out = []
     for (family, quant), pair in spec.quants.items():
         own = [k for k in kings if (k["family"], k["quant"]) == (family, quant)]
@@ -137,6 +141,8 @@ def _competitions(spec: ChainSpec, kings: list[dict[str, Any]]) -> list[dict[str
                 "share": pair.emission_share,
                 "slots": pair.slots,
                 "king": own[-1] if own else None,
+                # a teacher that changes over time: its head in force and when the next may come
+                **({"teacher_schedule": schedules[family]} if family in schedules else {}),
             }
         )
     return out

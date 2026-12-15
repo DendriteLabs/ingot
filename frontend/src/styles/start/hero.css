@@ -146,6 +146,8 @@
 .open-rounds.n3 .open-round-pick,
 .open-rounds.n4 .open-round-pick {
   grid-template-columns: minmax(0, 1fr);
+  /* cards with more or fewer lines than their neighbours keep their words at the top, in line */
+  align-content: start;
 }
 .open-round.waiting {
   display: block;

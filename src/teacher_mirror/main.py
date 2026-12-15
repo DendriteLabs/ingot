@@ -3,13 +3,13 @@
 (common.teachers). Miners and the eval service read that schedule, so nothing else is told or
 restarted when a head rotates: the eval service takes up the head in force with its next eval.
 
-Every POLL_S it looks at Affine's head. In the NOTICE_H hours before a slot (WEEKDAYS at HOUR
-UTC), when that head is not the schedule's newest, it downloads the head through Affine's signed
-links, checks every file's size and sha256 and the set's id, uploads the files as one commit, and
-adds that commit to the schedule to come into force at the slot. The first run publishes the
-head in force at once. A head whose tokenizer, chat template or config differs from the first
-head's is not published: a king's file pins them, so that is a new competition, not a rotation.
-The repo is public (PRIVATE says how a new one is created).
+Every POLL_S it looks at Affine's head. In the NOTICE_H hours before a slot (common.teachers:
+WEEKDAYS at HOUR UTC), when that head is not the schedule's newest, it downloads the head through
+Affine's signed links, checks every file's size and sha256 and the set's id, uploads the files as
+one commit, and adds that commit to the schedule to come into force at the slot. The first run
+publishes the head in force at once. A head whose tokenizer, chat template or config differs from
+the first head's is not published: a king's file pins them, so that is a new competition, not a
+rotation. The repo is public (PRIVATE says how a new one is created).
 
     ingot-teacher-mirror              # the service
     ingot-teacher-mirror --dry-run    # what is due now, once
@@ -37,9 +37,6 @@ from common.loop import forever
 FAMILY = "affine_9b"
 HEAD_URL = "https://affine.io/public/head.json"
 LINKS_URL = "https://affine.io/public/read_links.json"
-WEEKDAYS = (0, 3)  # Monday and Thursday
-HOUR = 12
-NOTICE_H = 24.0
 POLL_S = 900.0
 PRIVATE = False
 # what a king's file pins of its teacher: the same in every head of one competition
@@ -119,7 +116,12 @@ def run_once(*, apply: bool, work_dir: Path | None = None, api: Any = None) -> b
         doc, heads = {}, []
     head, links = source()
     when = teachers.due(
-        heads, now, head["version_id"], weekdays=WEEKDAYS, hour=HOUR, notice_h=NOTICE_H
+        heads,
+        now,
+        head["version_id"],
+        weekdays=teachers.WEEKDAYS,
+        hour=teachers.HOUR,
+        notice_h=teachers.NOTICE_H,
     )
     if when is None:
         log.debug("nothing to do: Affine's head is {}", head["round_id"])

@@ -20,6 +20,11 @@ from typing import Any
 from common.config import Teacher
 
 SCHEMA = "ingot-teacher-schedule-1"
+# When a new head may come into force: these weekdays (Monday 0) at HOUR UTC, published NOTICE_H
+# hours ahead. The mirror keeps to it and the site counts down to it.
+WEEKDAYS = (0, 3)
+HOUR = 12
+NOTICE_H = 24.0
 
 
 @dataclass(frozen=True)
@@ -130,3 +135,23 @@ def document(heads: list[Head], **about: Any) -> str:
         for h in sorted(heads, key=lambda h: h.active_from)
     ]
     return json.dumps({"schema": SCHEMA, **about, "heads": rows}, indent=2) + "\n"
+
+
+def describe(heads: list[Head], now: datetime) -> dict[str, Any]:
+    """What a page says about a schedule: the head in force, the one published for later (or
+    None) and the next time a head may change."""
+
+    def row(h: Head) -> dict[str, Any]:
+        return {
+            "revision": h.revision,
+            "active_from": h.active_from.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "round": h.source.get("source_round"),
+        }
+
+    later = upcoming(heads, now)
+    return {
+        "in_force": row(in_force(heads, now)),
+        "next": row(later) if later else None,
+        "next_slot": next_slot(now, WEEKDAYS, HOUR).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "notice_hours": NOTICE_H,
+    }

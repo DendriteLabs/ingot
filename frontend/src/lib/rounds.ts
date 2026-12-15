@@ -14,6 +14,7 @@ type RoundSpec = {
   start?: boolean;
   teacher?: string;
   model?: string;
+  tiny?: string;
   format?: string;
 };
 const ROUNDS = model.rounds as Record<Quant, RoundSpec>;
@@ -33,6 +34,8 @@ export function openRounds(feed: FeedState | null): Quant[] {
 export const roundSlug = (q: Quant) => ROUNDS[q]?.slug ?? q;
 export const roundOfSlug = (slug: string): Quant | null => KEYS.find((q) => roundSlug(q) === slug) ?? null;
 export const roundShort = (q: Quant) => ROUNDS[q]?.short ?? roundLabel(q);
+// the fewest words that tell the competitions apart, where a phone has room for little more (27B, Affine)
+export const roundTiny = (q: Quant) => ROUNDS[q]?.tiny ?? roundShort(q);
 
 // the model a round shrinks, by the name people know it under (Qwen3.8-27B; its own `model` where the repo's name
 // is not that), and the round as a section names it (Qwen3.8-27B · 10 GB cap); both from the content, so they read

@@ -86,21 +86,47 @@
     "noKingTarget": "beats genesis: {value}",
     "payEnded": "King {king}'s {days} days ended {date}",
     "payStopped": "King {king} is not paid now",
-    "noKingYet": "no king yet"
+    "noKingYet": "no king yet",
+    "standIn": "uid {uid} · ends {ends} · last {from} king",
+    "standInTitle": "The {to} competition replaced the {from} one. Until the first {to} king is crowned, the last {from} king keeps this slot for what is left of its five days."
   },
   "duels": {
     "figReg": "Registration cost",
     "regNow": "last 24 h · now {tao} τ",
     "regAt": "{time} UTC · {tao} τ",
     "stages": {
-      "SUBMITTED": ["validation", "queued"],
-      "VALIDATING": ["validation", "working"],
-      "VALID": ["dedup", "queued"],
-      "DEDUPING": ["dedup", "working"],
-      "UNIQUE": ["eval", "queued"],
-      "EVALUATING": ["eval", "working"],
-      "WON": ["coronation", "queued"],
-      "CROWNING": ["coronation", "working"]
+      "SUBMITTED": [
+        "validation",
+        "queued"
+      ],
+      "VALIDATING": [
+        "validation",
+        "working"
+      ],
+      "VALID": [
+        "dedup",
+        "queued"
+      ],
+      "DEDUPING": [
+        "dedup",
+        "working"
+      ],
+      "UNIQUE": [
+        "eval",
+        "queued"
+      ],
+      "EVALUATING": [
+        "eval",
+        "working"
+      ],
+      "WON": [
+        "coronation",
+        "queued"
+      ],
+      "CROWNING": [
+        "coronation",
+        "working"
+      ]
     },
     "failStages": {
       "INVALID": "invalid",
@@ -124,7 +150,8 @@
       "label": "Fails",
       "count": "{n} shown",
       "empty": "No failures."
-    }
+    },
+    "minerTitle": "{hotkey} on taomarketcap"
   },
   "miner": {
     "label": "Hotkey or uid",
@@ -311,7 +338,8 @@
     "eyebrow": "Dashboard",
     "title": "The competition,",
     "live": "live.",
-    "lede": "in {format} weights. The quant closest to the original takes the crown and earns for five days."
+    "lede": "in {format} weights. The quant closest to the original takes the crown and earns for five days.",
+    "ledeCap": ", quantized to fit in {cap}. The quant closest to the original takes the crown and earns for five days."
   },
   "roundTabs": {
     "label": "Competitions",
@@ -324,7 +352,8 @@
     "takes": "{margin}% lower KL takes the crown",
     "open": "Open the {label} competition on the dashboard",
     "freshFigure": "No king yet",
-    "freshNote": "{margin}% lower KL than genesis takes the crown"
+    "freshNote": "{margin}% lower KL than genesis takes the crown",
+    "freshLine": "Beat genesis by {margin}% to take the crown"
   },
   "dataset": {
     "chartNote": "The line starts where the reigning king stood when the eval dataset was replaced, measured on the new samples; figures compare within one dataset only.",
@@ -346,5 +375,20 @@
   "loading": {
     "slow": "Still loading…",
     "failed": "Could not load. Retrying…"
+  },
+  "original": {
+    "title": "The original",
+    "lede": "Affine (Bittensor subnet 120) keeps training this model. Ingot follows its newest version.",
+    "rule": "A new version can take over on Mondays and Thursdays at 12:00 UTC, announced a day ahead. The king keeps its crown.",
+    "site": "affine.io",
+    "mirror": "Every version on Hugging Face",
+    "next": "Next possible change",
+    "nextAnnounced": "{name} takes over in",
+    "at": "{when} UTC",
+    "versions": "Versions",
+    "now": "in force since {date}",
+    "from": "from {when} UTC",
+    "announced": "announced: quantize it now",
+    "logo": "Affine"
   }
 }

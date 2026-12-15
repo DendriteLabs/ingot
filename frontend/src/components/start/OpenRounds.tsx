@@ -73,8 +73,7 @@ export function OpenRounds() {
                   {f.standing ? pct(f.standing.gain) : t.freshFigure}
                 </span>
                 <span className="open-round-line">
-                  {!f.king ? t.fresh : below}
-                  {!f.king ? <small>{fill(t.freshNote, { margin })}</small> : null}
+                  {!f.king ? fill(t.freshLine, { margin }) : below}
                   {f.king ? (
                     <small>
                       {t.samples} · {fill(t.king, { king: numeral(f.king.name, q) })}

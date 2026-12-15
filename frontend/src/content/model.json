@@ -3,7 +3,8 @@
   "rounds": {
     "q2_9b": {
       "label": "9B ternary",
-      "short": "9B",
+      "short": "Qwen 9B",
+      "tiny": "9B",
       "slug": "9b",
       "open": false,
       "start": false,
@@ -41,6 +42,7 @@
     "affine_6gb": {
       "label": "Affine 9B",
       "short": "Affine 9B",
+      "tiny": "Affine",
       "slug": "affine",
       "open": true,
       "start": false,
@@ -75,7 +77,18 @@
         ["terminal", 88],
         ["swe", 88],
         ["competitive_coding", 44]
-      ]
+      ],
+      "cap": "6 GB",
+      "replaces": "q2_9b",
+      "teacherRotation": {
+        "url": "https://huggingface.co/dendriteholdings/Affine-9B-head/resolve/main/schedule.json",
+        "repo": "dendriteholdings/Affine-9B-head",
+        "weekdays": [1, 4],
+        "hour": 12,
+        "noticeHours": 24,
+        "source": "Affine",
+        "sourceUrl": "https://affine.io"
+      }
     },
     "q2": {
       "label": "27B",
@@ -86,7 +99,8 @@
       "versusRepo": "prism-ml/Ternary-Bonsai-2-27B-gguf",
       "family": "qwen38_27b",
       "quant": "q2",
-      "short": "27B",
+      "short": "Qwen 27B",
+      "tiny": "27B",
       "slug": "27b",
       "teacher": "Qwen/Qwen3.8-27B",
       "ladder": "/data/kl-ladder.json",
@@ -111,11 +125,13 @@
         ["knowledge", 20],
         ["math", 20],
         ["date_time", 20]
-      ]
+      ],
+      "cap": "10 GB"
     },
     "q2_35b": {
       "label": "35B",
-      "short": "35B",
+      "short": "Qwen 35B",
+      "tiny": "35B",
       "slug": "35b",
       "open": true,
       "start": false,
@@ -151,7 +167,8 @@
         ["knowledge", 20],
         ["math", 20],
         ["date_time", 20]
-      ]
+      ],
+      "cap": "12 GB"
     },
     "fp8": {
       "label": "27B FP8",
@@ -163,7 +180,8 @@
       "versusRepo": "dendriteholdings/Ingot-genesis-27B-FP8",
       "family": "qwen38_27b",
       "quant": "fp8",
-      "short": "27B FP8",
+      "short": "Qwen 27B FP8",
+      "tiny": "FP8",
       "format": "FP8",
       "slug": "fp8"
     }

@@ -14,6 +14,7 @@ import {
   roundSlug,
 } from "../../lib/rounds";
 import { fill } from "../../lib/text";
+import model from "../../content/model.json";
 import type { Quant } from "../../types/feed";
 
 const t = page.roundTabs;
@@ -36,6 +37,8 @@ export function RoundHead() {
   // the king to beat: the newest king, or while there is none genesis, each linked to its repo
   const name = kingName(f?.king?.name ?? "GENESIS", round);
   const repo = feed ? (f?.king?.hf_repo ?? competitionOf(feed, round)?.genesis) : null;
+  // a competition held to a memory cap says so in the sentence; an older one names its weights' format
+  const cap = (model.rounds as Record<string, { cap?: string }>)[round]?.cap;
   return (
     <div className="round-head">
       <div className="round-intro">
@@ -44,7 +47,8 @@ export function RoundHead() {
           {H.title} <span className="ink">{H.live}</span>
         </h1>
         <p className="round-lede">
-          <b>{roundModel(round)}</b> {fill(H.lede, { format: roundFormat(round).toLowerCase() })}
+          <b>{roundModel(round)}</b>
+          {cap ? fill(H.ledeCap, { cap }) : ` ${fill(H.lede, { format: roundFormat(round).toLowerCase() })}`}
         </p>
       </div>
       {!f ? (

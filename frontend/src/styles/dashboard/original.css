@@ -1,0 +1,153 @@
+/* The original, for a competition that follows another subnet's model: who makes it and how it moves on beside the
+   clock to the next slot and the versions so far; on the kings' columns, two thirds and one */
+.orig {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: stretch;
+}
+.orig-about {
+  display: grid;
+  align-content: start;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.orig-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  justify-self: start;
+  font-size: var(--t-title);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--fg);
+}
+.orig-brand:hover {
+  color: var(--ink);
+}
+.orig-lede {
+  margin: var(--s-2) 0 0;
+  max-width: 640px;
+  font-size: var(--t-lead);
+  line-height: 1.4;
+  color: var(--fg);
+}
+.orig-rule {
+  margin: 0;
+  max-width: 640px;
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+.orig-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5);
+  margin: var(--s-2) 0 0;
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  letter-spacing: 0.04em;
+}
+.orig-links a {
+  color: var(--muted);
+}
+.orig-links a:hover {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.orig-clock {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.orig-next {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-5);
+  border-bottom: 1px solid var(--line);
+}
+.orig-left {
+  font-size: var(--t-figure);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.orig-clock.announced .orig-left {
+  color: var(--ink);
+}
+.orig-track {
+  height: 4px;
+  margin-top: var(--s-2);
+  background: var(--grid);
+}
+.orig-track span {
+  display: block;
+  height: 100%;
+  background: var(--fg-2);
+}
+.orig-clock.announced .orig-track span {
+  background: var(--accent);
+}
+.orig-when {
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--muted);
+}
+.orig-versions {
+  display: grid;
+  align-content: start;
+  gap: var(--s-2);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+}
+.orig-versions ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-1);
+}
+.orig-versions li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s-3);
+  font-family: var(--mono);
+  font-size: var(--t-label);
+  color: var(--muted);
+}
+.orig-versions li a {
+  font-size: var(--t-small);
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.orig-versions li a:hover {
+  color: var(--accent);
+}
+.orig-versions li.live a {
+  color: var(--fg);
+}
+.orig-versions li.live a::before {
+  content: "● ";
+  color: var(--accent);
+}
+.orig-versions li.ahead,
+.orig-versions li.ahead a {
+  color: var(--ink);
+}
+.orig-versions li.ahead a::before {
+  content: "○ ";
+}
+@media (max-width: 900px) {
+  .orig {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .orig-lede {
+    font-size: var(--t-body);
+  }
+}

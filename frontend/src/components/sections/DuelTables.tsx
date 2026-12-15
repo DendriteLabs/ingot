@@ -111,7 +111,7 @@ export function QueueTable({ rows, now, netuid }: { rows: QueueRow[]; now: numbe
                   {on ? <Progress row={r} /> : null}
                 </td>
                 <td className="num">
-                  <MinerLink uid={r.uid} hotkey={r.hotkey} />
+                  <MinerLink uid={r.uid} hotkey={r.hotkey} netuid={netuid} />
                 </td>
                 <td>
                   <Hotkey hotkey={r.hotkey} netuid={netuid} />
@@ -183,7 +183,7 @@ export function HistoryTable({ feed, now }: { feed: FeedState; now: number }) {
                   <Competition quant={d.quant} family={d.family} />
                 </td>
                 <td className="num">
-                  <MinerLink uid={d.uid} hotkey={d.hotkey} />
+                  <MinerLink uid={d.uid} hotkey={d.hotkey} netuid={feed.netuid} />
                 </td>
                 <td>
                   <Hotkey hotkey={d.hotkey} netuid={feed.netuid} />
@@ -251,7 +251,7 @@ export function FailsTable({ feed, now }: { feed: FeedState; now: number }) {
                 <Competition quant={f.quant} family={f.family} />
               </td>
               <td className="num">
-                <MinerLink uid={f.uid} hotkey={f.hotkey} />
+                <MinerLink uid={f.uid} hotkey={f.hotkey} netuid={feed.netuid} />
               </td>
               <td>
                 <Hotkey hotkey={f.hotkey} netuid={feed.netuid} />
