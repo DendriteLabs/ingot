@@ -6,7 +6,16 @@ import { chaptersOf, roundStart } from "./datasets";
 import { relIn, roundOf, standingOf, withGains, type RankedKing, type Standing } from "./kings";
 import type { Dataset } from "../types/feed";
 
-type RoundSpec = { label: string; short?: string; slug?: string; open: boolean; start?: boolean; teacher?: string; format?: string };
+type RoundSpec = {
+  label: string;
+  short?: string;
+  slug?: string;
+  open: boolean;
+  start?: boolean;
+  teacher?: string;
+  model?: string;
+  format?: string;
+};
 const ROUNDS = model.rounds as Record<Quant, RoundSpec>;
 const KEYS = Object.keys(ROUNDS) as Quant[];
 
@@ -25,11 +34,12 @@ export const roundSlug = (q: Quant) => ROUNDS[q]?.slug ?? q;
 export const roundOfSlug = (slug: string): Quant | null => KEYS.find((q) => roundSlug(q) === slug) ?? null;
 export const roundShort = (q: Quant) => ROUNDS[q]?.short ?? roundLabel(q);
 
-// the model a round shrinks, by the name people know it under (Qwen3.8-27B), and the round as a section names it
-// (Qwen3.8-27B · Ternary); both from the content, so they read the same before the feed arrives
-export const roundModel = (q: Quant) => ROUNDS[q]?.teacher?.split("/").pop() ?? roundShort(q);
+// the model a round shrinks, by the name people know it under (Qwen3.8-27B; its own `model` where the repo's name
+// is not that), and the round as a section names it (Qwen3.8-27B · 10 GB cap); both from the content, so they read
+// the same before the feed arrives
+export const roundModel = (q: Quant) => ROUNDS[q]?.model ?? ROUNDS[q]?.teacher?.split("/").pop() ?? roundShort(q);
 export const roundTitle = (q: Quant) => (ROUNDS[q]?.format ? `${roundModel(q)} · ${ROUNDS[q].format}` : roundModel(q));
-// a round's weight format (Ternary, FP8), not a bit count: one model packed two ways keeps its outputs and changes its size
+// what a round holds its files to: a size cap (10 GB cap) or, for the older rounds, a weight format (Ternary, FP8)
 export const roundFormat = (q: Quant) => ROUNDS[q]?.format ?? "";
 // whether the open competitions differ in format: only then do the list and the tabs name it beside each model
 export const formatsDiffer = (rounds: Quant[]) => new Set(rounds.map(roundFormat)).size > 1;
@@ -85,9 +95,10 @@ export interface ClosedRound {
 }
 
 // the crowned kings of one round, the genesis not counted
-export const crownedIn = (kings: King[], quant: Quant) => kings.filter((k) => roundOf(k) === quant && k.submission_id).length;
+export const crownedIn = (kings: King[], quant: Quant) =>
+  kings.filter((k) => roundOf(k) === quant && k.submission_id).length;
 
-// a round's name as people say it: 27B ternary, 27B FP8
+// a round's name as people say it: 27B, Affine 9B, 27B FP8
 export const roundLabel = (q: Quant): string => ROUNDS[q]?.label ?? q;
 
 // the start page's round: the newest of the rounds it follows
@@ -171,7 +182,8 @@ export const calendarDays = (from: string, to: string) =>
   Math.floor(Date.parse(to.slice(0, 10)) / 86_400_000) - Math.floor(Date.parse(from.slice(0, 10)) / 86_400_000) + 1;
 
 // the feed's entry for a round, when the backend sends competitions
-export const competitionOf = (feed: FeedState, round: Quant) => feed.competitions?.find((c) => roundOf(c) === round) ?? null;
+export const competitionOf = (feed: FeedState, round: Quant) =>
+  feed.competitions?.find((c) => roundOf(c) === round) ?? null;
 
 // how many kings a competition pays at once: its own count, else the feed's slots shared out evenly
 export const slotsPerRound = (feed: FeedState, round: Quant) =>

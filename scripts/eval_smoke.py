@@ -19,6 +19,7 @@ from pathlib import Path
 
 from common import models
 from common.config import chain_spec, settings
+from common.teachers import resolve
 from eval_service import dataset, run, servers
 from eval_service.dataset import Sample
 
@@ -44,7 +45,7 @@ def main() -> None:
 
     spec = chain_spec()
     pair = spec.pair(args.family, args.quant)
-    source = spec.teacher(args.family)
+    source = resolve(spec.teacher(args.family))
     teacher = args.teacher or models.snapshot(source.repo, source.revision)
     king, challenger = args.king, args.challenger
     if king is None or challenger is None:

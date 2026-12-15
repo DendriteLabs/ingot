@@ -125,8 +125,13 @@ class Quant:
     # the one file of a gguf genesis
     genesis_file: str | None
     upload_limit: int
+    # a file no larger than this (a quant whose submissions keep genesis's storage types)
     weight_limit: int | None
     king_name: str
+    # a gguf quant open to any storage type: the most bytes its weights may take in memory, the
+    # tensors of disk_tensors left out (the runtime reads those from the file row by row)
+    memory_limit: int | None = None
+    disk_tensors: tuple[str, ...] = ()
     # the packing a gguf king's mirrored file is named for (Ingot-IV-27B-PQ2_0.gguf)
     king_packing: str | None = None
     # genesis repo files a crowned king is published with (it was not allowed to ship them)
@@ -142,6 +147,9 @@ class Quant:
     kl_margin: float | None = None
     emission_share: float = 0.0
     slots: int = 1
+    # the closed pair this one replaces: until this pair crowns its first king, that pair's
+    # kings keep the paid slots
+    succeeds: tuple[str, str] | None = None
 
     @property
     def slot_share(self) -> float:
@@ -152,6 +160,9 @@ class Quant:
 class Teacher:
     repo: str
     revision: str
+    # a teacher that changes over time: the file in `repo` at `revision` that lists its
+    # revisions with the time each comes into force (common.teachers). None: `revision` is it.
+    schedule: str | None = None
 
     @property
     def uri(self) -> str:
@@ -205,6 +216,12 @@ class ChainSpec:
     def teacher(self, family: str) -> Teacher:
         return self.teachers[family]
 
+    def paid_share(self, family: str, quant: str) -> float:
+        """What one paid slot of this pair earns: its own share, or for a closed pair whose
+        kings hold the slots of the open pair that succeeds it, that pair's."""
+        after = next((q for q in self.open_quants if q.succeeds == (family, quant)), None)
+        return (after or self.pair(family, quant)).slot_share
+
     def kl_margin(self, family: str, quant: str) -> float:
         margin = self.pair(family, quant).kl_margin
         if margin is None:
@@ -237,7 +254,7 @@ def chain_spec(path: Path = REPO_ROOT / "chain.toml") -> ChainSpec:
     return ChainSpec(
         open_pairs=_open_pairs(raw),
         teachers={
-            family: Teacher(t["repo"], t["revision"])
+            family: Teacher(t["repo"], t["revision"], t.get("schedule"))
             for family, t in raw.get("teachers", {}).items()
         },
         dataset_repo=raw["dataset"]["repo"],
@@ -260,15 +277,23 @@ def _open_pairs(raw: dict) -> tuple[tuple[str, str], ...]:
 
 def _quants(raw: dict) -> dict[tuple[str, str], Quant]:
     out: dict[tuple[str, str], Quant] = {}
+    opened = set(raw["competition"]["open"])
     for family, quants in raw["quants"].items():
         for quant, c in quants.items():
             where = f"chain.toml [quants.{family}.{quant}]"
             if c.get("format") not in FORMATS:
                 raise ValueError(f"{where} format must be one of {', '.join(FORMATS)}")
-            for key in ("upload_limit", "weight_limit"):
+            for key in ("upload_limit", "weight_limit", "memory_limit"):
                 value = c.get(key, 1)
                 if not isinstance(value, int) or isinstance(value, bool) or value < 1:
                     raise ValueError(f"{where} {key} must be a positive byte count")
+            if "memory_limit" in c and (c["format"] != "gguf" or "weight_limit" in c):
+                raise ValueError(f"{where} memory_limit is for a gguf quant without weight_limit")
+            disk = c.get("disk_tensors", [])
+            if not isinstance(disk, list) or not all(isinstance(n, str) and n for n in disk):
+                raise ValueError(f"{where} disk_tensors must be a list of tensor names")
+            if disk and "memory_limit" not in c:
+                raise ValueError(f"{where} disk_tensors needs a memory_limit")
             if c["format"] == "gguf" and not c.get("genesis_file"):
                 raise ValueError(f"{where} needs a genesis_file")
             if not isinstance(c.get("king_name"), str) or not _HF_NAME.fullmatch(c["king_name"]):
@@ -291,6 +316,11 @@ def _quants(raw: dict) -> dict[tuple[str, str], Quant]:
             slots = c.get("slots", 1)
             if not isinstance(slots, int) or isinstance(slots, bool) or slots < 1:
                 raise ValueError(f"{where} slots must be a positive count of kings")
+            succeeds = c.get("succeeds")
+            if succeeds is not None and (
+                not isinstance(succeeds, str) or succeeds.count(".") != 1 or succeeds in opened
+            ):
+                raise ValueError(f"{where} succeeds must name a closed pair as family.quant")
             upstream = c.get("upstream")
             if upstream is not None and (
                 not isinstance(upstream, dict)
@@ -308,6 +338,8 @@ def _quants(raw: dict) -> dict[tuple[str, str], Quant]:
                 upload_limit=c["upload_limit"],
                 weight_limit=c.get("weight_limit"),
                 king_name=c["king_name"],
+                memory_limit=c.get("memory_limit"),
+                disk_tensors=tuple(disk),
                 king_packing=c.get("king_packing"),
                 vision_files=tuple(c.get("vision_files", [])),
                 vision_repo=c.get("vision_repo"),
@@ -322,10 +354,17 @@ def _quants(raw: dict) -> dict[tuple[str, str], Quant]:
                 kl_margin=margin,
                 emission_share=float(share),
                 slots=slots,
+                succeeds=tuple(succeeds.split(".")) if succeeds else None,
             )
     names = [q.king_name for q in out.values()]
     if dupes := sorted({n for n in names if names.count(n) > 1}):
         raise ValueError(f"chain.toml [quants] king names must be unique: {', '.join(dupes)}")
+    for pair, q in out.items():
+        if q.succeeds is not None and q.succeeds not in out:
+            raise ValueError(
+                f"chain.toml [quants.{'.'.join(pair)}] succeeds {'.'.join(q.succeeds)},"
+                " which [quants] does not list"
+            )
     open_pairs = _open_pairs(raw)
     if not open_pairs:
         raise ValueError("chain.toml [competition] open lists no pair")

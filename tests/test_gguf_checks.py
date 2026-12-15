@@ -1,5 +1,6 @@
-"""A q2 submission is genesis's header except the storage type of the weights genesis
-quantizes."""
+"""A gguf submission has genesis's metadata, tensor names and shapes. A quant with a weight
+limit keeps genesis's storage types (`run`); one with a memory limit lets the miner choose
+them within the bytes (`run_free`)."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import pytest
 
 from common.gguf import read_header
 from common.gguf.reader import STRING, U32
-from common.gguf.types import BF16, F32, PQ2_0, PT3_0, Q8_0
+from common.gguf.types import BF16, F16, F32, PQ2_0, PT3_0, Q8_0, STOCK
 from model_validation import gguf_checks
 from tests.test_gguf import _kv, write_gguf
 
@@ -33,9 +34,14 @@ def submission(tmp_path: Path, **kw) -> Path:
 
 
 def run(model_dir: Path, spec, limit: int | None = None) -> str | None:
-    pair = spec.pair("qwen38_27b", "q2")
-    if limit is not None:
-        pair = replace(pair, weight_limit=limit)
+    pair = replace(spec.pair("qwen38_27b", "q2"), memory_limit=None, weight_limit=limit)
+    return gguf_checks.validate_gguf(model_dir, pair, "qwen38_27b")
+
+
+def run_free(model_dir: Path, spec, limit: int = 1 << 20, disk: tuple[str, ...] = ()) -> str | None:
+    pair = replace(
+        spec.pair("qwen38_27b", "q2"), weight_limit=None, memory_limit=limit, disk_tensors=disk
+    )
     return gguf_checks.validate_gguf(model_dir, pair, "qwen38_27b")
 
 
@@ -161,5 +167,210 @@ def test_large_values_within_the_cap_pass(tmp_path, genesis, spec):
 
 def test_the_file_itself_may_be_given(tmp_path, genesis, spec):
     model = submission(tmp_path)
-    pair = spec.pair("qwen38_27b", "q2")
+    pair = replace(spec.pair("qwen38_27b", "q2"), memory_limit=1 << 20)
     assert gguf_checks.validate_gguf(model / "model.gguf", pair, "qwen38_27b") is None
+
+
+# --- a quant with a memory limit: the miner chooses the storage types
+
+Q4_K, Q2_K = 12, 10
+# genesis's two tensors with b.weight ([256, 2] here, a row of whole Q*_K blocks) in another type
+WIDE = ("a.weight", F32, (4, 2), 0)
+
+
+def _typed(tmp_path: Path, ggml_type: int, block: bytes, *, kv=None) -> Path:
+    """A submission whose b.weight is two rows of one block each of `ggml_type`."""
+    (tmp_path / "m").mkdir(exist_ok=True)
+    kind = STOCK.get(ggml_type) or gguf_checks.TYPES[ggml_type]
+    blocks = 2 * 256 // kind.block_elems
+    assert len(block) == kind.block_bytes
+    body = b"\x11" * 32 + block * blocks
+    write_gguf(
+        tmp_path / "m" / "model.gguf",
+        kv=kv,
+        tensors=[WIDE, ("b.weight", ggml_type, (256, 2), 32)],
+        data=body + b"\0" * (-len(body) % 32),
+    )
+    return tmp_path / "m"
+
+
+@pytest.fixture
+def genesis256(tmp_path, monkeypatch):
+    (tmp_path / "genesis").mkdir()
+    g = write_gguf(
+        tmp_path / "genesis" / "g.gguf",
+        tensors=[WIDE, ("b.weight", PQ2_0, (256, 2), 32)],
+        data=b"\x11" * 32 + b"\x11" * 136 + b"\0" * 24,
+    )
+    pin = gguf_checks.pinned(read_header(g))
+    monkeypatch.setattr(gguf_checks, "genesis", lambda family, quant: pin)
+    return pin
+
+
+def _q4_k(d: float = 0.01) -> bytes:
+    return np.float16(d).tobytes() + np.float16(0.0).tobytes() + b"\x01" * 12 + b"\x55" * 128
+
+
+def test_a_quantized_tensor_takes_any_type_the_runtime_multiplies(tmp_path, genesis256, spec):
+    assert run_free(_typed(tmp_path, Q4_K, _q4_k()), spec) is None
+    assert run_free(_typed(tmp_path, Q8_0, np.float16(0.01).tobytes() + b"\x01" * 32), spec) is None
+    assert run_free(_typed(tmp_path, F16, np.float16(0.5).tobytes()), spec) is None
+    # the same file where every tensor keeps genesis's type
+    kept = run(_typed(tmp_path, Q4_K, _q4_k()), spec)
+    assert kept == "b.weight: stored as Q4_K, genesis keeps it PQ2_0"
+
+
+def test_what_the_runtime_does_not_multiply_is_no_choice(tmp_path, genesis256, spec):
+    model = _typed(tmp_path, PT3_0, np.float16(0.01).tobytes() + bytes(48))
+    assert run_free(model, spec) == "b.weight: stored as PT3_0, which the runtime does not multiply"
+
+
+def test_a_wide_tensor_and_a_disk_tensor_keep_their_type(tmp_path, genesis, spec):
+    check = gguf_checks.check_tensors
+    want = {"a.weight": [F32, [4, 2]], "b.weight": [PQ2_0, [128, 2]]}
+    narrower = {**want, "a.weight": [BF16, [4, 2]]}
+    assert check(narrower, want, True) == "a.weight: stored as BF16, genesis keeps it F32"
+    other = {**want, "b.weight": [Q8_0, [128, 2]]}
+    assert check(other, want, True) is None
+    assert "keeps it PQ2_0" in str(check(other, want, True, ("b.weight",)))
+
+
+def test_the_memory_limit_counts_tensor_bytes_without_the_disk_tensors(tmp_path, genesis, spec):
+    model = submission(tmp_path)  # a.weight 32 bytes, b.weight 68
+    assert gguf_checks.memory_bytes(read_header(model / "model.gguf")) == 100
+    assert run_free(model, spec, limit=100) is None
+    over = run_free(model, spec, limit=99)
+    assert over == "the weights take 100 bytes in memory, the limit is 99"
+    assert run_free(model, spec, limit=32, disk=("b.weight",)) is None
+
+
+def test_the_fourth_code_is_the_miners_under_a_memory_limit(tmp_path, genesis, spec):
+    model = submission(tmp_path)
+    _patch(model, "b.weight", 34 + 2 + 31, bytes([0b11_00_00_00]))
+    assert run_free(model, spec) is None
+    # and a scale is bounded by +2, the largest it now decodes to
+    _patch(model, "b.weight", 0, struct.pack("<e", 6000.0))
+    assert run_free(model, spec) == "b.weight: " + BIG.format(12000)
+
+
+def test_the_file_type_label_is_free_under_a_memory_limit(tmp_path, genesis, spec, monkeypatch):
+    kv = [_kv("general.alignment", U32, 32), _kv("general.name", STRING, "tiny")]
+    pin = gguf_checks.pinned(
+        read_header(write_gguf(tmp_path / "g2.gguf", kv=[*kv, _kv("general.file_type", U32, 141)]))
+    )
+    monkeypatch.setattr(gguf_checks, "genesis", lambda family, quant: pin)
+    kv2 = _kv("general.file_type", U32, 15)
+    model = submission(tmp_path, kv=[*kv, kv2])
+    assert run_free(model, spec) is None
+    assert "differs from genesis: general.file_type" in str(run(model, spec))
+    named = submission(tmp_path, kv=[kv[0], _kv("general.name", STRING, "mine"), kv2])
+    assert run_free(named, spec) == "metadata differs from genesis: general.name"
+
+
+def test_a_llama_block_type_is_checked_by_its_decoded_values(tmp_path, genesis256, spec):
+    assert run_free(_typed(tmp_path, Q4_K, _q4_k(0.01)), spec) is None
+    nan = run_free(_typed(tmp_path, Q4_K, _q4_k(float("inf"))), spec)
+    assert nan == "b.weight: a value is NaN or infinite"
+    big = run_free(_typed(tmp_path, Q4_K, _q4_k(30000.0)), spec)
+    assert big is not None and big.startswith("b.weight: a weight of ") and "at most 10000" in big
+
+
+def test_every_llama_block_type_decodes_at_its_size():
+    from gguf import GGML_QUANT_SIZES, GGMLQuantizationType
+
+    from common.gguf.dequant import stock
+
+    for ggml_type, kind in STOCK.items():
+        assert GGML_QUANT_SIZES[GGMLQuantizationType(ggml_type)] == (
+            kind.block_elems,
+            kind.block_bytes,
+        )
+        assert GGMLQuantizationType(ggml_type).name == kind.name
+        out = stock(np.zeros(3 * kind.block_bytes, np.uint8), ggml_type)
+        assert out.shape == (3 * kind.block_elems,) and out.dtype == np.float32
+
+
+def test_the_rotation_may_be_left_out_whole_under_a_memory_limit():
+    check = gguf_checks.check_metadata
+    want = {
+        "general.name": [8, "g"],
+        "general.file_type": [4, 141],
+        "prism.hadamard.block_size": [4, 1024],
+        "prism.hadamard.version": [4, 1],
+    }
+    plain = {k: v for k, v in want.items() if not k.startswith("prism.")}
+    free = gguf_checks.FREE_KEYS
+    assert check(want, want, free) is None and check(plain, want, free) is None
+    assert check(plain, want) == (
+        "metadata keys missing: prism.hadamard.block_size, prism.hadamard.version"
+    )
+    half = {**plain, "prism.hadamard.version": [4, 1]}
+    assert check(half, want, free) == "metadata keys missing: prism.hadamard.block_size"
+    other = {**want, "prism.hadamard.block_size": [4, 512]}
+    assert check(other, want, free) == "metadata differs from genesis: prism.hadamard.block_size"
+
+
+def test_conform_writes_any_gguf_under_genesis_header(tmp_path, spec, monkeypatch):
+    import importlib.util
+
+    path = Path(__file__).parents[1] / "scripts" / "conform_gguf.py"
+    module = importlib.util.spec_from_file_location("conform_gguf", path)
+    assert module is not None and module.loader is not None
+    conform_gguf = importlib.util.module_from_spec(module)
+    module.loader.exec_module(conform_gguf)
+
+    base = [_kv("general.alignment", U32, 32), _kv("general.name", STRING, "tiny")]
+    rot = _kv("prism.hadamard.version", U32, 1)
+    tensors: list[tuple[str, int, tuple[int, ...], int]] = [WIDE, ("b.weight", PQ2_0, (256, 2), 32)]
+    data = b"\x11" * 32 + b"\x11" * 136 + b"\0" * 24
+    g = write_gguf(
+        tmp_path / "g.gguf",
+        kv=[*base, _kv("general.file_type", U32, 141), rot],
+        tensors=tensors,
+        data=data,
+    )
+    pin = gguf_checks.pinned(read_header(g))
+    monkeypatch.setattr(gguf_checks, "genesis", lambda family, quant: pin)
+    # a miner's file: its own name and extra key, another tensor order, a.weight in BF16,
+    # b.weight in Q4_K, one tensor genesis lacks
+    bf16 = (np.full(8, 0.5, np.float32).view(np.uint32) >> 16).astype("<u2").tobytes()
+    body = _q4_k() * 2 + bf16 + b"\x11" * 4
+    mine = write_gguf(
+        tmp_path / "mine.gguf",
+        kv=[
+            _kv("general.alignment", U32, 32),
+            _kv("general.name", STRING, "mine"),
+            _kv("general.file_type", U32, 15),
+            _kv("quantize.imatrix.file", STRING, "x.dat"),
+        ],
+        tensors=[
+            ("b.weight", Q4_K, (256, 2), 0),
+            ("a.weight", BF16, (4, 2), 288),
+            ("z.extra", F32, (1,), 320),
+        ],
+        data=body + b"\0" * (-len(body) % 32),
+    )
+    (tmp_path / "s").mkdir()
+    notes = conform_gguf.conform(mine, g, tmp_path / "s" / "sub.gguf")
+    assert [n.split(":")[0] for n in notes] == [
+        "dropped 1 tensors genesis does not have",
+        "genesis is stored rotated and your file has no rotation keys",
+        "cast 1 unquantized tensors to genesis's type",
+    ]
+    assert run_free(tmp_path / "s", spec) is None
+    out = read_header(tmp_path / "s" / "sub.gguf")
+    assert out.kv["general.file_type"].value == 15 and out.kv["general.name"].value == "tiny"
+    assert [(t.name, t.ggml_type) for t in out.tensors.values()] == [
+        ("a.weight", F32),
+        ("b.weight", Q4_K),
+    ]
+    from common.gguf.dequant import tensor
+
+    np.testing.assert_array_equal(tensor(tmp_path / "s" / "sub.gguf", out, "a.weight"), 0.5)
+    np.testing.assert_array_equal(
+        tensor(tmp_path / "s" / "sub.gguf", out, "b.weight"),
+        tensor(mine, read_header(mine), "b.weight"),
+    )
+    conform_gguf.conform(mine, g, tmp_path / "s" / "sub.gguf", plain=True)
+    assert "prism.hadamard.version" not in read_header(tmp_path / "s" / "sub.gguf").kv
+    assert run_free(tmp_path / "s", spec) is None

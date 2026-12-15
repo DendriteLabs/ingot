@@ -27,6 +27,7 @@ def q2_upload(conn, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     (upload / "king.gguf").write_bytes(b"GGUF")
     monkeypatch.setattr(promoter, "read_header", lambda _p: None)
     monkeypatch.setattr(promoter, "is_pq2", lambda _g: True)
+    monkeypatch.setattr(promoter, "ternary_as_genesis", lambda *_: True)
     monkeypatch.setattr(promoter, "repacked", lambda *_: {})
     monkeypatch.setattr(promoter, "ternary_changes", lambda *_: (0, 128))
     converted: list[tuple[Path, Path, Path]] = []
@@ -90,7 +91,7 @@ def test_the_coronation_publishes_the_gguf_repo_only(conn, s, spec, q2_upload):
         publish=publish,
         matches=lambda *_: True,
     )
-    assert published == ["ingot-test/Ingot-I-27B-Q2"] and converted == []
+    assert published == ["ingot-test/Ingot-I-27B"] and converted == []
     assert king_of(conn, "hk-2")["hf_repo_mlx"] is None
     assert db.one(conn, "SELECT state FROM submissions WHERE id = %s", (sid,))["state"] == "CROWNED"
 
@@ -123,6 +124,19 @@ def test_the_mlx_pack_follows_the_coronation(conn, s, spec, q2_upload):
     assert src == upload / "king.gguf" and template == Path("/template")
     assert not out.exists(), "the pack goes with its temporary directory"
     assert not run_mlx(conn, s, spec, upload), "nothing is left to do"
+
+
+def test_a_king_stored_otherwise_than_genesis_gets_no_mlx_pack(
+    conn, s, spec, q2_upload, monkeypatch
+):
+    upload, converted = q2_upload
+    crown_q2(conn, s, "hk-1", 7)
+    monkeypatch.setattr(promoter, "ternary_as_genesis", lambda *_: False)
+    assert run_mlx(conn, s, spec, upload)
+    king = king_of(conn, "hk-1")
+    assert king["hf_repo_mlx"] is None and converted == []
+    assert king["mlx_error"] == "not ternary like genesis: no MLX pack"
+    assert not run_mlx(conn, s, spec, upload), "it is not tried again"
 
 
 def test_a_failed_pack_counts_an_attempt_and_touches_nothing_else(conn, s, spec, q2_upload):
@@ -159,7 +173,8 @@ def test_a_gone_upload_is_taken_from_the_mirror(conn, s, spec, q2_upload):
         return upload if repo == "org/hk-1" else Path("/template")
 
     assert run_mlx(conn, s, spec, upload, fetch=fetch, snapshot=snapshot)
-    assert snapshots[0] == ("org/hk-1", "*-PQ2_0.gguf") and len(converted) == 1
+    own = ["*-PQ2_0.gguf", "Ingot-I-27B.gguf"]
+    assert snapshots[0] == ("org/hk-1", own) and len(converted) == 1
     assert king_of(conn, "hk-1")["hf_repo_mlx"] == "ingot-test/Ingot-I-27B-MLX-2bit"
 
 
@@ -251,6 +266,14 @@ def test_publish_dir_uploads_every_file_of_the_pack(tmp_path, monkeypatch, spec)
         ["LICENSE", "NOTICE.txt", "README.md", "config.json", "model.safetensors", "tokenizer.json"]
     ]
     assert models.mlx_repo_name("Ingot-IV-27B-Q2") == "Ingot-IV-27B-MLX-2bit"
+    assert models.mlx_repo_name("Ingot-LIII-27B") == "Ingot-LIII-27B-MLX-2bit"
+    assert models.gguf_name("Ingot-IV-27B-Q2", "PQ2_0") == "Ingot-IV-27B-PQ2_0.gguf"
+    assert models.gguf_name("Ingot-LIII-27B", "PQ2_0") == "Ingot-LIII-27B-PQ2_0.gguf"
+    assert models.gguf_name("Ingot-LIII-27B", None) == "Ingot-LIII-27B.gguf"
+    assert models.gguf_name("Ingot-I-Affine-9B", None) == "Ingot-I-Affine-9B.gguf"
+    keep = models.published_name
+    assert keep("ns/Ingot-L-27B-Q2", "Ingot-L-27B") == "Ingot-L-27B-Q2", "as it was published"
+    assert keep(None, "Ingot-LIII-27B") == keep("org/hk-1", "Ingot-LIII-27B") == "Ingot-LIII-27B"
 
 
 def test_update_card_appends_the_link_once(tmp_path, monkeypatch):

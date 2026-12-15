@@ -9,23 +9,24 @@ The subnet runs three competitions at once, the open pairs of `chain.toml` `[com
 competition is a model family and a quantization. Each has its own teacher, its own genesis, its
 own rules, its own win margin and its own line of kings, mirrored to Hugging Face under
 https://huggingface.co/dendriteholdings as `Ingot-<roman numeral>-<king_name>`, numbered per
-competition: `27B-Q2`, `9B-Q2` and `35B-Q2` today, `27B-FP8` before them. The reigning king of
+competition: `27B`, `Affine-9B` and `35B` today (`Ingot-LIII-27B`); kings crowned before names were
+shortened keep theirs (`Ingot-L-27B-Q2`), as do the closed `9B-Q2` and `27B-FP8` lines. The reigning king of
 each open competition earns a third of the emission for up to five days; whatever is not assigned
 burns to uid 0.
 
 The model to beat is always the newest king of your competition. Before its first coronation it
 is that competition's genesis.
 
-| | `qwen38_27b:q2` | `qwen35_9b:q2` | `qwen4_35b:q2` |
+| | `qwen38_27b:q2` | `affine_9b:6gb` | `qwen4_35b:q2` |
 | --- | --- | --- | --- |
-| Teacher (BF16) | `Qwen/Qwen3.8-27B` | `Qwen/Qwen3.5-9B` at `c202236235762e1c871ad0ccb60c8ee5ba337b9a` | `Qwen/Qwen4-35B-A3B` at `c06f0c19d9411aba77f8d5948f69ae825c7161cb` |
-| Quantization | ternary (1.75 bits per weight), one PQ2_0 GGUF file | the same | ternary PQ2_0 weights and a 3-bit trellis (PT3_0) n-gram table, one GGUF file (2.6 bits per weight overall) |
-| Genesis | `dendriteholdings/Ingot-genesis-27B-Q2`, file `Ingot-genesis-27B-Q2.gguf` (`Ternary-Bonsai-2-27B-PQ2_0.gguf` of `prism-ml/Ternary-Bonsai-2-27B-gguf`, unchanged) | `dendriteholdings/Ingot-genesis-9B-Q2`, file `Ingot-genesis-9B-Q2.gguf` (`Ternary-Bonsai-2-9B-PQ2_0.gguf` of `prism-ml/Ternary-Bonsai-2-9B-gguf`, unchanged) | `dendriteholdings/Ingot-genesis-35B-Q2`, file `Ingot-genesis-35B-Q2.gguf` (Ingot's own quantization of the teacher) |
-| Largest file (genesis's size) | 7,206,168,928 bytes | 2,416,851,840 bytes | 18,062,764,608 bytes |
-| Largest upload | 8,000,000,000 bytes | 2,700,000,000 bytes | 20,100,000,000 bytes |
+| Teacher (BF16) | `Qwen/Qwen3.8-27B` | Affine's head (Bittensor subnet 120, a further-trained Qwen3.5-9B), mirrored as `dendriteholdings/Affine-9B-head`; it moves on, see "A teacher that rotates" | `Qwen/Qwen4-35B-A3B` at `c06f0c19d9411aba77f8d5948f69ae825c7161cb` |
+| Quantization | yours, one GGUF file within the memory limit; genesis is ternary (PQ2_0, 1.75 bits per weight) | the same; genesis is llama.cpp's Q4_K_M | the same; genesis is ternary PQ2_0 weights and a 3-bit trellis (PT3_0) n-gram table |
+| Genesis | `dendriteholdings/Ingot-genesis-27B-Q2`, file `Ingot-genesis-27B-Q2.gguf` (`Ternary-Bonsai-2-27B-PQ2_0.gguf` of `prism-ml/Ternary-Bonsai-2-27B-gguf`, unchanged) | `dendriteholdings/Ingot-genesis-Affine-9B-6GB`, file `Ingot-genesis-Affine-9B-6GB.gguf` (`llama-quantize` Q4_K_M of the first head, the fork at the pinned commit) | `dendriteholdings/Ingot-genesis-35B-Q2`, file `Ingot-genesis-35B-Q2.gguf` (Ingot's own quantization of the teacher) |
+| Memory limit (tensor bytes held in memory) | 10,000,000,000 bytes (genesis takes 7,195,047,936) | 6,000,000,000 bytes (genesis takes 5,618,141,184) | 12,000,000,000 bytes without the n-gram table (genesis takes 10,051,539,456) |
+| Largest upload | 10,100,000,000 bytes | 6,100,000,000 bytes | 20,100,000,000 bytes |
 | Win margin | 1.5% of the king's KL | 3% of the king's KL | 6% of the king's KL |
 | Share of the emission | a third: its newest king | a third: its newest king | a third: its newest king |
-| King name | `Ingot-<N>-27B-Q2` | `Ingot-<N>-9B-Q2` | `Ingot-<N>-35B-Q2` |
+| King name | `Ingot-<N>-27B` | `Ingot-<N>-Affine-9B` | `Ingot-<N>-35B` |
 
 | | |
 | --- | --- |
@@ -33,56 +34,101 @@ is that competition's genesis.
 | Closed | `qwen38_27b:fp8`, genesis `dendriteholdings/Ingot-genesis-27B-FP8` (rules kept below) |
 | Source of truth | `chain.toml` in this repo |
 
-## What a q2 submission must be
+## What a submission must be
 
-The rule in one line: **your competition's genesis GGUF file with your own weight values.**
-Everything except the weight bytes is genesis's, compared against genesis's header pinned in the
-repo (`src/model_validation/families/<family>/genesis_q2.json`).
+The rule in one line: **your competition's genesis model, stored the way you choose, within the
+memory limit.** The metadata, the tensor names and the shapes are genesis's, compared against
+genesis's header pinned in the repo (`src/model_validation/families/<family>/genesis_q2.json`).
+How each weight matrix is stored is yours.
 
 - **One file.** Exactly one `*.gguf` at the top level (any name not starting with `.`), nothing
-  else: no tokenizer, README, `config.json`, `mmproj` or split GGUF. The upload and the file are
-  each at most the size the table above gives for your competition; the file limit is genesis's
-  size.
+  else: no tokenizer, README, `config.json`, `mmproj` or split GGUF. The upload is at most the
+  size the table above gives for your competition.
 - **A clean container,** read by our own strict parser: GGUF v3; no duplicate keys or tensors;
   tensors aligned and packed back to back with zero padding; each tensor exactly the bytes its
-  type and shape need; nothing after the last tensor.
-- **Genesis's metadata, all of it.** Every key with the same type and value, no key added: the
-  architecture (`qwen35` for the 27B and the 9B, `qwen4exp` for the 35B), the tokenizer and chat
+  type and shape need (a row is a whole number of its type's blocks); nothing after the last
+  tensor.
+- **Genesis's metadata.** Every key with the same type and value, no key added: the
+  architecture (`qwen35` for the 27B and the Affine 9B, `qwen4exp` for the 35B), the tokenizer and chat
   template, and the `prism.hadamard.*` rotation (which weights are stored rotated, block size,
-  signs).
-- **Genesis's tensors.** The same names, shapes and types (851 in the 27B, 912 in the 35B),
-  nothing added or missing. Every tensor keeps genesis's type: the unquantized ones (F32/BF16:
-  norms, `ssm_a`, `ssm_conv1d`, `ssm_dt`, `ssm_norm`, `ssm_alpha`, `ssm_beta`) their own, every
-  quantized layer PQ2_0, and the 35B's n-gram table (`per_layer_token_embd.weight`, 128 ×
-  160,003,584 values) PT3_0. No tensor is wider or narrower than genesis's, and the file is no
-  larger than genesis's.
-- **Ternary.** PQ2_0 stores each weight as a 2-bit code times its block's fp16 scale (128
-  weights per block); the codes are −1, 0 and +1. The fourth code (`11`, which the fork decodes as
-  +2) rejects the model.
+  signs). One key is yours: the value of `general.file_type`, a label of the storage types. And
+  the `prism.hadamard.*` keys may be left out, all of them together: see the rotation below.
+- **Genesis's tensors.** The same names and shapes (851 in the 27B, 912 in the 35B), nothing
+  added or missing.
+- **The memory limit.** The bytes of all tensors together are at most your competition's memory
+  limit. That is what the model's weights take in GPU memory; context and the runtime's own
+  buffers come on top. The 35B's n-gram table (`per_layer_token_embd.weight`, 128 × 160,003,584
+  values) does not count: the runtime reads its rows from the file as it needs them.
+- **Storage types.** A tensor genesis stores in blocks (PQ2_0: the weight matrices, the
+  embedding, the output head) may use any type the runtime's GPU kernels multiply: F32, F16,
+  BF16, Q8_0, PQ2_0, Q4_0, Q4_1, Q5_0, Q5_1, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, IQ1_S, IQ1_M,
+  IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_NL, IQ4_XS, each tensor its own. Spend the bytes
+  where they bring the model closest to the teacher. A tensor genesis keeps unquantized (F32 or
+  BF16: norms, `ssm_a`, `ssm_conv1d`, `ssm_dt`, `ssm_norm`, `ssm_alpha`, `ssm_beta`) keeps its
+  type, and so does the 35B's n-gram table (PT3_0).
+- **The rotation is yours to keep or drop.** With the `prism.hadamard.*` keys in the file, the
+  runtime rotates the input of every weight listed under `prism.hadamard.weight_names`, by the
+  tensor's name, whatever type it is stored in: such a weight is stored as W · R, like genesis's
+  (`src/common/gguf/dequant.py` has the rotation). Without the keys nothing is rotated and the
+  weights are read as stored, as llama.cpp's converter writes the teacher. Either all of
+  genesis's rotation keys or none.
+- **PQ2_0.** Each weight is a 2-bit code times its block's fp16 scale (128 weights per block);
+  the codes decode to −1, 0, +1 and +2. All four are yours to use; genesis uses the first three.
 - **PT3_0 (the 35B's n-gram table).** 128 values per 50-byte block: an fp16 scale d, then 128
   3-bit symbols t, eight to three bytes, little-endian. Value i is d × LUT[(t_i << 9) |
   (t_{i+1} << 6) | (t_{i+2} << 3) | t_{i+3}], the indices wrapping round inside the block; LUT is
   a fixed table of 4096 float32 codes (`src/common/gguf/pt3.py`, sha256 `6ec51b9a…`), the largest
   3.6689 in size. Any symbols are valid.
 - **Sane values.** Every value is finite (no NaN, no infinity), and every weight is at most
-  10,000 in size once dequantized (a block's |scale| × its largest code, or a F32/F16/BF16 value
-  itself). The 27B genesis peaks at 0.44 and 139; the cap only stops values the fork's fp16 paths
-  would overflow on.
+  10,000 in size once dequantized. The 27B genesis peaks at 0.44 and 139; the cap only stops
+  values the fork's fp16 paths would overflow on.
 
-Your weight values are yours: retrain the ternary codes, re-fit the scales, tune the norm gains
-and the other unquantized values, fine-tune or distill from the teacher.
+Your weight values are yours too: retrain the codes, re-fit the scales, tune the norm gains and
+the other unquantized values, quantize the teacher afresh, fine-tune or distill from it.
 
 **PQ2_0 and PTQ1_0 are the same model.** Prism's PTQ1_0 packs five ternary codes to a byte, 1.75
 bits per weight with the block scale; PQ2_0 spends two bits on each code, 2.125 with the scale.
 Both keep the codes and one fp16 scale per 128 weights, so one converts to the other without
 loss: Bonsai 2 ships one model as `Ternary-Bonsai-2-27B-PQ2_0.gguf` and `-PTQ1_0.gguf`, and
 `scripts/pq2_to_ptq1.py` turns the first into the second byte for byte. Ingot takes and scores
-PQ2_0, which needs more GPU memory but decodes a little faster in the fork's kernels; what a q2
-model holds is 1.75 bits per weight, as small as Bonsai 2. The 35B is not all ternary: its n-gram
-table is PT3_0 (3.125 bits per value), so it has no 1.75-bit twin.
+PQ2_0, which needs more GPU memory but decodes a little faster in the fork's kernels. Only a
+file that is ternary PQ2_0 in every tensor genesis stores so has this twin; a king stored
+otherwise is published as its one file.
 
-`ingot check-model --family <family> --quant q2 --path ./model.gguf` (or
-`scripts/validate_model.py` with the same flags) runs every check locally and prints each one.
+**Any llama.cpp quantization is a submission after one step.** llama.cpp's own tools
+(`convert_hf_to_gguf.py`, `llama-imatrix`, `llama-quantize`, the fork's or upstream's) write
+their own metadata and, for a teacher with a drafting head, one block genesis does not have
+(`blk.32.*`). `scripts/conform_gguf.py --family <family> --quant <quant> --src yours.gguf --out
+sub.gguf` writes your tensors under genesis's header: genesis's metadata, your storage types,
+tensors genesis lacks dropped, unquantized tensors cast to genesis's type. Add `--plain` when
+your weights are not rotated (a quantization of the teacher made with llama.cpp). For a very
+low-bit type with an importance matrix, conform the BF16 file first, quantize that, and conform
+the result again: `llama-quantize` stops at a block the matrix has no data for. The fork's
+`llama-quantize --allow-requantize` also re-quantizes genesis or a king directly; it keeps the
+rotation keys, and so does the result.
+
+`ingot check-model --family <family> --quant <quant> --path ./model.gguf` (or
+`scripts/validate_model.py` with the same flags) runs every check locally and prints each one,
+then the bytes the file takes in memory against the limit, by storage type.
+
+## A teacher that rotates (`affine_9b`)
+
+The Affine competition's teacher is the head of Affine, subnet 120's own competition, and Affine
+keeps training it. Every head this competition has used is a commit of
+`dendriteholdings/Affine-9B-head`, byte for byte as Affine published it, and `schedule.json` in
+that repo lists them: `{"heads": [{"revision": "<commit>", "active_from": "<UTC time>", ...}]}`.
+
+- The head in force is the latest whose `active_from` has passed. An eval is scored against the
+  head in force when the eval starts.
+- A new head may come into force on Mondays and Thursdays at 12:00 UTC, and is in the schedule
+  24 hours before: that day is yours to prepare a quantization of it.
+- A rotation crowns nobody and ends no reign. The king stays the model to beat, now measured
+  against the new head like its challenger.
+- The tokenizer, chat template and architecture are the same in every head; genesis's header
+  does not change.
+
+`common.teachers.resolve(chain_spec().teacher("affine_9b"))` gives the head in force, as the
+miner tools use it.
 
 ## What an fp8 submission must be (closed)
 
@@ -213,7 +259,7 @@ without a value is drawn by all.
 Each competition has its own mix (`src/eval_service/config.py`): `DRAW_SIZE` samples per eval,
 split over the domains by `DOMAIN_SHARES`, seeded by the block hash of your `r2ready` commitment.
 
-| Domain | `qwen38_27b` (800 samples) | `qwen35_9b` (1,760 samples) | `qwen4_35b` (800 samples) | Answer budget (tokens) |
+| Domain | `qwen38_27b` (800 samples) | `affine_9b` (1,760 samples) | `qwen4_35b` (800 samples) | Answer budget (tokens) |
 | --- | --- | --- | --- | --- |
 | function_calling | 17.5% (140) | 17.5% (308) | 17.5% (140) | 4,096 |
 | policy_tool_use | 27.5% (220) | 12.5% (220) | 25% (200) | 4,096 |
@@ -290,7 +336,7 @@ per teacher and domain (`EXPECTED_ANSWER_TOKENS`); a domain not measured yet, an
 the 35B teacher, books its whole budget from the start. The
 box holds one teacher at a time: when the next submission in the queue is of another family,
 the teacher's servers are stopped and that family's teacher is loaded before that eval starts. An
-eval of 800 samples takes about 45 minutes for the 27B; the 9B's 1,760 and the 35B's 800 are
+eval of 800 samples takes about 45 minutes for the 27B; the Affine 9B's 1,760 and the 35B's 800 are
 not timed on this dataset yet. The
 fork is built on the box (`scripts/build_llama.sh`) with CUDA 13.0 and GCC 13.3, its kernels for
 `sm_120a` only: a q2 model is read with the fork's PQ2_0 CUDA kernels as they compile for
@@ -317,7 +363,7 @@ logits processor that forces the teacher's tokens and hidden-state extraction at
 (BF16 weights, logits kept in float32) itself from your own tensors.
 
 You win if your KL is lower than the king's by at least your competition's `kl_margin` share of
-the king's KL, measured in the same eval: 1.5% for `qwen38_27b:q2`, 3% for `qwen35_9b:q2`, 6% for
+the king's KL, measured in the same eval: 1.5% for `qwen38_27b:q2`, 3% for `affine_9b:6gb`, 6% for
 `qwen4_35b:q2`. The
 margin is a share of the king's score, so the absolute bar shrinks as kings near the teacher. The
 margins are in `chain.toml`, the mixes in `src/eval_service/config.py`.
@@ -338,13 +384,15 @@ not assigned goes to uid 0: a competition no crowned king holds burns its third 
 paid), and so does a king's third after its five days. With all three thirds paid nothing burns:
 the shares go on chain normalized, and three equal shares are an equal third each.
 
-| | 27B king | 9B king | 35B king | uid 0 |
+| | 27B king | Affine 9B king | 35B king | uid 0 |
 | --- | --- | --- | --- | --- |
 | a fresh king in each competition | a third | a third | a third | 0% |
 | the 35B still on genesis | a third | a third | — | a third |
-| the 9B king crowned six days ago | a third | 0% | a third | a third |
+| the Affine 9B king crowned six days ago | a third | 0% | a third | a third |
 
-Only an open competition crowns and pays kings; a closed one's kings earn nothing.
+Only an open competition crowns and pays kings; a closed one's kings earn nothing. One exception:
+`affine_9b:6gb` replaced `qwen35_9b:q2`, and until it crowns its first king the last `9B-Q2`
+king keeps that third for what is left of its five days.
 
 A king whose uid is re-registered by another hotkey loses its share.
 
@@ -368,7 +416,7 @@ becomes public if it wins.
 
 1. `r2activate:v2:<family>:<quant>:<base64url pubkey>` — you declare the model family and
    quantization you upload: a pair listed in `chain.toml` `[quants]`, and only the open ones
-   (`qwen38_27b:q2`, `qwen35_9b:q2` and `qwen4_35b:q2` today) get credentials. The CLI takes `--family` and
+   (`qwen38_27b:q2`, `affine_9b:6gb` and `qwen4_35b:q2` today) get credentials. The CLI takes `--family` and
    `--quant`; with more than one competition open both are required. It generates a one-time Ed25519 key and commits its public half on chain. Your
    upload limit and the validation rules are those of the declared pair. The validator mints
    storage credentials scoped to your own folder, encrypts them to that key and publishes them in
@@ -381,7 +429,7 @@ becomes public if it wins.
    queues the submission for validation and evaluation.
 
 Budgets: `UPLOAD_WINDOW_S` (24 h) from activate to ready; an upload is at most the
-`upload_limit` of the pair you declared (8 GB for `qwen38_27b.q2`, 2.7 GB for `qwen35_9b.q2`,
+`upload_limit` of the pair you declared (10.1 GB for `qwen38_27b.q2`, 6.1 GB for `affine_9b.6gb`,
 20.1 GB for `qwen4_35b.q2`, 35 GB for `qwen38_27b.fp8`);
 going over it closes the upload and deletes it; bytes are kept `RETENTION_HOURS` (72) after they
 are no longer needed. Your status, including attempts left and the reason for any rejection, is
@@ -391,39 +439,42 @@ it for you.
 Local state lives in `./.ingot-miner/<hotkey>/`: `submission-key` must survive from
 activate to ready on the same machine; `upload-auth.json` is removed at ready.
 
-## A q2 king
+## A king
 
-A crowned q2 king is published as `Ingot-<N>-<size>-Q2`, `<size>` being `27B` or `9B`, with its
-file renamed `Ingot-<N>-<size>-PQ2_0.gguf`, beside it `Ingot-<N>-<size>-PTQ1_0.gguf`, the same
-weights repacked at 1.75 bits per weight (`scripts/pq2_to_ptq1.py` makes it from any q2 file),
-genesis's `LICENSE` and `NOTICE.txt`, and a card with its winning duel's scores (its KL and the
-KL of the king it beat, on the same samples) and how to run it:
-the fork at the commit Ingot scored it with (`llama-server -m Ingot-<N>-<size>-PQ2_0.gguf -ngl 99
--fa on --jinja`, or the PTQ1_0 file), and genesis's vision projector from
-`prism-ml/Ternary-Bonsai-2-<size>-gguf` (`--mmproj Ternary-Bonsai-2-<size>-mmproj-Q8_0.gguf`) for
-image input, which Ingot does not score. A 27B card also carries measured decode speeds.
+A crowned king is published as `Ingot-<N>-<king name>` (`Ingot-<N>-27B`,
+`Ingot-<N>-Affine-9B`, `Ingot-<N>-35B`): the miner's file, byte for byte, and a card with
+its winning duel's scores (its KL and the KL of the king it beat, on the same samples) and how to
+run it with the fork at the commit Ingot scored it with (`llama-server -m <file> -ngl 99 -fa on
+--jinja`).
 
-A 35B king (`Ingot-<N>-35B-Q2`) is the same but for four things: no PTQ1_0 file (its n-gram table
-is PT3_0, not ternary), genesis's `LICENSE` alone, the vision projector from
-`dendriteholdings/Ingot-genesis-35B-Q2` (`--mmproj Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf`, or the
-BF16 one), and `--spec-type ngram-mod` in its run command: n-gram speculation, which drafts
-tokens from text already in the conversation, needs no draft model and does not change the
-output.
+The file's name says what it is. A king that is ternary PQ2_0 in genesis's storage types is
+`Ingot-<N>-<king name>-PQ2_0.gguf`, and for the 27B it has `Ingot-<N>-27B-PTQ1_0.gguf` beside it, the
+same weights repacked at 1.75 bits per weight (`scripts/pq2_to_ptq1.py` makes it from any such
+file), and an MLX pack in its own repo. A king stored any other way is one file named for its
+repo, `Ingot-<N>-<king name>.gguf`, with no twin and no MLX pack.
+
+With a 27B king come genesis's `LICENSE` and `NOTICE.txt` and the vision projector from
+`prism-ml/Ternary-Bonsai-2-27B-gguf` (`--mmproj Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf`) for image
+input, which Ingot does not score; its card also carries measured decode speeds. With a 35B king
+come genesis's `LICENSE`, the vision projector from `dendriteholdings/Ingot-genesis-35B-Q2`
+(`--mmproj Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf`, or the BF16 one) and `--spec-type ngram-mod`
+in its run command: n-gram speculation, which drafts tokens from text already in the conversation,
+needs no draft model and does not change the output.
 
 ## The CLI
 
 ```
 uv sync && cp .env.example_miners .env         # INGOT_COLDKEY, INGOT_HOTKEY, netuid, network
 uv run ingot register                          # burned registration
-uv run ingot check-model --family qwen35_9b --quant q2 --path ./model.gguf
-uv run ingot submit-private --family qwen35_9b --quant q2 --path ./model.gguf  # activate → upload → ready
-uv run ingot activate --family qwen35_9b --quant q2      # the same, one step at a time
-uv run ingot upload-private --family qwen35_9b --quant q2 --path ./model.gguf
+uv run ingot check-model --family affine_9b --quant 6gb --path ./model.gguf
+uv run ingot submit-private --family affine_9b --quant 6gb --path ./model.gguf  # activate → upload → ready
+uv run ingot activate --family affine_9b --quant 6gb      # the same, one step at a time
+uv run ingot upload-private --family affine_9b --quant 6gb --path ./model.gguf
 uv run ingot ready --model-digest <hash>
 ```
 
 The wallet and network flags default to the matching `INGOT_*` value in `.env`; `--family` and
-`--quant` name your competition (`qwen38_27b`, `qwen35_9b` or `qwen4_35b`, `q2`). `--yes` skips the confirm
+`--quant` name your competition (`qwen38_27b:q2`, `affine_9b:6gb` or `qwen4_35b:q2`). `--yes` skips the confirm
 prompts. The mailbox URL, the chain generation and the open pairs come from `chain.toml`; nothing
 else needs configuring. To run a model as the eval does, build the fork pinned in `llama-prism`
 (`bash scripts/build_llama.sh`).

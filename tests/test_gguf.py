@@ -99,7 +99,7 @@ def _bad(tmp_path: Path, **kw) -> str | None:
         ({"kv": [_kv("k", 13, 1)]}, "unknown value type 13"),
         ({"kv": [_kv("general.alignment", U32, 24)]}, "power of two"),
         ({"tensors": [("a", F32, (4, 2), 0), ("a", F32, (4, 2), 32)]}, "duplicate tensor a"),
-        ({"tensors": [("a", 2, (32, 1), 0)]}, "ggml type 2 is not allowed"),
+        ({"tensors": [("a", 34, (256, 1), 0)]}, "ggml type 34 is not allowed"),
         ({"tensors": [("a", F32, (4, 2), 0), ("b", F32, (4, 2), 48)]}, "not a multiple"),
         ({"tensors": [("a", F32, (4, 2), 0), ("b", F32, (4, 2), 64)]}, "gap"),
         ({"tensors": [("a", F32, (16, 2), 0), ("b", F32, (4, 2), 64)]}, "overlaps"),

@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,6 +16,7 @@ from typing import Any
 from loguru import logger as log
 
 from common import cache, db, guard, models, states
+from common import teachers as teacher_schedule
 from common.config import ChainSpec, Settings, chain_spec, settings
 from common.loop import forever
 from eval_service import config, dataset, run, servers
@@ -46,6 +47,64 @@ class _Pending:
     row: db.Row
     drawn: list[Sample]
     prefetch: Any
+    # the teacher it was drawn for and answered by: the one in force when it was claimed
+    teacher: Teacher | None = None
+
+
+class Teachers(Mapping[str, Teacher]):
+    """family → the teacher an eval claimed now is scored against, its files on disk. A teacher
+    with a schedule (common.teachers) is looked up again once SCHEDULE_TTL_S has passed and a
+    new head fetched when its turn has come; a lookup that fails keeps the head it had."""
+
+    def __init__(
+        self,
+        spec: ChainSpec,
+        families: list[str],
+        *,
+        snapshot: Callable[[str, str], Path] = models.snapshot,
+        resolve: Callable[..., Any] = teacher_schedule.resolve,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._sources = {family: spec.teacher(family) for family in families}
+        self._snapshot, self._resolve, self._clock = snapshot, resolve, clock
+        self._held: dict[str, tuple[str, Teacher]] = {}
+        self._looked: dict[str, float] = {}
+        self._lock = threading.Lock()
+        for family in families:
+            self[family]
+
+    def __getitem__(self, family: str) -> Teacher:
+        source = self._sources[family]
+        with self._lock:
+            held = self._held.get(family)
+            fresh = self._clock() - self._looked.get(family, float("-inf")) < config.SCHEDULE_TTL_S
+            if held is not None and (source.schedule is None or fresh):
+                return held[1]
+            try:
+                pinned = self._resolve(source)
+            except Exception:
+                if held is None:
+                    raise
+                log.exception("reading the schedule of {} failed; keeping {}", family, held[0])
+                return held[1]
+            self._looked[family] = self._clock()
+            if held is None or held[0] != pinned.revision:
+                teacher_dir = self._snapshot(pinned.repo, pinned.revision)
+                # the draw sizes prompts with it
+                fits = run.fits(run.load_tokenizer(teacher_dir), family)
+                if held is not None:
+                    log.info("teacher of {}: {} → {}", family, held[1].uri, pinned.uri)
+                held = self._held[family] = (
+                    pinned.revision,
+                    Teacher(pinned.uri, teacher_dir, fits),
+                )
+            return held[1]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._sources)
+
+    def __len__(self) -> int:
+        return len(self._sources)
 
 
 # one eval at a time: the one claimed ahead waits here for run_once's next call
@@ -87,18 +146,19 @@ def run_once(
             return False
         started = time.monotonic()
         family = row["family"]
-        drawn = data.draw(_seed(row), data.mix(family), teachers[family].fits)
+        teacher = teachers[family]
+        drawn = data.draw(_seed(row), data.mix(family), teacher.fits)
         drew = f"drawn in {time.monotonic() - started:.0f}s"
     else:
         pending, _pending = _pending, None
         row, drawn = pending.row, pending.drawn
+        teacher = pending.teacher or teachers[row["family"]]
         # the eval before this one may have won: its coronation makes the king this one faces
         _wait_for_crowning(conn)
         if pending.prefetch is not None:
             prefetched = pending.prefetch.result()
         drew = f"drawn ahead, {sum(f.done() for f in prefetched.values())} answered ahead"
     family = row["family"]
-    teacher = teachers[family]
     margin = spec.kl_margin(family, row["quant"])
     king = db.current_king(conn, family, row["quant"])
     eval_id = db.one(
@@ -109,7 +169,7 @@ def run_once(
     )["id"]
     log.info("eval {} of {}: {} samples {}", eval_id, row["hotkey"], len(drawn), drew)
     # the next eval is claimed now: its teacher answers fill each server this eval leaves
-    _claim_ahead(worker, data, teachers, family, s, prefetcher, fetch)
+    _claim_ahead(worker, data, teachers, family, teacher.dir, s, prefetcher, fetch)
     try:
         started = time.monotonic()
         challenger_dir = fetch(row["model_uri"], s.model_cache_dir)
@@ -237,6 +297,7 @@ def _claim_ahead(
     data: Dataset,
     teachers: Mapping[str, Teacher],
     running_family: str,
+    running_dir: Path,
     s: Settings,
     prefetcher: Prefetcher,
     fetch: Fetch,
@@ -268,8 +329,8 @@ def _claim_ahead(
             family = row["family"]
             teacher = teachers[family]
             drawn = data.draw(_seed(row), data.mix(family), teacher.fits)
-            if family == running_family:
-                _pending = _Pending(row, drawn, prefetcher(teacher.dir, drawn, family))
+            if family == running_family and teacher.dir == running_dir:
+                _pending = _Pending(row, drawn, prefetcher(teacher.dir, drawn, family), teacher)
                 log.info(
                     "eval of {} claimed ahead: {} samples drawn, the teacher answers them as its"
                     " servers free up",
@@ -277,7 +338,7 @@ def _claim_ahead(
                     len(drawn),
                 )
             else:
-                _pending = _Pending(row, drawn, None)
+                _pending = _Pending(row, drawn, None, teacher)
                 log.info(
                     "eval of {} claimed ahead: {} samples drawn, its teacher {} loads when the"
                     " running eval is done",
@@ -349,13 +410,7 @@ def main() -> None:
     started = time.monotonic()
     data = dataset.fetch(spec, s.dataset_path)  # the whole corpus into memory, once
     log.info("dataset {} read in {:.0f}s", data.sha256[:12], time.monotonic() - started)
-    teachers: dict[str, Teacher] = {}
-    for family in families:
-        teacher = spec.teacher(family)
-        teacher_dir = models.snapshot(teacher.repo, teacher.revision)
-        # the draw sizes prompts with it
-        fits = run.fits(run.load_tokenizer(teacher_dir), family)
-        teachers[family] = Teacher(teacher.uri, teacher_dir, fits)
+    teachers = Teachers(spec, families)
     # The teacher loads with the first eval, not now: the GPUs are this service's only while a
     # submission is in the pipeline, and a restart must not take them from a guest for nothing.
     worker = db.register_worker(link.conn(), "eval_service")

@@ -4,10 +4,14 @@
 # model_validation/families/<family> pins the architecture
 # The one quantization open to miners. Activations for any other get no credentials; its kings
 # keep their reign until newer kings push them out of the paid slots.
-open = ["qwen38_27b.q2", "qwen35_9b.q2", "qwen4_35b.q2"]
+open = ["qwen38_27b.q2", "affine_9b.6gb", "qwen4_35b.q2"]
 
 # One competition per quantization a miner may declare. upload_limit is the largest upload
 # (bytes, all files); a crowned king is Ingot-<roman numeral>-<king_name>, numbered per quant.
+# A king already published keeps the name it was published under (Ingot-L-27B-Q2).
+# A gguf quant with a memory_limit takes any storage type per tensor: the limit is the most
+# bytes the tensors may take in memory, its disk_tensors left out (read from the file row by
+# row, they keep genesis's type). One with a weight_limit keeps genesis's types and file size.
 [quants.qwen38_27b.fp8]
 format = "safetensors"
 genesis_repo = "dendriteholdings/Ingot-genesis-27B-FP8"
@@ -21,9 +25,9 @@ format = "gguf"
 genesis_repo = "dendriteholdings/Ingot-genesis-27B-Q2"
 genesis_revision = "88c0a49cdf41018703181cff534669e113323d67"
 genesis_file = "Ingot-genesis-27B-Q2.gguf"
-upload_limit = 8_000_000_000
-weight_limit = 7_206_168_928        # genesis file size
-king_name = "27B-Q2"
+upload_limit = 10_100_000_000
+memory_limit = 10_000_000_000       # genesis takes 7_195_047_936
+king_name = "27B"
 # a king's file in its mirror is named for its packing (Ingot-IV-27B-PQ2_0.gguf): Hugging Face's
 # quant list and llama.cpp tooling read the packing off the name
 king_packing = "PQ2_0"
@@ -46,7 +50,7 @@ genesis_repo = "dendriteholdings/Ingot-genesis-9B-Q2"
 genesis_revision = "d3e7f1e9d3bb23e8946cbacb723ae309326c6973"
 genesis_file = "Ingot-genesis-9B-Q2.gguf"
 upload_limit = 2_700_000_000
-weight_limit = 2_416_851_840
+memory_limit = 2_410_000_000        # genesis takes 2_405_812_224
 king_name = "9B-Q2"
 king_packing = "PQ2_0"
 dedup = "hash"
@@ -58,14 +62,33 @@ kl_margin = 0.03
 emission_share = 0.3333333333
 slots = 1
 
+# Affine's head (subnet 120), a further-trained Qwen3.5-9B, within 6 GB. It replaces
+# qwen35_9b.q2, whose king is paid until this pair crowns its first. Genesis is llama.cpp's
+# Q4_K_M of the first head the competition used; the teacher moves on (see [teachers.affine_9b]).
+[quants.affine_9b.6gb]
+format = "gguf"
+genesis_repo = "dendriteholdings/Ingot-genesis-Affine-9B-6GB"
+genesis_revision = "b0a13a967be76f28d5279a755ced753ddb7bf751"
+genesis_file = "Ingot-genesis-Affine-9B-6GB.gguf"
+upload_limit = 6_100_000_000
+memory_limit = 6_000_000_000        # genesis takes 5_618_141_184
+king_name = "Affine-9B"
+dedup = "hash"
+kl_margin = 0.03
+emission_share = 0.3333333333
+slots = 1
+succeeds = "qwen35_9b.q2"
+
 [quants.qwen4_35b.q2]
 format = "gguf"
 genesis_repo = "dendriteholdings/Ingot-genesis-35B-Q2"
 genesis_revision = "a07ee8476d10a82f390a2714537cb53fa9f01c37"
 genesis_file = "Ingot-genesis-35B-Q2.gguf"
 upload_limit = 20_100_000_000
-weight_limit = 18_062_764_608
-king_name = "35B-Q2"
+memory_limit = 12_000_000_000       # genesis takes 10_051_539_456
+# the n-gram table, 8_000_179_200 bytes
+disk_tensors = ["per_layer_token_embd.weight"]
+king_name = "35B"
 king_packing = "PQ2_0"
 dedup = "hash"
 publish_files = ["LICENSE"]
@@ -86,6 +109,15 @@ revision = "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
 [teachers.qwen4_35b]
 repo = "Qwen/Qwen4-35B-A3B"
 revision = "c06f0c19d9411aba77f8d5948f69ae825c7161cb"
+
+# Affine's head (Bittensor subnet 120), mirrored by the teacher mirror (src/teacher_mirror): every head the
+# competition has used is a commit of this repo, and its schedule file says which one is in
+# force (common.teachers). A new head comes into force on Mondays and Thursdays at 12:00 UTC
+# and is published a day ahead.
+[teachers.affine_9b]
+repo = "dendriteholdings/Affine-9B-head"
+revision = "main"
+schedule = "schedule.json"
 
 [dataset]
 # Hugging Face Parquet dataset and split. Empty repo = the local JSONL at INGOT_DATASET_PATH.

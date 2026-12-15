@@ -1,7 +1,7 @@
 // The validator's feed as the site reads it: /api/state.json, /api/benchmarks.json, /api/noise.json.
 
-// a round's key in content/model.json: a model family and a quantization (q2 is the 27B ternary round)
-export type Quant = "q2" | "q2_9b" | "q2_35b" | "fp8";
+// a round's key in content/model.json: a model family and a quantization (q2 is the 27B round)
+export type Quant = "q2" | "q2_9b" | "affine_6gb" | "q2_35b" | "fp8";
 
 export interface King {
   id: number;
@@ -9,6 +9,8 @@ export interface King {
   hotkey: string | null;
   uid: number | null;
   hf_repo: string;
+  // the file to download and run; absent for kings mirrored before the feed carried it
+  hf_file?: string | null;
   crowned_at: string;
   family: string;
   // the quantization as chain.toml names it (q2, fp8); with the family it makes the round, see roundOf

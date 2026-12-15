@@ -6,7 +6,7 @@
     "primary": "How to participate",
     "primaryHref": "/dashboard#method",
     "secondary": "Get the model",
-    "lede": "Qwen models in ternary, kept close to their originals by an open competition."
+    "lede": "Open models shrunk to fit your device, kept close to their originals by an open competition."
   },
   "heroRounds": {},
   "ingot": {
@@ -171,7 +171,7 @@
     "ctaHref": "mailto:ingot@dendrite.holdings",
     "fig": {
       "before": "BF16 · 16 bits per weight",
-      "after": "Ternary · −1, 0 or +1 per weight",
+      "after": "Quantized · here −1, 0 or +1 per weight",
       "legend": ["+1", "0", "−1", "block scale"],
       "aria": "Weights at full precision snap, one by one, to −1, 0 or +1 with one shared scale per block, and the file shrinks from {from} GB to {to} GB."
     }

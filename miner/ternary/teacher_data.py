@@ -16,6 +16,7 @@ from pathlib import Path
 
 from common import models
 from common.config import chain_spec
+from common.teachers import resolve
 from eval_service import dataset, run, servers
 
 
@@ -40,7 +41,7 @@ def main() -> None:
     p.add_argument("--out", type=Path, help="the answers, as JSONL of token ids")
     a = p.parse_args()
     spec = chain_spec()
-    source = spec.teacher(a.family)
+    source = resolve(spec.teacher(a.family))
     teacher = models.snapshot(source.repo, source.revision)
     tok = run.load_tokenizer(teacher)
     samples, seen = [], set()

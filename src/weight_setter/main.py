@@ -40,7 +40,7 @@ def run_once(
             r["uid"],
             r["hotkey"],
             r["crowned_at"],
-            spec.pair(r["family"], r["quant"]).slot_share,
+            spec.paid_share(r["family"], r["quant"]),
         )
         for r in rows
     ]

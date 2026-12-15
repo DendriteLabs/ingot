@@ -181,21 +181,49 @@ def _mirrored(model_dir: Path, repo_id: str, pair: Quant) -> dict[str, Path]:
         name = path.relative_to(model_dir).as_posix()
         if path.is_file() and not any(fnmatch(name, p) for p in _UPLOAD_IGNORE):
             if pair.format == "gguf" and name.endswith(".gguf"):
-                name = gguf_name(repo_id.rsplit("/", 1)[-1], pair.king_packing)
+                name = gguf_name(repo_id.rsplit("/", 1)[-1], packing_of(path, pair))
             files[name] = path
     return files
 
 
+def packing_of(gguf: Path, pair: Quant) -> str | None:
+    """The packing a king's file is named for: the pair's (PQ2_0) when the file says it is
+    mostly that, else none. A king of a quant with a memory limit may be stored otherwise, and
+    a name that promised PQ2_0 would be read off it by Hugging Face and llama.cpp tooling."""
+    from common.gguf import GgufError, read_header
+    from common.gguf.ptq1 import is_pq2
+
+    if pair.king_packing is None:
+        return None
+    try:
+        return pair.king_packing if is_pq2(read_header(gguf)) else None
+    except (GgufError, OSError):
+        return pair.king_packing
+
+
+def _stem(repo_name: str) -> str:
+    """A king's name without the quant label older kings carry (Ingot-IV-27B-Q2 -> Ingot-IV-27B)."""
+    return re.sub(r"-Q\d+$", "", repo_name)
+
+
+def published_name(hf_repo: str | None, computed: str) -> str:
+    """A king's name: the one its mirror was published under (Ingot-L-27B-Q2, from when names
+    carried the quant), else `computed`, today's name for its place in the line."""
+    name = (hf_repo or "").rsplit("/", 1)[-1]
+    return name if re.fullmatch(r"Ingot-[IVXLCDM]+-.+", name) else computed
+
+
 def gguf_name(repo_name: str, packing: str | None) -> str:
-    """A king's gguf in its mirror, named for its packing in place of the quant label
-    (Ingot-IV-27B-Q2 -> Ingot-IV-27B-PQ2_0.gguf); without one, for the repo."""
-    return f"{repo_name.rsplit('-', 1)[0]}-{packing}.gguf" if packing else f"{repo_name}.gguf"
+    """A king's gguf in its mirror, named for its packing (Ingot-LIII-27B ->
+    Ingot-LIII-27B-PQ2_0.gguf, and so Ingot-IV-27B-Q2 -> Ingot-IV-27B-PQ2_0.gguf); without one,
+    for the repo."""
+    return f"{_stem(repo_name)}-{packing}.gguf" if packing else f"{repo_name}.gguf"
 
 
 def mlx_repo_name(repo_name: str) -> str:
     """A king's MLX pack repo, named beside its gguf repo (Ingot-IV-27B-Q2 ->
-    Ingot-IV-27B-MLX-2bit)."""
-    return f"{repo_name.rsplit('-', 1)[0]}-MLX-2bit"
+    Ingot-IV-27B-MLX-2bit, Ingot-LIII-27B -> Ingot-LIII-27B-MLX-2bit)."""
+    return f"{_stem(repo_name)}-MLX-2bit"
 
 
 def mirror_matches(model_dir: Path, repo_id: str, pair: Quant) -> bool:

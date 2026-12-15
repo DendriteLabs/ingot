@@ -218,13 +218,27 @@ def ordinal(conn: Conn, king_id: int) -> int:
 
 
 def paid_kings(conn: Conn, spec: ChainSpec) -> list[Row]:
+    """The kings in the paid slots, newest first: of every open pair its newest `slots` kings.
+    An open pair that has crowned nobody yet leaves its slots to the kings of the closed pair
+    it succeeds (Quant.succeeds), who are paid as before until its first coronation."""
+    before = {q.succeeds: q for q in spec.open_quants if q.succeeds is not None}
+    names = spec.open_names + [f"{family}.{quant}" for family, quant in before]
     rows = conn.execute(
         "SELECT *, row_number() OVER (PARTITION BY family, quant ORDER BY id DESC) AS slot"
         " FROM kings WHERE submission_id IS NOT NULL"
         " AND family || '.' || quant = ANY(%s::text[]) ORDER BY id DESC",
-        (spec.open_names,),
+        (names,),
     ).fetchall()
-    return [r for r in rows if r["slot"] <= spec.pair(r["family"], r["quant"]).slots]
+    crowned = {(r["family"], r["quant"]) for r in rows}
+    out = []
+    for r in rows:
+        pair = (r["family"], r["quant"])
+        after = before.get(pair)
+        if after is not None and (after.family, after.name) in crowned:
+            continue
+        if r["slot"] <= (after or spec.pair(*pair)).slots:
+            out.append(r)
+    return out
 
 
 # the queued states of the stages a closed pair may not go through, and their running states,

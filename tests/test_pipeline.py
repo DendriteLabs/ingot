@@ -7,6 +7,7 @@ import json
 import zlib
 from collections.abc import Sequence
 from concurrent.futures import Future
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -433,7 +434,8 @@ def test_the_next_eval_is_claimed_and_answered_ahead(conn, s, spec):
     new_king = db.one(conn, "SELECT id FROM kings ORDER BY id DESC LIMIT 1")["id"]
     faced = db.one(conn, "SELECT king_id FROM evals WHERE submission_id = %s", (second,))
     assert faced["king_id"] == new_king
-    assert seen[0] == {} and seen[1] == {i: ([1, 2], "f") for i in range(4)}
+    answered = {i: f.result() for i, f in seen[1].items()}
+    assert seen[0] == {} and answered == {i: ([1, 2], "f") for i in range(4)}
 
 
 def test_one_eval_at_a_time(conn, s):
@@ -946,10 +948,10 @@ def test_the_first_q2_king_is_ingot_i_even_after_fp8_kings(conn, s, spec):
     assert [(k["hf_repo"], k["quant"]) for k in kings] == [
         ("org/genesis", "fp8"),
         ("ingot-test/Ingot-I-27B-FP8", "fp8"),
-        ("ingot-test/Ingot-I-27B-Q2", "q2"),
+        ("ingot-test/Ingot-I-27B", "q2"),
     ]
     names = [k["name"] for k in dashboard_state.build(conn, s=s, spec=spec)["kings"]]
-    assert names == ["GENESIS", "Ingot-I-27B-FP8", "Ingot-I-27B-Q2"]
+    assert names == ["GENESIS", "Ingot-I-27B-FP8", "Ingot-I-27B"]
 
 
 def test_a_challenger_duels_the_king_of_its_own_quant(conn, s):
@@ -969,6 +971,12 @@ def test_a_challenger_duels_the_king_of_its_own_quant(conn, s):
 
 def test_a_mixed_queue_runs_in_order_each_with_its_own_teacher_and_margin(conn, s, spec):
     pairs = [("qwen38_27b", "q2"), ("qwen35_9b", "q2"), ("qwen38_27b", "q2")]
+    small = ("qwen35_9b", "q2")
+    spec = replace(
+        spec,
+        open_pairs=(("qwen38_27b", "q2"), small),
+        quants={**spec.quants, small: replace(spec.pair(*small), kl_margin=0.04)},
+    )
     teachers = {
         "qwen38_27b": eval_service.Teacher("org/t27@main", Path("/t27")),
         "qwen35_9b": eval_service.Teacher("org/t9@main", Path("/t9")),
@@ -1064,3 +1072,40 @@ def test_the_newest_king_of_each_competition_earns_a_third(conn, s, spec):
     assert chain.calls == [([3, 5, 6], [third, third, third])], "nothing burns"
     paid = [(r["family"], r["uid"]) for r in db.paid_kings(conn, spec)]
     assert sorted(paid) == [("qwen35_9b", 5), ("qwen38_27b", 3), ("qwen4_35b", 6)]
+
+
+def test_a_closed_pairs_king_is_paid_until_its_successor_crowns(conn, s, spec):
+    """qwen4_35b.q2 stands in for a new competition here; qwen35_9b.q2 is the pair it replaces."""
+    old, new = ("qwen35_9b", "q2"), ("qwen4_35b", "q2")
+    replaced = replace(
+        spec,
+        open_pairs=tuple(p for p in spec.open_pairs if p != old),
+        quants={**spec.quants, new: replace(spec.pair(*new), succeeds=old)},
+    )
+
+    def crown(family: str, uid: int) -> None:
+        sid = submit(conn, hotkey=f"hk-{uid}", uid=uid)
+        conn.execute(
+            "UPDATE submissions SET family = %s, quant = 'q2' WHERE id = %s", (family, sid)
+        )
+        conn.execute(
+            "INSERT INTO kings (submission_id, hotkey, uid, model_uri, family, quant)"
+            " VALUES (%s, %s, %s, 'm', %s, 'q2')",
+            (sid, f"hk-{uid}", uid, family),
+        )
+
+    for family in ("qwen38_27b", "qwen35_9b", "qwen4_35b"):
+        conn.execute(
+            "INSERT INTO kings (model_uri, family, quant) VALUES ('g', %s, 'q2')", (family,)
+        )
+    crown("qwen38_27b", 1)
+    crown("qwen35_9b", 2)
+    crown("qwen35_9b", 3)
+    paid = lambda: sorted((r["family"], r["uid"]) for r in db.paid_kings(conn, replaced))  # noqa: E731
+    assert paid() == [("qwen35_9b", 3), ("qwen38_27b", 1)], "the old pair's newest king stays paid"
+    third = 0.3333333333
+    chain = FakeChain(block=1000, hotkeys={1: "hk-1", 3: "hk-3"})
+    assert weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=replaced)
+    assert chain.calls == [([0, 1, 3], [pytest.approx(third, abs=1e-9)] * 3)]
+    crown("qwen4_35b", 4)
+    assert paid() == [("qwen38_27b", 1), ("qwen4_35b", 4)], "its first king takes the slot"

@@ -16,6 +16,7 @@ import torch
 
 from common.gguf import read_header
 from common.gguf.dequant import tensor
+from common.teachers import resolve
 from miner.ternary.model import GROUP, fwht, read_pq2, signs_for, tiled_to_grouped
 
 PAIRS = {  # gguf tensor -> HF parameter
@@ -51,7 +52,7 @@ def teacher_snapshot(family: str) -> Path:
     from common import models
     from common.config import chain_spec
 
-    teacher = chain_spec().teacher(family)
+    teacher = resolve(chain_spec().teacher(family))
     return models.snapshot(teacher.repo, teacher.revision)
 
 

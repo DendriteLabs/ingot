@@ -33,6 +33,7 @@ from torch.distributed.fsdp import MixedPrecisionPolicy, fully_shard
 from torch.utils.checkpoint import checkpoint
 
 from common.gguf import read_header
+from common.teachers import resolve
 from miner.ternary.model import (
     PrismLinear,
     linear_map,
@@ -184,7 +185,7 @@ def main() -> None:
 
     teacher_dir = a.teacher_dir
     if teacher_dir is None:
-        source = chain_spec().teacher(a.family)
+        source = resolve(chain_spec().teacher(a.family))
         teacher_dir = models.snapshot(source.repo, source.revision)
     from transformers import Qwen3_5ForCausalLM
 

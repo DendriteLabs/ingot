@@ -11,6 +11,7 @@ import argparse
 
 from common import models
 from common.config import ChainSpec, Quant, Settings, chain_spec, settings
+from common.teachers import resolve
 from model_dedup.bank import BANK, GENESIS, Bank
 from model_dedup.files import file_fingerprint
 
@@ -37,7 +38,7 @@ def seed(s: Settings, spec: ChainSpec, quant: Quant) -> None:
     else:
         from model_dedup.fingerprint import fingerprint_dir, load_secret  # torch
 
-        teacher = spec.teacher(quant.family)
+        teacher = resolve(spec.teacher(quant.family))
         teacher_dir = models.snapshot(teacher.repo, teacher.revision)
         fp = fingerprint_dir(
             model_dir, teacher_dir=teacher_dir, secret=load_secret(s), device=s.dedup_device

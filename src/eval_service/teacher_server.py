@@ -22,6 +22,7 @@ from loguru import logger as log
 
 from common import db, models
 from common.config import chain_spec, settings
+from common.teachers import resolve
 from eval_service import config, run, servers
 
 
@@ -190,7 +191,7 @@ def main() -> None:
             f"INGOT_TEACHER_FAMILY must be one of {', '.join(spec.teachers)}:"
             " the family whose teacher this box serves"
         )
-    teacher = spec.teacher(s.teacher_family)
+    teacher = resolve(spec.teacher(s.teacher_family))
     # registered before the servers load, as every service is: a start takes minutes
     worker = db.register_worker(link.conn(), "teacher_server")
     threading.Thread(target=_heartbeat, args=(link, worker), daemon=True).start()

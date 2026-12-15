@@ -26,6 +26,7 @@ import torch
 
 from common.gguf import TYPES, read_header
 from common.gguf.types import BF16, F32, PQ2_0
+from common.teachers import resolve
 from miner.ternary.model import (
     GROUP,
     PrismLinear,
@@ -147,7 +148,7 @@ def teacher_snapshot(family: str) -> Path:
     from common import models
     from common.config import chain_spec
 
-    teacher = chain_spec().teacher(family)
+    teacher = resolve(chain_spec().teacher(family))
     return models.snapshot(teacher.repo, teacher.revision)
 
 

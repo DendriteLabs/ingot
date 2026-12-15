@@ -16,6 +16,7 @@ from loguru import logger as log
 from common import cache, db, guard, models, states
 from common.config import ChainSpec, Quant, Settings, chain_spec, settings
 from common.loop import forever
+from common.teachers import resolve
 from model_dedup import config, files
 from model_dedup.bank import AUDIT, BANK, Bank
 from model_dedup.files import file_fingerprint, identical
@@ -181,7 +182,7 @@ def _deduper(s: Settings, spec: ChainSpec, pair: Quant) -> Deduper:
 
         secret = load_secret(s)
         scope = (VERSION, key_id(secret))
-        teacher = spec.teacher(pair.family)
+        teacher = resolve(spec.teacher(pair.family))
         teacher_dir = models.snapshot(teacher.repo, teacher.revision)
         fingerprint = partial(
             fingerprint_dir, teacher_dir=teacher_dir, secret=secret, device=s.dedup_device

@@ -20,8 +20,9 @@ export function RunIt({ round }: { round: Quant }) {
   const spec = model.rounds[round] as RoundSpec;
   const genesis = competitionOf(feed, round)?.genesis;
   const repo = king ? king.hf_repo : genesis;
+  // a king says which file to run; one mirrored before the feed carried that goes by its round's packing
   const file = king
-    ? `${king.name.replace(/-Q\d+$/, "")}${spec.packing ? `-${spec.packing}.gguf` : model.fileSuffix}`
+    ? (king.hf_file ?? `${king.name.replace(/-Q\d+$/, "")}${spec.packing ? `-${spec.packing}.gguf` : model.fileSuffix}`)
     : (spec.genesisFile ?? (genesis ? `${genesis.split("/").pop()}.gguf` : null));
   if (!repo || !file) return null;
   const flags = ["-ngl 99 -fa on --jinja", spec.serveFlags ?? ""].join(" ").trim();

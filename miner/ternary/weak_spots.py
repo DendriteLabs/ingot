@@ -16,6 +16,8 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
+from common.teachers import resolve
+
 SITE = "https://theingot.ai"
 
 
@@ -123,7 +125,7 @@ def rebuild(ids: list[str], seen: dict, out: Path, family: str) -> None:
     from eval_service import dataset, run
 
     spec = chain_spec()
-    teacher = spec.teacher(family)
+    teacher = resolve(spec.teacher(family))
     tok = AutoTokenizer.from_pretrained(teacher.repo, revision=teacher.revision)
     index = dataset.fetch(spec, Path("eval.jsonl")).index
     if index is None:

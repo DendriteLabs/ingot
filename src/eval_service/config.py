@@ -30,44 +30,44 @@ DRAW_SIZE = {"qwen38_27b": 800, "qwen35_9b": 1760, "qwen4_35b": 800}
 DOMAIN_SHARES = {
     "qwen38_27b": {
         "function_calling": 17.5,
-        "policy_tool_use": 27.5,
+        "policy_tool_use": 17.5,
         "instruction_following": 5,
-        "long_context": 7.5,
+        "long_context": 5,
         "date_time": 2.5,
         "math": 2.5,
-        "knowledge": 5,
-        "science_hard": 7.5,
+        "knowledge": 2.5,
+        "science_hard": 10,
         "competitive_coding": 0,
         "reasoning": 7.5,
-        "terminal": 12.5,
-        "swe": 5,
+        "terminal": 20,
+        "swe": 10,
     },
     "qwen35_9b": {
-        "function_calling": 17.5,
-        "policy_tool_use": 12.5,
+        "function_calling": 12.5,
+        "policy_tool_use": 10,
         "instruction_following": 10,
         "long_context": 10,
-        "date_time": 5,
+        "date_time": 10,
         "math": 8.75,
         "knowledge": 8.75,
-        "science_hard": 5,
+        "science_hard": 10,
         "competitive_coding": 2.5,
         "reasoning": 7.5,
-        "terminal": 7.5,
+        "terminal": 5,
         "swe": 5,
     },
     "qwen4_35b": {
-        "function_calling": 17.5,
-        "policy_tool_use": 25,
-        "instruction_following": 10,
-        "long_context": 10,
+        "function_calling": 15,
+        "policy_tool_use": 17.5,
+        "instruction_following": 7.5,
+        "long_context": 15,
         "date_time": 2.5,
         "math": 2.5,
-        "knowledge": 5,
-        "science_hard": 5,
+        "knowledge": 2.5,
+        "science_hard": 15,
         "competitive_coding": 0,
-        "reasoning": 7.5,
-        "terminal": 10,
+        "reasoning": 10,
+        "terminal": 7.5,
         "swe": 5,
     },
 }
@@ -216,6 +216,8 @@ DRAW_THREADS = 32
 # servers leave room for it (an lm_head copy and a few GiB of work space). The teacher's share
 # leaves room for vLLM's start-up peak above it and the eval service's own CUDA context on GPU 0.
 MEMORY_SHARE = {"teacher": 0.92, "king": 0.65, "challenger": 0.65}
+# How long a scheduled teacher's head is taken as read before its schedule is fetched again.
+SCHEDULE_TTL_S = 600.0
 # Of a server's KV cache that admitted requests may book, and the share its live usage (vLLM's
 # kv_cache_usage_perc, polled every KV_USAGE_POLL_S) may reach before the next request waits:
 # answers run past their booking, and a cache that fills preempts, which ends the eval (run.py).
@@ -314,3 +316,12 @@ SHM_SHARE = 0.9
 TEACHER_HEARTBEAT_S = 30
 # how often a running eval logs its per-stage timings (eval_service.timing)
 TIMING_REPORT_S = 60.0
+
+# A family whose teacher is a further-trained model of another family's architecture is drawn,
+# sized and served like that family.
+LLAMA_PER_GPU_BY_FAMILY["affine_9b"] = LLAMA_PER_GPU_BY_FAMILY["qwen35_9b"]
+DRAW_SIZE["affine_9b"] = DRAW_SIZE["qwen35_9b"]
+DOMAIN_SHARES["affine_9b"] = DOMAIN_SHARES["qwen35_9b"]
+LINE["affine_9b"] = LINE["qwen35_9b"]
+STRATUM_WEIGHTS["affine_9b"] = STRATUM_WEIGHTS["qwen35_9b"]
+EXPECTED_ANSWER_TOKENS["affine_9b"] = EXPECTED_ANSWER_TOKENS["qwen35_9b"]

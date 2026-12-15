@@ -10,11 +10,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from common.gguf import read_header
+from common.gguf import dequant, read_header
 from common.gguf.dequant import hadamard, rotation, tensor
 from common.gguf.reader import ARRAY, BOOL, I32, STRING, U32
 from common.gguf.reader import F32 as KV_F32
-from common.gguf.types import BF16, F32, PQ2_0, PT3_0, Q8_0, TYPES
+from common.gguf.types import BF16, F32, PQ2_0, PT3_0, Q8_0, STOCK, TYPES
 from tests.test_gguf import _str
 
 ALIGN = 32
@@ -77,8 +77,24 @@ def test_every_accepted_type_dequantizes_exactly(tmp_path):
     np.testing.assert_array_equal(tensor(path, g, "q"), q8.astype(np.float32) * 0.25)
     np.testing.assert_array_equal(tensor(path, g, "f"), wide)
     np.testing.assert_array_equal(tensor(path, g, "b"), bf16)
-    accepted = {F32, 1, BF16, Q8_0, PQ2_0}
+    accepted = {F32, 1, BF16, Q8_0, PQ2_0, *STOCK}
     assert set(TYPES) - {PT3_0} == accepted, "a new type that is read needs its dequantizer"
+
+
+def test_a_llama_block_type_dequantizes_as_llama_does(tmp_path, monkeypatch):
+    # Q4_0 (ggml-quants.c dequantize_row_q4_0): fp16 d, then 16 bytes; value j is the low nibble
+    # of byte j, value j + 16 the high one, each (nibble - 8) * d
+    rng = np.random.default_rng(1)
+    nibbles = rng.integers(0, 16, (2, 32))
+    rows = b""
+    for row in nibbles:
+        qs = bytes(int(row[j]) | int(row[j + 16]) << 4 for j in range(16))
+        rows += np.float16(0.5).tobytes() + qs
+    path = write(tmp_path / "s.gguf", [], [("s", 2, (32, 2), rows)])
+    np.testing.assert_array_equal(tensor(path, read_header(path), "s"), (nibbles - 8) * 0.5)
+    # the same values when the tensor is decoded in several passes
+    monkeypatch.setattr(dequant, "STOCK_PASS", 18)
+    np.testing.assert_array_equal(tensor(path, read_header(path), "s"), (nibbles - 8) * 0.5)
 
 
 def test_hadamard_is_the_normalized_sylvester_matrix():

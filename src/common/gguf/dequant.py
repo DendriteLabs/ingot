@@ -12,9 +12,11 @@ from pathlib import Path
 import numpy as np
 
 from common.gguf.reader import Gguf
-from common.gguf.types import BF16, F16, F32, PQ2_0, Q8_0, TYPES
+from common.gguf.types import BF16, F16, F32, PQ2_0, Q8_0, STOCK, TYPES
 
 ROTATION_PREFIX = "prism.hadamard."
+# bytes of a llama.cpp block type decoded in one pass
+STOCK_PASS = 32 << 20
 
 
 def tensor(path: Path, g: Gguf, name: str) -> np.ndarray:
@@ -39,9 +41,29 @@ def tensor(path: Path, g: Gguf, name: str) -> np.ndarray:
         blocks = raw.reshape(-1, 34)
         d = blocks[:, :2].copy().view("<f2").astype(np.float32)
         out = ((pq2_codes(blocks).astype(np.float32) - 1.0) * d).reshape(-1)
+    elif t.ggml_type in STOCK:
+        # in passes: gguf-py's decoders work in arrays several times the size of their output,
+        # and an output head is a billion values
+        out = np.empty(n, np.float32)
+        step = STOCK_PASS // kind.block_bytes * kind.block_bytes
+        for at in range(0, size, step):
+            lo = at // kind.block_bytes * kind.block_elems
+            part = stock(np.asarray(raw[at : at + step]), t.ggml_type)
+            out[lo : lo + len(part)] = part
     else:
         raise ValueError(f"{name}: no dequantizer for {kind.name}")
     return out.reshape(tuple(reversed(t.shape))) if len(t.shape) > 1 else out
+
+
+def stock(raw: np.ndarray, ggml_type: int) -> np.ndarray:
+    """float32 values of whole blocks of a llama.cpp block type (STOCK), as gguf-py's reference
+    dequantizers decode them. A NaN or infinite scale comes out as it is, without a warning."""
+    from gguf import GGMLQuantizationType
+    from gguf.quants import dequantize
+
+    with np.errstate(all="ignore"):
+        out = dequantize(raw, GGMLQuantizationType(ggml_type))
+    return np.asarray(out, np.float32).reshape(-1)
 
 
 def pq2_codes(blocks: np.ndarray) -> np.ndarray:

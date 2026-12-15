@@ -79,7 +79,7 @@ def test_state_after_a_coronation(conn, s, spec):
     assert competitions["qwen38_27b.fp8"]["king"] == king
     assert (competitions["qwen38_27b.fp8"]["margin"], competitions["qwen35_9b.q2"]["margin"]) == (
         0.05,
-        0.04,
+        0.03,
     )
     assert doc["stats"] == {"evaluated": 2, "crowned": 1, "queued": 0}
     assert [(e["hotkey"], e["won"], e["king"], e["score_challenger"]) for e in doc["history"]] == [

@@ -19,6 +19,7 @@ import torch
 
 from common import models
 from common.config import chain_spec
+from common.teachers import resolve
 from eval_service import metrics, run, servers
 from miner.ternary.model import layer_device_map, load_model
 
@@ -45,7 +46,7 @@ def main() -> None:
     )
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
-    source = chain_spec().teacher(a.family)
+    source = resolve(chain_spec().teacher(a.family))
     teacher = models.snapshot(source.repo, source.revision)
     layers = servers.final_layers(teacher)
     if a.layers:

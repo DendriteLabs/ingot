@@ -48,12 +48,12 @@ export function BenchFigure({
     king: { label: picked ? `King ${numeral(picked)}` : "King", repo: pickedRepo },
   };
   // the cards name the models under their bars, so they need no key: each by the name on its Hugging Face page
-  // (Qwen3.8-27B, Bonsai 2, Ingot-XLIX) with its precision under it, the ternary quant by its name
+  // (Qwen3.8-27B, Bonsai 2, Ingot-XLIX) with its precision under it, the quant by its name
   const size = /(\d+B)/.exec(r.teacher)?.[1] ?? "";
   const original = r.teacher.split("/").pop()?.split(`-${size}`)[0];
   const precision = (name: string) => {
     const tag = name.split(`${size}-`)[1] ?? "Q2";
-    return tag === "Q2" ? "Ternary" : tag;
+    return tag === "Q2" ? "Quantized" : tag;
   };
   const barModels = {
     teacher: { label: original ?? "Original", tail: original ? `-${size}` : undefined, sub: "BF16", repo: r.teacher },

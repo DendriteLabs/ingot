@@ -67,7 +67,7 @@ def run_once(
             repo_id = f"{s.king_hf_namespace}/{title}"
             model = fetch(row["model_uri"], s.model_cache_dir)
             with tempfile.TemporaryDirectory(dir=s.model_cache_dir) as tmp:
-                extra = repacked(model, Path(tmp), title)
+                extra = repacked(model, Path(tmp), title, pair)
                 steps = lineage(conn, king["id"], pair)
                 text = card(
                     row,
@@ -77,9 +77,13 @@ def run_once(
                     extra,
                     base_model=spec.teacher(pair.family).repo,
                     codes=ternary_changes(model, pair),
+                    gguf=(own := _file_name(model, title, pair)),
                 )
                 publish(model, repo_id, text, pair, extra)
-            conn.execute("UPDATE kings SET hf_repo = %s WHERE id = %s", (repo_id, king["id"]))
+            conn.execute(
+                "UPDATE kings SET hf_repo = %s, hf_file = %s WHERE id = %s",
+                (repo_id, next(iter(extra), own), king["id"]),
+            )
         elif not king["hf_repo"]:
             log.warning("INGOT_KING_HF_NAMESPACE is empty; {} is not mirrored", title)
     except Exception as exc:
@@ -126,15 +130,27 @@ def mlx_once(
     try:
         pair = spec.pair(king["family"], king["quant"])
         ordinal = db.ordinal(conn, king["id"])
-        title = reign.name(ordinal, pair.king_name)
+        # the name it was published under: older kings carry their quant label
+        title = models.published_name(king["hf_repo"], reign.name(ordinal, pair.king_name))
         repo_mlx = f"{s.king_hf_namespace}/{models.mlx_repo_name(title)}"
         try:
             model = fetch(king["model_uri"], s.model_cache_dir)
         except Exception:
             # the upload is gone (an expired private store); the mirror holds the same file
             log.exception("fetching {} failed; taking the gguf from {}", title, king["hf_repo"])
-            model = snapshot(king["hf_repo"], allow_patterns=f"*-{pair.king_packing}.gguf")
+            # the king's own file under either name it may have: not the PTQ1_0 twin
+            own = [f"*-{pair.king_packing}.gguf", f"{title}.gguf"]
+            model = snapshot(king["hf_repo"], allow_patterns=own)
         row = {"hotkey": king["hotkey"], "uid": king["uid"], "id": king["submission_id"]}
+        gguf = next(iter(sorted(model.rglob("*.gguf"))), None)
+        if gguf is not None and not ternary_as_genesis(gguf, pair):
+            # stored otherwise than genesis: the MLX template does not hold it. Not a failure.
+            conn.execute(
+                "UPDATE kings SET mlx_attempts = %s, mlx_error = %s WHERE id = %s",
+                (config.MAX_ATTEMPTS, "not ternary like genesis: no MLX pack", king["id"]),
+            )
+            log.info("{} is not ternary like genesis: no MLX pack", title)
+            return True
         with tempfile.TemporaryDirectory(dir=s.model_cache_dir) as tmp:
             pack = mlx_pack(model, Path(tmp), title, pair.family, snapshot=snapshot)
             if pack is None:
@@ -166,14 +182,43 @@ def mlx_once(
     return True
 
 
-def repacked(model_dir: Path, tmp: Path, title: str) -> dict[str, Path]:
-    """The king's 1.75 bpw PTQ1_0 file in tmp when its gguf is ternary PQ2_0, as every q2 king is:
-    Ingot-IV-27B-PTQ1_0.gguf beside Ingot-IV-27B-PQ2_0.gguf."""
+def _file_name(model_dir: Path, title: str, pair: Quant) -> str | None:
     gguf = next(iter(sorted(model_dir.rglob("*.gguf"))), None)
-    if gguf is None or not is_pq2(read_header(gguf)):
+    if gguf is None:
+        return None
+    return models.gguf_name(title, models.packing_of(gguf, pair))
+
+
+def ternary_as_genesis(gguf: Path, pair: Quant) -> bool:
+    """The king's file is a ternary PQ2_0 one with genesis's storage type in every tensor: what
+    the PTQ1_0 repack, the MLX pack and the count of changed codes are made for. A king of a
+    quant with a memory limit may store its weights otherwise."""
+    from model_validation.gguf_checks import genesis
+
+    g = read_header(gguf)
+    if not is_pq2(g):
+        return False
+    want = genesis(pair.family, pair.name)
+    if g.kv.keys() != want["kv"].keys():  # the rotation left out: not genesis's layout
+        return False
+    types = {n: v[0] for n, v in want["tensors"].items()}
+    return {n: t.ggml_type for n, t in g.tensors.items()} == types
+
+
+def repacked(model_dir: Path, tmp: Path, title: str, pair: Quant) -> dict[str, Path]:
+    """The king's 1.75 bpw PTQ1_0 file in tmp when its gguf is ternary PQ2_0 in genesis's
+    types: Ingot-IV-27B-PTQ1_0.gguf beside Ingot-IV-27B-PQ2_0.gguf. A king that uses PQ2_0's
+    fourth code is not ternary and has none."""
+    gguf = next(iter(sorted(model_dir.rglob("*.gguf"))), None)
+    if gguf is None or not ternary_as_genesis(gguf, pair):
         return {}
     name = models.gguf_name(title, "PTQ1_0")
-    weights = repack(gguf, tmp / name)
+    try:
+        weights = repack(gguf, tmp / name)
+    except ValueError as exc:
+        log.info("{} has no PTQ1_0 twin: {}", gguf.name, exc)
+        (tmp / name).unlink(missing_ok=True)
+        return {}
     log.info("repacked {} as {} ({:,} weights)", gguf.name, name, weights)
     return {name: tmp / name}
 
@@ -187,7 +232,7 @@ def ternary_changes(model_dir: Path, pair: Quant) -> tuple[int, int] | None:
         return None
     gguf = next(iter(sorted(model_dir.rglob("*.gguf"))), None)
     try:
-        if gguf is None or not is_pq2(read_header(gguf)):
+        if gguf is None or not ternary_as_genesis(gguf, pair):
             return None
         genesis = models.hub_file(pair.genesis_repo, pair.genesis_file, pair.genesis_revision)
         changed, total = code_changes(gguf, genesis)
@@ -291,11 +336,13 @@ def card(
     base_model: str | None = None,
     mlx_repo: str | None = None,
     codes: tuple[int, int] | None = None,
+    gguf: str | None = None,
 ) -> str:
     """A king's card. base_model is the teacher's repo, the card's base unless genesis copies
     someone else's model (pair.upstream); codes is (changed, compared) against genesis's
-    ternary codes (ternary_changes)."""
-    gguf = models.gguf_name(title, pair.king_packing)
+    ternary codes (ternary_changes); gguf is the king's file name in its mirror when it is not
+    the pair's usual one (models.packing_of)."""
+    gguf = gguf or models.gguf_name(title, pair.king_packing)
     ptq1 = next(iter(extra or {}), None)
     text = _front_matter(pair, base_model) + (
         f"# {title}\n\n"
@@ -517,7 +564,7 @@ def _gguf_card(
     run = " ".join(["-ngl 99 -fa on --jinja", config.SERVE_FLAGS.get(pair.family, "")]).rstrip()
     text = (
         "\n## Running it\n\n"
-        f"`{gguf}` is a gguf with the layout, tokenizer and Hadamard rotation of "
+        f"`{gguf}` is a gguf with the layout and tokenizer of "
         f"[{pair.genesis_repo}]({hub}) (`{pair.genesis_file}`), {weights}. Stock "
         "llama.cpp does not run it; the Dendrite fork of PrismML's llama.cpp does, at the commit "
         "Ingot scored it with, "

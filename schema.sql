@@ -131,6 +131,9 @@ UPDATE kings SET family = 'qwen38_27b', quant = 'fp8' WHERE quant IS NULL;
 ALTER TABLE kings ADD COLUMN IF NOT EXISTS hf_repo_mlx TEXT;
 ALTER TABLE kings ADD COLUMN IF NOT EXISTS mlx_attempts INT NOT NULL DEFAULT 0;
 ALTER TABLE kings ADD COLUMN IF NOT EXISTS mlx_error TEXT;
+-- the file of a mirrored gguf king to download and run (its smallest lossless packing);
+-- NULL for kings mirrored before the column: those go by their competition's packing
+ALTER TABLE kings ADD COLUMN IF NOT EXISTS hf_file TEXT;
 
 CREATE TABLE IF NOT EXISTS evals (
     id BIGSERIAL PRIMARY KEY,

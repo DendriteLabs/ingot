@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from common import db, reign, states
+from common import db, models, reign, states
 from common.config import ChainSpec, Settings
 from dashboard import config
 from model_validation import config as validation_config
@@ -78,7 +78,7 @@ def build(
 def _kings(conn: db.Conn, spec: ChainSpec, rescore: Rescore | None = None) -> list[dict[str, Any]]:
     rows = conn.execute(
         f"""
-        SELECT k.id, k.submission_id, k.hotkey, k.uid, k.hf_repo, k.crowned_at,
+        SELECT k.id, k.submission_id, k.hotkey, k.uid, k.hf_repo, k.hf_file, k.crowned_at,
                k.family, k.quant, s.hotkey AS eval_hotkey,
                CASE WHEN k.submission_id IS NOT NULL THEN {db.ORDINAL} END AS ordinal,
                k.id < (SELECT max(g.id) FROM kings g WHERE g.submission_id IS NULL
@@ -102,9 +102,13 @@ def _kings(conn: db.Conn, spec: ChainSpec, rescore: Rescore | None = None) -> li
         _rescored(
             {
                 **{k: v for k, v in row.items() if k != "eval_hotkey"},
-                "name": reign.name(
-                    row["ordinal"],
-                    spec.king_name(row["family"], row["quant"]) if row["ordinal"] else "",
+                # a mirrored king goes by the name it was published under
+                "name": models.published_name(
+                    row["hf_repo"] if row["ordinal"] else None,
+                    reign.name(
+                        row["ordinal"],
+                        spec.king_name(row["family"], row["quant"]) if row["ordinal"] else "",
+                    ),
                 ),
             },
             rescore,
@@ -256,7 +260,7 @@ def _reign(
             k["uid"],
             k["hotkey"],
             k["crowned_at"],
-            spec.pair(k["family"], k["quant"]).slot_share,
+            spec.paid_share(k["family"], k["quant"]),
         )
         for k in reigning
     ]
