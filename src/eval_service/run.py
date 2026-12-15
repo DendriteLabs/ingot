@@ -88,6 +88,67 @@ Result = tuple[dict[str, "Sums"], dict[str, Any]]
 Prefetched = dict[int, Future[tuple[list[int], str]]]
 
 
+class Budget:
+    """An eval's time limit, counted from `began` (time.monotonic()). Told when its scoring
+    started and how many samples are done, `check` returns, once each, the alert that the eval is
+    projected to run past the limit and the one that it has; `watch` raises them as they come."""
+
+    def __init__(
+        self, samples: Sequence[Sample], began: float, limit_s: float = config.EVAL_BUDGET_S
+    ) -> None:
+        self.samples, self.began, self.limit_s = samples, began, limit_s
+        self.scoring: float | None = None
+        self.done = 0
+        self.alerted: set[str] = set()
+
+    def projected(self, now: float) -> float | None:
+        if self.scoring is None:
+            return None
+        return projected_s(self.samples, self.done, self.scoring - self.began, now - self.scoring)
+
+    def check(self, now: float) -> str | None:
+        elapsed, projected = now - self.began, self.projected(now)
+        done = f"{self.done} of {len(self.samples)} samples done"
+        limit = f"its {self.limit_s / 60:.0f}-min budget"
+        if elapsed > self.limit_s and "past" not in self.alerted:
+            self.alerted.add("past")
+            return f"has run {elapsed / 60:.0f} min, past {limit} ({done})"
+        if projected is not None and projected > self.limit_s and not self.alerted:
+            self.alerted.add("projected")
+            return (
+                f"projected to take {projected / 60:.0f} min, past {limit}"
+                f" ({done} after {elapsed / 60:.0f} min)"
+            )
+        return None
+
+    def watch(self, stop: threading.Event, alert: Callable[[str], None]) -> None:
+        """Checks every TIMING_REPORT_S until `stop`."""
+        while not stop.wait(config.TIMING_REPORT_S):
+            try:
+                if message := self.check(time.monotonic()):
+                    alert(message)
+            except Exception:
+                log.exception("checking the eval's time budget failed")
+
+
+def projected_s(
+    samples: Sequence[Sample], done: int, setup_s: float, scoring_s: float
+) -> float | None:
+    """An eval's whole time if its other samples go at the pace of its `done` ones: the done
+    ones taken as the first in the duel's order, each weighing what it costs the teacher. None
+    until BUDGET_MIN_DONE_SHARE of them are done."""
+    if done < max(1, config.BUDGET_MIN_DONE_SHARE * len(samples)):
+        return None
+    work = [_work(sample) for sample in sorted(samples, key=_order)]
+    return setup_s + scoring_s * sum(work) / sum(work[:done])
+
+
+def _work(sample: Sample) -> float:
+    """What a sample costs the teacher in answer tokens: its answer budget, and its prompt at an
+    eighth of an answer token per prompt token of about four characters."""
+    return answer_budget(sample) + _size(sample) / 32
+
+
 def duel(
     teacher_dir: Path,
     challenger_dir: Path,
@@ -97,10 +158,12 @@ def duel(
     family: str,
     on_progress: Progress | None = None,
     prefetched: Prefetched | None = None,
+    budget: Budget | None = None,
 ) -> Duel:
-    """`prefetched` answers (a Prefetch's) are taken instead of asking the teacher."""
+    """`prefetched` answers (a Prefetch's) are taken instead of asking the teacher; `budget` is
+    told the duel's progress."""
     models = {"teacher": teacher_dir, "king": king_dir, "challenger": challenger_dir}
-    evaluation = _Evaluation(models, len(samples), family, on_progress, prefetched)
+    evaluation = _Evaluation(models, len(samples), family, on_progress, prefetched, budget)
     try:
         results = evaluation.run(samples)
     finally:
@@ -125,6 +188,8 @@ class _Evaluation:
 
     # metrics needs torch, which only the GPU box installs, so it is imported where it is used
 
+    budget: Budget | None = None
+
     def __init__(
         self,
         models: dict[str, Path],
@@ -132,11 +197,12 @@ class _Evaluation:
         family: str,
         on_progress: Progress | None = None,
         prefetched: Prefetched | None = None,
+        budget: Budget | None = None,
     ) -> None:
         from eval_service import metrics
 
         started = time.monotonic()
-        self.family = family
+        self.family, self.budget = family, budget
         layers = servers.final_layers(models["teacher"])
         self.groups = servers.serve(models, layers, longest(family), family)
         serving = time.monotonic()
@@ -179,6 +245,8 @@ class _Evaluation:
         sample is left out for every role, so a model could otherwise shed the prompts it does
         worst on, and the king's with them."""
         timing.stages.reset()
+        if self.budget:
+            self.budget.scoring = time.monotonic()
         if self.prefetched:
             # the prefetch was this eval's: its requests are the running eval's from here
             self.groups["teacher"].promote()
@@ -187,7 +255,8 @@ class _Evaluation:
         failed = 0
         stop = threading.Event()
         try:
-            threading.Thread(target=_report, args=(stop, len(samples)), daemon=True).start()
+            report = (stop, len(samples), self.budget)
+            threading.Thread(target=_report, args=report, daemon=True).start()
             # longest answer budgets first, longest prompts within: a long answer admitted late
             # runs alone at the end; each keeps its index (its seed), and results stay in order
             by_size = sorted(range(len(samples)), key=lambda i: _order(samples[i]))
@@ -340,6 +409,8 @@ class _Evaluation:
         with self.lock:
             self.done += 1
             done = self.done
+            if self.budget:
+                self.budget.done = done
             if done % 100 == 0:
                 log.info("eval progress: {} of {} samples", done, self.total)
         chunks = config.PROGRESS_CHUNKS
@@ -528,14 +599,17 @@ def _order(sample: Sample) -> tuple[int, int]:
     return (-answer_budget(sample), -_size(sample))
 
 
-def _report(stop: threading.Event, total: int) -> None:
-    """Every TIMING_REPORT_S until `stop`: the running eval's per-stage timings."""
+def _report(stop: threading.Event, total: int, budget: Budget | None = None) -> None:
+    """Every TIMING_REPORT_S until `stop`: the running eval's per-stage timings, and the time its
+    budget projects."""
     while not stop.wait(config.TIMING_REPORT_S):
         try:
+            projected = budget.projected(time.monotonic()) if budget else None
             log.info(
-                "eval timing, {} of {} samples done: {}",
+                "eval timing, {} of {} samples done{}: {}",
                 timing.stages.done(),
                 total,
+                f", {projected / 60:.0f} min projected" if projected is not None else "",
                 timing.stages.line(),
             )
         except Exception:

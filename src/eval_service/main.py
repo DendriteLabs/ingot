@@ -168,6 +168,12 @@ def run_once(
         (row["id"], king["id"], teacher.uri, data.sha256, _seed(row), len(drawn)),
     )["id"]
     log.info("eval {} of {}: {} samples {}", eval_id, row["hotkey"], len(drawn), drew)
+    # the progress reports and the budget's alerts share the link from their own threads
+    reporting = threading.Lock()
+    budget = run.Budget(drawn, time.monotonic())
+    watching = threading.Event()
+    alert = _over_budget(link, reporting, row["id"], eval_id)
+    threading.Thread(target=budget.watch, args=(watching, alert), daemon=True).start()
     # the next eval is claimed now: its teacher answers fill each server this eval leaves
     _claim_ahead(worker, data, teachers, family, teacher.dir, s, prefetcher, fetch)
     try:
@@ -188,8 +194,9 @@ def run_once(
             king_dir,
             drawn,
             family=family,
-            on_progress=_progress(link, eval_id, worker),
+            on_progress=_progress(link, reporting, eval_id, worker),
             prefetched=prefetched,
+            budget=budget,
         )
         log.info("eval {}: duel took {:.0f}s", eval_id, time.monotonic() - fetched)
     except Exception as exc:
@@ -205,12 +212,7 @@ def run_once(
             return True
         log.exception("eval {} crashed", eval_id)
         if isinstance(exc, servers.ServerExited) and exc.gpu in s.gpus("king"):
-            # the king's model failed, not this challenger: back in line, no attempt spent
-            conn.execute(
-                "UPDATE evals SET error = %s, finished_at = now() WHERE id = %s",
-                (f"the king's server failed: {exc.reason}", eval_id),
-            )
-            db.finish(conn, row["id"], states.UNIQUE, "the king's server failed; queued again")
+            _king_failed(conn, row, king, eval_id, exc.reason)
             return True
         if isinstance(exc, run.Preempted):
             # the box ran out of KV cache, not this challenger: back in line, no attempt spent
@@ -235,6 +237,7 @@ def run_once(
         )
         return True
     finally:
+        watching.set()
         # the teacher stays loaded; the king and challenger free their GPUs until the next eval
         servers.release("king", "challenger")
     scored = time.monotonic()
@@ -368,10 +371,9 @@ def _claim_ahead(
     _claiming.start()
 
 
-def _progress(link: db.Link, eval_id: int, worker: str) -> run.Progress:
+def _progress(link: db.Link, lock: threading.Lock, eval_id: int, worker: str) -> run.Progress:
     """Writes samples_done for the dashboard and touches the worker row, which a duel longer than
     WORKER_STALE_S would otherwise leave OFFLINE; the scorer calls it from its worker threads."""
-    lock = threading.Lock()
 
     def report(done: int) -> None:
         with lock:
@@ -380,6 +382,56 @@ def _progress(link: db.Link, eval_id: int, worker: str) -> run.Progress:
             db.heartbeat(conn, worker, queued=states.UNIQUE)
 
     return report
+
+
+def _over_budget(
+    link: db.Link, lock: threading.Lock, submission_id: Any, eval_id: int
+) -> Callable[[str], None]:
+    """A budget alert (run.Budget) as an error in the log and an event on the submission."""
+
+    def alert(message: str) -> None:
+        log.error("eval {} over budget: {}", eval_id, message)
+        with lock:
+            db.event(link.conn(), submission_id, states.EVALUATING, error=f"over budget: {message}")
+
+    return alert
+
+
+_KING_FAILED = "the king's server failed"
+
+
+def _king_failed(conn: db.Conn, row: db.Row, king: db.Row, eval_id: int, reason: str) -> None:
+    """The king's model failed, not this challenger: back in line, no attempt spent. A king whose
+    server failed KING_FAILURES_ALERT evals in a row is reported as broken from then on: an error
+    in the log, and the count on its eval and on the challenger's row."""
+    failures = (
+        1
+        + db.one(
+            conn,
+            "SELECT count(*) AS n FROM evals"
+            " WHERE king_id = %(king)s AND finished_at IS NOT NULL AND error LIKE %(failed)s"
+            " AND id > (SELECT coalesce(max(id), 0) FROM evals WHERE king_id = %(king)s"
+            "  AND finished_at IS NOT NULL AND (error IS NULL OR error NOT LIKE %(failed)s))",
+            {"king": king["id"], "failed": f"{_KING_FAILED}%"},
+        )["n"]
+    )
+    failed = _KING_FAILED
+    if failures >= config.KING_FAILURES_ALERT:
+        failed = f"{_KING_FAILED} {failures} evals in a row"
+        log.error(
+            "eval {}: the server of king {} ({}) failed {} evals in a row, the last: {}. The king"
+            " needs a look; its challengers keep going back in line",
+            eval_id,
+            king["id"],
+            king["model_uri"],
+            failures,
+            reason,
+        )
+    conn.execute(
+        "UPDATE evals SET error = %s, finished_at = now() WHERE id = %s",
+        (f"{failed}: {reason}", eval_id),
+    )
+    db.finish(conn, row["id"], states.UNIQUE, f"{failed}; queued again")
 
 
 def _does_not_load(conn: db.Conn, upload: Upload, row: db.Row, eval_id: int, reason: str) -> None:

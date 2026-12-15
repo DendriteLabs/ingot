@@ -28,6 +28,8 @@ import httpx
 from loguru import logger as log
 
 from common.config import REPO_ROOT, settings
+from common.gguf import read_header
+from common.gguf.layout import tensor_bytes
 from eval_service import config, timing
 
 # a vllm executable whose vLLM loads Prism ggufs: set, gguf models are read by it, not llama-states
@@ -102,6 +104,15 @@ class Server:
         self.log.write_text("")
         self._launch()
 
+    @property
+    def capacity(self) -> int:
+        """Its KV cache: blocks with vLLM's layout line, tokens without."""
+        return self.layout.num_blocks if self.layout else self.cache_tokens
+
+    def restart(self) -> None:
+        self.stop()
+        self._launch()
+
     def _launch(self) -> None:
         self.launched_at = self.log.stat().st_size
         with open(self.log, "a") as out:
@@ -131,8 +142,7 @@ class Server:
                 raise TimeoutError(f"vLLM on GPU {self.gpu} not healthy in time; see {self.log}")
             if restarts < 2:
                 log.warning("vLLM on GPU {} exited while starting; restarting it", self.gpu)
-                self.stop()
-                self._launch()
+                self.restart()
         raise ServerExited(self.gpu, self._first_error(), self.log)
 
     def _first_error(self) -> str:
@@ -327,7 +337,40 @@ class Group:
     def wait_ready(self, deadline: float) -> None:
         for server in self.servers:
             server.wait_ready(deadline)
+            self._check_cache(server, deadline)
+        log.info("the {}'s KV caches: {}", self.role, [s.capacity for s in self.servers])
         threading.Thread(target=self._poll_usage, daemon=True).start()
+
+    def _check_cache(self, server: Server, deadline: float) -> None:
+        """Restarts, once, a server whose KV cache came up short of the most this model and
+        length got on its GPU before: its cache bounds how many requests run at once. A second
+        short start is kept, logged as an error, and is what the next start is held to."""
+        key = f"{self.model_dir}:{self.model_len}:gpu{server.gpu}"
+        seen = _kv_seen()
+        best = seen.get(key, 0)
+        short = server.capacity < config.KV_MIN_SHARE * best
+        if short:
+            log.warning(
+                "vLLM on GPU {} came up with a KV cache of {}, short of the {} it had; restarting",
+                server.gpu,
+                server.capacity,
+                best,
+            )
+            server.restart()
+            server.wait_ready(deadline)
+            short = server.capacity < config.KV_MIN_SHARE * best
+            if short:
+                log.error(
+                    "vLLM on GPU {} came up short twice: a KV cache of {} of the {} it had;"
+                    " the {} runs with fewer requests at once",
+                    server.gpu,
+                    server.capacity,
+                    best,
+                    self.role,
+                )
+        seen[key] = server.capacity if short else max(best, server.capacity)
+        with contextlib.suppress(OSError):
+            _kv_seen_file().write_text(json.dumps(seen, indent=1))
 
     def _poll_usage(self) -> None:
         """Feeds each server's live KV usage to the admission while the servers run; a metrics
@@ -460,6 +503,18 @@ class Group:
             self.admission.leave(waiter)
 
 
+def _kv_seen_file() -> Path:
+    return settings().eval_work_dir / "vllm" / "kv-cache-seen.json"
+
+
+def _kv_seen() -> dict[str, int]:
+    """model:length:gpu → the KV cache a start is held to (Group._check_cache)."""
+    try:
+        return json.loads(_kv_seen_file().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 class LlamaServer:
     """One llama-states process on one GPU: the gguf model reads forced tokens and writes the
     hidden states of LAYERS as a vLLM server's states file. It takes one request at a time."""
@@ -571,13 +626,51 @@ class LlamaServer:
             os.killpg(self.process.pid, signal.SIGKILL)
 
 
+def llama_fit(most: int, weights: int, process: int, heads: int, gpu: int) -> int:
+    """How many llama-states processes share a reader GPU of `gpu` bytes: at most `most`, each
+    its `weights` on the GPU plus `process` bytes, beside the comparison's `heads` and working
+    memory, with LLAMA_GPU_MARGIN_BYTES left free. At least one."""
+    room = gpu - heads - config.COMPARE_WORK_BYTES - config.LLAMA_GPU_MARGIN_BYTES
+    return max(1, min(most, room // (weights + process)))
+
+
+def gguf_gpu_bytes(model: Path) -> tuple[int, int]:
+    """A gguf's bytes on a reader GPU: its tensors but the embedding tables, which llama.cpp
+    keeps in host memory; and its head's three copies there (metrics.heads): the teacher's in
+    bf16, the king's and the challenger's in float32."""
+    g = read_header(model)
+    weights = sum(
+        tensor_bytes(t.shape, t.ggml_type) or 0
+        for name, t in g.tensors.items()
+        if not name.endswith("token_embd.weight")
+    )
+    return weights, math.prod(g.tensors["output.weight"].shape) * (2 + 4 + 4)
+
+
 def llama_per_gpu(family: str) -> int:
     return config.LLAMA_PER_GPU_BY_FAMILY.get(family, config.LLAMA_PER_GPU)
 
 
+def llama_processes(family: str, model: Path, gpus: Sequence[int]) -> int:
+    """llama_per_gpu (or the box's INGOT_LLAMA_PER_GPU), fewer where `model`'s would not fit."""
+    most = settings().llama_per_gpu or llama_per_gpu(family)
+    weights, heads = gguf_gpu_bytes(model)
+    process = config.LLAMA_PROCESS_BYTES.get(family, config.LLAMA_PROCESS_DEFAULT_BYTES)
+    fit = min(llama_fit(most, weights, process, heads, _gpu_bytes(gpu)) for gpu in gpus)
+    if fit < most:
+        log.warning(
+            "{}: {} llama-states per GPU, not {}: {:.2f} GB of weights on the GPU leave no room",
+            model.name,
+            fit,
+            most,
+            weights / 1e9,
+        )
+    return fit
+
+
 class LlamaGroup:
-    """A gguf model on several GPUs, LLAMA_PER_GPU llama-states each. It only reads: the answer is
-    always the teacher's, so a request is a forced read and returns exactly the forced answer."""
+    """A gguf model on several GPUs, llama_processes llama-states each. It only reads: the answer
+    is always the teacher's, so a request is a forced read and returns exactly the forced answer."""
 
     def __init__(
         self,
@@ -589,10 +682,12 @@ class LlamaGroup:
         family: str = "",
     ) -> None:
         self.model_dir, self.role, self.model_len = model_dir, role, model_len
+        (model,) = model_dir.glob("*.gguf")
+        per_gpu = llama_processes(family, model, gpus)
         self.servers = [
             LlamaServer(model_dir, gpu, layers, k, model_len)
             for gpu in gpus
-            for k in range(settings().llama_per_gpu or llama_per_gpu(family))
+            for k in range(per_gpu)
         ]
         self.waiting = [0] * len(self.servers)
         self.cv = threading.Condition()
@@ -849,6 +944,7 @@ def serve(
     length is that box's (teacher_server)."""
     remote_teacher = settings().teacher_url
     started = time.monotonic()
+    relieved = False
     with _serving:
         for role, model_dir in models.items():
             group = _groups.get(role)
@@ -859,6 +955,9 @@ def serve(
                 continue
             if group:
                 group.stop()
+            if not relieved:
+                relieve_memory()
+                relieved = True
             if role == "teacher" and remote_teacher and settings().gpus("teacher"):
                 gpus = settings().gpus("teacher")
                 clear(gpus)
@@ -910,20 +1009,62 @@ def clear(gpus: Sequence[int]) -> None:
         time.sleep(1)
 
 
+def memory_short(pressure: str, meminfo: str) -> str | None:
+    """Why the page cache should go before servers start (/proc/pressure/memory and /proc/meminfo
+    as read), or None: the box stalls on memory, or has little of it free."""
+    full = re.search(r"^full avg10=([\d.]+)", pressure, re.M)
+    if full and float(full.group(1)) >= config.MEMORY_STALL_PCT:
+        return f"the box stalls on memory ({full.group(1)}% full avg10)"
+    kb = {key: int(n) for key, n in re.findall(r"^(\w+):\s+(\d+) kB", meminfo, re.M)}
+    total, free = kb.get("MemTotal"), kb.get("MemFree")
+    if total and free is not None and free < config.FREE_MEMORY_SHARE * total:
+        return f"{free / 2**20:.1f} GiB of {total / 2**20:.0f} GiB free"
+    return None
+
+
+def relieve_memory() -> None:
+    """Drops the page cache when memory_short says so. Best effort: a box that does not allow it
+    (not Linux, not root, a read-only /proc/sys) starts its servers as it is."""
+    reason = memory_short(_read("/proc/pressure/memory"), _read("/proc/meminfo"))
+    if reason is None:
+        return
+    log.warning("{}: dropping the page cache before the servers start", reason)
+    try:
+        os.sync()
+        Path("/proc/sys/vm/drop_caches").write_text("1\n")
+    except OSError as exc:
+        log.warning("dropping the page cache failed: {}", exc)
+        return
+    after = memory_short(_read("/proc/pressure/memory"), _read("/proc/meminfo"))
+    log.info("page cache dropped{}", f"; still {after}" if after else "")
+
+
+def _read(path: str) -> str:
+    with contextlib.suppress(OSError):
+        return Path(path).read_text()
+    return ""
+
+
+def _smi(query: str) -> list[list[str]]:
+    out = subprocess.run(
+        ["nvidia-smi", f"--query-{query}", "--format=csv,noheader,nounits"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return [[field.strip() for field in line.split(",")] for line in out.splitlines() if line]
+
+
+def _gpu_bytes(gpu: int) -> int:
+    return next(
+        int(mib) << 20 for index, mib in _smi("gpu=index,memory.total") if int(index) == gpu
+    )
+
+
 def _gpu_pids(gpus: Sequence[int]) -> set[int]:
     """The processes holding memory on `gpus`."""
-
-    def rows(query: str) -> list[list[str]]:
-        out = subprocess.run(
-            ["nvidia-smi", f"--query-{query}", "--format=csv,noheader"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-        return [[field.strip() for field in line.split(",")] for line in out.splitlines() if line]
-
-    uuids = {uuid for index, uuid in rows("gpu=index,uuid") if int(index) in gpus}
-    return {int(pid) for uuid, pid in rows("compute-apps=gpu_uuid,pid") if uuid in uuids}
+    uuids = {uuid for index, uuid in _smi("gpu=index,uuid") if int(index) in gpus}
+    return {int(pid) for uuid, pid in _smi("compute-apps=gpu_uuid,pid") if uuid in uuids}
 
 
 def _ingot(pid: int) -> bool:
@@ -1013,7 +1154,15 @@ def _command(
         "--kv-transfer-config",
         json.dumps(connector),
         *config.VLLM_FLAGS_BY_ARCH.get(arch, []),
+        *_kv_cache_flags(model_dir),
     ]
+
+
+def _kv_cache_flags(model_dir: Path) -> list[str]:
+    """The teacher's pinned KV cache (config.TEACHER_KV_CACHE_BYTES), when its model names one."""
+    path = str(model_dir)
+    pinned = [b for name, b in config.TEACHER_KV_CACHE_BYTES.items() if name in path]
+    return ["--kv-cache-memory", str(pinned[0])] if pinned else []
 
 
 def _env(gpu: int, exe: str | None = None) -> dict[str, str]:

@@ -10,6 +10,21 @@ LLAMA_BATCH = 2048
 # share a GPU
 LLAMA_PER_GPU = 6
 LLAMA_PER_GPU_BY_FAMILY = {"qwen38_27b": 5, "qwen4_35b": 5, "qwen35_9b": 8}
+# Fewer start when a file's processes would not fit their GPU beside the comparison
+# (servers.llama_fit), counting for each what it holds there besides its weights: the family's
+# longest context's cache, compute buffers and its CUDA context.
+GIB = 1 << 30
+LLAMA_PROCESS_BYTES = {"qwen38_27b": 7 * GIB, "qwen4_35b": 6 * GIB, "qwen35_9b": 4 * GIB}
+LLAMA_PROCESS_DEFAULT_BYTES = 8 * GIB
+# Beside the comparison's three heads on each reader GPU (metrics.heads): its CUDA context and
+# working memory.
+COMPARE_WORK_BYTES = 2 * GIB
+# Left free on a reader GPU once its llama-states processes and the comparison are counted.
+LLAMA_GPU_MARGIN_BYTES = 2 * GIB
+# KV cache a teacher's vLLM server holds, by a name in its model's path, pinned instead of what
+# --gpu-memory-utilization leaves: an eval of a large teacher is bound by how many of its answers
+# fit in the cache at once. The rest of the GPU must still hold the server's peak activations.
+TEACHER_KV_CACHE_BYTES = {"Qwen3.8-27B": 32 * (1 << 30)}
 VLLM_FLAGS_BY_ARCH = {
     "Qwen4MoeForConditionalGeneration": ["--engram-config", '{"disk_offload": true}'],
 }
@@ -21,6 +36,14 @@ LLAMA_S_PER_1K = 10
 LEASE_S = 4 * 3600
 MAX_ATTEMPTS = 3
 IDLE_S = 5.0
+# A king whose server failed this many evals in a row is reported as broken; its challengers
+# still go back in line without spending an attempt.
+KING_FAILURES_ALERT = 3
+# An eval's time from its start to its scores. Projected or found past it, the eval logs an error
+# and records an event on its submission, and runs on.
+EVAL_BUDGET_S = 45 * 60
+# A projection needs this share of the samples done.
+BUDGET_MIN_DONE_SHARE = 0.05
 
 # The development JSONL's draw per domain (no Parquet corpus configured).
 SAMPLES_PER_DOMAIN = 40
@@ -226,6 +249,15 @@ KV_USAGE_ADMIT = 0.80
 KV_USAGE_POLL_S = 3.0
 BASE_PORT = 9100
 SERVER_START_S = 3600
+# A vLLM server that comes up with fewer KV cache blocks than this share of the most the same
+# model and length got on its GPU before is restarted once; a second short start is logged as an
+# error and kept.
+KV_MIN_SHARE = 0.9
+# Before servers start, the page cache is dropped when the box stalls on memory (the share of
+# time every task waited on it, /proc/pressure/memory full avg10, in percent) or has less than
+# FREE_MEMORY_SHARE of it free: loading weights would wait on reclaim and compaction.
+MEMORY_STALL_PCT = 10.0
+FREE_MEMORY_SHARE = 0.005
 # Between evals the box's GPUs may be lent out (benchmarks). Before a role's servers start, whatever
 # else holds memory on its GPUs is killed, until they stay clear this long after the last kill: a
 # guest's supervisor may start it again.
@@ -320,6 +352,7 @@ TIMING_REPORT_S = 60.0
 # A family whose teacher is a further-trained model of another family's architecture is drawn,
 # sized and served like that family.
 LLAMA_PER_GPU_BY_FAMILY["affine_9b"] = LLAMA_PER_GPU_BY_FAMILY["qwen35_9b"]
+LLAMA_PROCESS_BYTES["affine_9b"] = LLAMA_PROCESS_BYTES["qwen35_9b"]
 DRAW_SIZE["affine_9b"] = DRAW_SIZE["qwen35_9b"]
 DOMAIN_SHARES["affine_9b"] = DOMAIN_SHARES["qwen35_9b"]
 LINE["affine_9b"] = LINE["qwen35_9b"]
