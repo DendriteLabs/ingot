@@ -32,9 +32,20 @@ import numpy as np
 
 from common.config import Quant
 from common.gguf import TYPES, Gguf, GgufError, check_container, read_header
-from common.gguf.dequant import ROTATION_PREFIX, stock
+from common.gguf.dequant import ROTATION_PREFIX
 from common.gguf.layout import tensor_bytes
-from common.gguf.types import BF16, F16, F32, MATMUL, MAX_CODE, PQ2_0, SCALE_AT, STOCK
+from common.gguf.types import (
+    BF16,
+    F16,
+    F32,
+    IQ1M_SCALES,
+    MATMUL,
+    MAX_CODE,
+    MAX_MIN,
+    MIN_AT,
+    PQ2_0,
+    SCALE_AT,
+)
 
 # The largest |value| any weight may hold once dequantized: a block type's |d| × its largest
 # code, a wide type's value itself. Above fp16's 65504 the fork's fp16 paths (KV cache, cuBLAS
@@ -50,8 +61,6 @@ VALUE_CAP = 1e4
 TERNARY = {PQ2_0}
 CODE_3 = 2
 CHUNK = 64 << 20
-# a llama.cpp block type is decoded to float32 to be checked: fewer bytes a pass
-STOCK_CHUNK = 8 << 20
 # what the miner's choice of types changes in the metadata: llama_ftype, a label
 FREE_KEYS = ("general.file_type",)
 
@@ -182,31 +191,29 @@ def _type(ggml_type: int) -> str:
 
 def check_values(path: Path, g: Gguf, *, ternary: bool = True) -> str | None:
     """Every value finite and at most VALUE_CAP in size once dequantized, and with `ternary` no
-    PQ2_0 code 3: a wide tensor read whole, one of our block types by its fp16 scales (times
-    MAX_CODE, PQ2_0's +2 without `ternary`) and, for TERNARY types, its codes, a llama.cpp
-    block type decoded. Read in chunks of CHUNK bytes, so the embedding's millions of blocks
-    cost no more memory than a small tensor."""
+    PQ2_0 code 3: a wide tensor read whole; a block type by its fp16 scale and minimum, the bound
+    of common.gguf.types (PQ2_0's +2 without `ternary`), and for TERNARY types its codes. No
+    weight is decoded. Read in chunks of CHUNK bytes, so the embedding's millions of blocks cost
+    no more memory than a small tensor."""
     for t in g.tensors.values():
         kind = TYPES[t.ggml_type]
         size = math.prod(t.shape) // kind.block_elems * kind.block_bytes
         raw = np.memmap(path, np.uint8, "r", g.data_start + t.offset, (size,))
-        step = (STOCK_CHUNK if t.ggml_type in STOCK else CHUNK) // kind.block_bytes
-        step *= kind.block_bytes
+        step = CHUNK // kind.block_bytes * kind.block_bytes
         for at in range(0, size, step):
             chunk = raw[at : at + step]
             if t.ggml_type in SCALE_AT:
                 blocks = chunk.reshape(-1, kind.block_bytes)
-                d = blocks[:, SCALE_AT[t.ggml_type] : SCALE_AT[t.ggml_type] + 2].copy().view("<f2")
                 top = MAX_CODE[t.ggml_type]
                 if t.ggml_type in TERNARY and not ternary:
                     top = CODE_3
-                values, what = np.abs(d.astype(np.float32)) * top, "scale"
+                values, what = np.abs(_scale(blocks, t.ggml_type)) * top, "scale"
+                if t.ggml_type in MIN_AT:
+                    values += np.abs(_half(blocks, MIN_AT[t.ggml_type])) * MAX_MIN[t.ggml_type]
                 # a 2-bit field is 3 when both its bits are set: bit 2k and bit 2k + 1
                 codes = blocks[:, 2:]
                 if t.ggml_type in TERNARY and ternary and (codes & (codes >> 1) & 0x55).any():
                     return f"{t.name}: a weight uses code 3 (+2); q2 weights are -1, 0 or +1"
-            elif t.ggml_type in STOCK:
-                values, what = np.abs(stock(np.asarray(chunk), t.ggml_type)), "value"
             else:
                 values, what = np.abs(_wide(chunk, t.ggml_type)), "value"
             if not np.isfinite(values).all():
@@ -214,6 +221,27 @@ def check_values(path: Path, g: Gguf, *, ternary: bool = True) -> str | None:
             if (big := float(values.max(initial=0.0))) > VALUE_CAP:
                 return f"{t.name}: a weight of {big:g} in size, at most {VALUE_CAP:g}"
     return None
+
+
+def _half(blocks: np.ndarray, at: int) -> np.ndarray:
+    """The fp16 at byte `at` of every block, as float32."""
+    return blocks[:, at : at + 2].copy().view("<f2").astype(np.float32).reshape(-1)
+
+
+def _scale(blocks: np.ndarray, ggml_type: int) -> np.ndarray:
+    """Each block's fp16 scale d, as float32. IQ1_M spreads its d over the top nibbles of four
+    uint16 sub-block scales, lowest first."""
+    at = SCALE_AT[ggml_type]
+    if at is not None:
+        return _half(blocks, at)
+    scales = blocks[:, IQ1M_SCALES : IQ1M_SCALES + 8].copy().view("<u2")
+    bits = (
+        (scales[:, 0] >> 12)
+        | ((scales[:, 1] >> 8) & 0xF0)
+        | ((scales[:, 2] >> 4) & 0xF00)
+        | (scales[:, 3] & 0xF000)
+    )
+    return bits.astype("<u2").view("<f2").astype(np.float32)
 
 
 def _wide(chunk: np.ndarray, ggml_type: int) -> np.ndarray:

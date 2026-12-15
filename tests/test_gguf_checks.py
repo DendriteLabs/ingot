@@ -267,10 +267,10 @@ def test_the_file_type_label_is_free_under_a_memory_limit(tmp_path, genesis, spe
     assert run_free(named, spec) == "metadata differs from genesis: general.name"
 
 
-def test_a_llama_block_type_is_checked_by_its_decoded_values(tmp_path, genesis256, spec):
+def test_a_llama_block_type_is_checked_by_its_scales(tmp_path, genesis256, spec):
     assert run_free(_typed(tmp_path, Q4_K, _q4_k(0.01)), spec) is None
     nan = run_free(_typed(tmp_path, Q4_K, _q4_k(float("inf"))), spec)
-    assert nan == "b.weight: a value is NaN or infinite"
+    assert nan == "b.weight: a scale is NaN or infinite"
     big = run_free(_typed(tmp_path, Q4_K, _q4_k(30000.0)), spec)
     assert big is not None and big.startswith("b.weight: a weight of ") and "at most 10000" in big
 
@@ -374,3 +374,49 @@ def test_conform_writes_any_gguf_under_genesis_header(tmp_path, spec, monkeypatc
     conform_gguf.conform(mine, g, tmp_path / "s" / "sub.gguf", plain=True)
     assert "prism.hadamard.version" not in read_header(tmp_path / "s" / "sub.gguf").kv
     assert run_free(tmp_path / "s", spec) is None
+
+
+@pytest.mark.parametrize("ggml_type", sorted(STOCK))
+def test_the_scale_bound_holds_for_every_decoded_weight(ggml_type):
+    """Random blocks of each llama.cpp type, decoded by gguf-py: no weight is larger than the bound
+    the check reads from the block's fp16 scale and minimum, and blocks with extreme codes reach
+    most of it (a bound far above every weight would be no check)."""
+    from common.gguf.dequant import stock
+
+    kind = STOCK[ggml_type]
+    rng = np.random.default_rng(ggml_type)
+    n = 4096
+    blocks = rng.integers(0, 256, (n, kind.block_bytes), dtype=np.uint8)
+    # every byte value repeated across a block: the extreme codes of every field
+    blocks[:256] = np.arange(256, dtype=np.uint8)[:, None]
+
+    def put(at: int, values: np.ndarray) -> None:
+        blocks[:, at : at + 2] = values.astype("<f2").view(np.uint8).reshape(n, 2)
+
+    scale = rng.uniform(-2, 2, n)
+    at = gguf_checks.SCALE_AT[ggml_type]
+    if at is None:  # IQ1_M: d in the top nibbles of four uint16 sub-block scales
+        bits = scale.astype("<f2").view("<u2").astype(np.uint16)
+        s = blocks[:, gguf_checks.IQ1M_SCALES : gguf_checks.IQ1M_SCALES + 8].copy().view("<u2")
+        s &= 0x0FFF
+        s[:, 0] |= (bits & 0x000F) << 12
+        s[:, 1] |= (bits & 0x00F0) << 8
+        s[:, 2] |= (bits & 0x0F00) << 4
+        s[:, 3] |= bits & 0xF000
+        blocks[:, gguf_checks.IQ1M_SCALES : gguf_checks.IQ1M_SCALES + 8] = s.view(np.uint8)
+    else:
+        put(at, scale)
+    if ggml_type in gguf_checks.MIN_AT:
+        put(gguf_checks.MIN_AT[ggml_type], rng.uniform(-2, 2, n))
+    decoded = np.abs(stock(blocks.reshape(-1), ggml_type).reshape(n, -1)).max(axis=1)
+    bound = np.abs(gguf_checks._scale(blocks, ggml_type)) * gguf_checks.MAX_CODE[ggml_type]
+    if ggml_type in gguf_checks.MIN_AT:
+        bound += (
+            np.abs(gguf_checks._half(blocks, gguf_checks.MIN_AT[ggml_type]))
+            * gguf_checks.MAX_MIN[ggml_type]
+        )
+    assert np.isfinite(decoded).all()
+    assert (decoded <= bound * (1 + 1e-6) + 1e-6).all(), float(
+        (decoded / np.maximum(bound, 1e-9)).max()
+    )
+    assert (decoded / np.maximum(bound, 1e-9)).max() > 0.5, "the bound is far above every weight"

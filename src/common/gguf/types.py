@@ -55,13 +55,69 @@ TYPES: dict[int, GgmlType] = {
     **STOCK,
 }
 
-# Block types: byte offset of the block's fp16 scale d (block_q8_0 and block_pq2_0 both start
-# with it), and the largest |code| a weight is d times: Q8_0's int8 reaches -128, PQ2_0's ternary
-# codes ±1 (its code 3, +2, is ternary no more: validation counts it where it allows it), PT3_0's
-# the largest entry of the fork's
-# trellis table. A new block type adds both here, and its dequantizer in dequant.py where its
-# values are read (PT3_0's are not: only the n-gram table uses it).
-SCALE_AT = {Q8_0: 0, PQ2_0: 0, PT3_0: 0}
-MAX_CODE = {Q8_0: 128, PQ2_0: 1, PT3_0: 3.6689174175262451}
+# Block types, how large a weight can get: at most MAX_CODE x |d| + MAX_MIN x |dmin|, d the block's
+# fp16 scale at byte SCALE_AT and dmin its fp16 minimum at byte MIN_AT (the types that have one).
+# Every other field of a block is an integer code of a bounded range, so these two fp16 values alone
+# tell whether every weight is finite and how large it can be, without decoding any. IQ1_M keeps its
+# d in the top nibbles of its four uint16 sub-block scales (SCALE_AT None; IQ1M_SCALES is where).
+# The bounds, from the decoders (ggml-quants.c, gguf-py): Q8_0 int8 to -128; PQ2_0 ternary +-1 (its
+# code 3, +2, counts where validation allows it); PT3_0 the largest entry of the fork's trellis
+# table; Q4_0/Q5_0 codes -8..7 / -16..15; Q4_1/Q5_1 0..15 / 0..31 plus the minimum; Q2_K 4-bit
+# sub-scales x 2-bit codes, 4-bit sub-minimums; Q3_K 6-bit signed sub-scales x codes -4..3;
+# Q4_K/Q5_K 6-bit sub-scales x 4/5-bit codes, 6-bit sub-minimums; Q6_K int8 sub-scales x codes
+# -32..31; IQ2_*
+# (0.5 + 15) / 4 x the grid's 43; IQ3_XXS (0.5 + 15) / 2 x 62; IQ3_S (1 + 2 x 15) x 15; IQ1_S/IQ1_M
+# (2 x 7 + 1) x (1 + 1/8); IQ4_NL the table's 127; IQ4_XS 6-bit signed sub-scales (-32) x 127.
+# A new block type adds its entries here; tests/test_gguf_checks.py decodes random blocks of every
+# type and holds the decoded values to these bounds.
+SCALE_AT: dict[int, int | None] = {
+    Q8_0: 0,
+    PQ2_0: 0,
+    PT3_0: 0,
+    2: 0,  # Q4_0
+    3: 0,  # Q4_1
+    6: 0,  # Q5_0
+    7: 0,  # Q5_1
+    10: 80,  # Q2_K
+    11: 108,  # Q3_K
+    12: 0,  # Q4_K
+    13: 0,  # Q5_K
+    14: 208,  # Q6_K
+    16: 0,  # IQ2_XXS
+    17: 0,  # IQ2_XS
+    18: 0,  # IQ3_XXS
+    19: 0,  # IQ1_S
+    20: 0,  # IQ4_NL
+    21: 0,  # IQ3_S
+    22: 0,  # IQ2_S
+    23: 0,  # IQ4_XS
+    29: None,  # IQ1_M
+}
+MAX_CODE: dict[int, float] = {
+    Q8_0: 128,
+    PQ2_0: 1,
+    PT3_0: 3.6689174175262451,
+    2: 8,
+    3: 15,
+    6: 16,
+    7: 31,
+    10: 45,
+    11: 128,
+    12: 945,
+    13: 1953,
+    14: 4096,
+    16: 166.625,
+    17: 166.625,
+    18: 480.5,
+    19: 16.875,
+    20: 127,
+    21: 465,
+    22: 166.625,
+    23: 4064,
+    29: 16.875,
+}
+MIN_AT = {3: 2, 7: 2, 10: 82, 12: 2, 13: 2}
+MAX_MIN = {3: 1, 7: 1, 10: 15, 12: 63, 13: 63}
+IQ1M_SCALES = 48
 
 MATMUL = frozenset({F32, F16, BF16, Q8_0, PQ2_0, *STOCK})
