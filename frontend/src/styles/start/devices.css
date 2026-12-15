@@ -68,6 +68,7 @@
 @media (max-width: 600px) {
   .devices li {
     grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--s-4);
   }
   .dev-bar {
     grid-column: 1 / -1;

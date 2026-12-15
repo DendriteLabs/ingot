@@ -17,6 +17,9 @@ export interface BenchSpec {
   protocol: string;
   topK: number;
   teacherRun: string;
+  // a rotating original: its runs are named this prefix plus the head's own name (Affine-9B-head-r000295), and a
+  // king is compared with the head that was in force when it was crowned
+  teacherPrefix?: string;
   genesisRun: string;
   // `when: "milestone"`: run at milestone kings only, not for every king
   benchmarks: { name: string; kind: string; when?: string }[];
@@ -29,7 +32,8 @@ const SPECS = model.bench as Partial<Record<Quant, BenchSpec>>;
 
 export const benchSpec = (round: Quant): BenchSpec | null => SPECS[round] ?? null;
 
-export const complete = (r: BenchRun) => r.status === "complete" && typeof r.score === "number" && Number.isFinite(r.score);
+export const complete = (r: BenchRun) =>
+  r.status === "complete" && typeof r.score === "number" && Number.isFinite(r.score);
 
 // a round's runs: its protocol only, a stopped run left out, plus its carried reference runs under their new name
 export const roundRuns = (results: BenchRun[], { protocol, carried }: BenchSpec) =>
@@ -52,7 +56,27 @@ export function scoreOf(runs: BenchRun[], model: string, benchmark: string) {
   return runOf(runs, model, benchmark)?.score ?? null;
 }
 
-export const isRunning = (runs: BenchRun[], model: string) => runs.some((r) => r.model === model && r.status === "running");
+export const isRunning = (runs: BenchRun[], model: string) =>
+  runs.some((r) => r.model === model && r.status === "running");
+
+// the original's run to compare a king with: for a rotating original, the head in force when the king was crowned
+// (from the schedule), else its newest run; otherwise the round's one original
+export function teacherRunFor(
+  spec: BenchSpec,
+  runs: BenchRun[],
+  heads: { name: string; from: number }[] | null,
+  crownedAt: string | null | undefined,
+): string {
+  const prefix = spec.teacherPrefix;
+  if (!prefix) return spec.teacherRun;
+  const at = Date.parse(crownedAt ?? "");
+  const head = heads && Number.isFinite(at) ? heads.filter((h) => h.from <= at).at(-1) : undefined;
+  if (head) return `${prefix}${head.name}`;
+  const newest = runs
+    .filter((r) => r.model.startsWith(prefix))
+    .sort((a, b) => (b.evaluated_at ?? "").localeCompare(a.evaluated_at ?? ""))[0];
+  return newest?.model ?? spec.teacherRun;
+}
 
 // how far a model's run still going on a benchmark has got, "118 / 198 tasks"; null when none runs
 export function runningOf(runs: BenchRun[], model: string, benchmark: string) {
@@ -65,14 +89,14 @@ export interface KingBench {
   total: number;
   // benchmarks with a score
   done: number;
-  // benchmarks at or above genesis
+  // benchmarks at or above the reference (the original)
   ahead: number;
-  // points over genesis, summed over the suite
+  // points against the reference, summed over the suite
   sum: number;
 }
 
-export function kingBench(runs: BenchRun[], benchmarks: string[], model: string, genesisRun: string): KingBench {
-  const pairs = benchmarks.map((b) => [scoreOf(runs, model, b), scoreOf(runs, genesisRun, b)] as const);
+export function kingBench(runs: BenchRun[], benchmarks: string[], model: string, reference: string): KingBench {
+  const pairs = benchmarks.map((b) => [scoreOf(runs, model, b), scoreOf(runs, reference, b)] as const);
   return {
     total: benchmarks.length,
     done: pairs.filter(([mine]) => mine != null).length,
@@ -81,12 +105,15 @@ export function kingBench(runs: BenchRun[], benchmarks: string[], model: string,
   };
 }
 
-// the best model on the full suite by summed points over genesis; null until one has a full suite, or while the
-// suite has no benchmark to rank on
-export function bestOnBenchmarks(runs: BenchRun[], benchmarks: string[], models: string[], genesisRun: string) {
+// the best model on the full suite by summed points against the reference; null until one has a full suite, or while
+// the suite has no benchmark to rank on
+export function bestOnBenchmarks(runs: BenchRun[], benchmarks: string[], models: string[], reference: string) {
   if (!benchmarks.length) return null;
   const full = models
-    .map((model) => ({ model, ...kingBench(runs, benchmarks, model, genesisRun) }))
+    .map((model) => ({
+      model,
+      ...kingBench(runs, benchmarks, model, reference),
+    }))
     .filter((r) => r.done === benchmarks.length);
   return full.sort((a, b) => b.sum - a.sum)[0]?.model ?? null;
 }
@@ -103,7 +130,9 @@ export function aaEstimate(runs: BenchRun[], model: string, teacherRun: string, 
       return [mine?.score ?? null, ref?.score ?? null] as const;
     });
     if (pairs.some(([mine]) => mine == null)) return null;
-    const shares = pairs.filter(([, ref]) => ref != null && ref > 0).map(([mine, ref]) => Math.min((mine as number) / (ref as number), 1));
+    const shares = pairs
+      .filter(([, ref]) => ref != null && ref > 0)
+      .map(([mine, ref]) => Math.min((mine as number) / (ref as number), 1));
     if (!shares.length) return null;
     groups.push(shares.reduce((a, b) => a + b, 0) / shares.length);
   }
@@ -111,10 +140,10 @@ export function aaEstimate(runs: BenchRun[], model: string, teacherRun: string, 
   return { aa: aa.teacher * share ** aa.exponent, share };
 }
 
-// the error of a score: the larger of run-to-run noise and the binomial error at genesis's score
-export function errorOf(noise: Record<string, number>, benchmark: string, genesis: BenchRun | undefined) {
-  const p = genesis && complete(genesis) && genesis.samples ? (genesis.score as number) / 100 : null;
-  const binomial = p == null || !genesis?.samples ? null : 100 * Math.sqrt((p * (1 - p)) / genesis.samples);
+// the error of a score: the larger of run-to-run noise and the binomial error at the run's score
+export function errorOf(noise: Record<string, number>, benchmark: string, run: BenchRun | undefined) {
+  const p = run && complete(run) && run.samples ? (run.score as number) / 100 : null;
+  const binomial = p == null || !run?.samples ? null : 100 * Math.sqrt((p * (1 - p)) / run.samples);
   const errors = [noise[benchmark], binomial].filter((v): v is number => v != null);
   return errors.length ? Math.max(...errors) : null;
 }

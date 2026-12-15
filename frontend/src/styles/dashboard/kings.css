@@ -62,13 +62,12 @@
 .earn-who a:hover {
   color: var(--accent);
 }
+/* a note longer than its column wraps rather than losing its end */
 .earn-meta {
   font-family: var(--mono);
   font-size: var(--t-label);
+  line-height: 1.45;
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .earn-share {
   font-weight: 600;
@@ -263,13 +262,12 @@
 .king-list-who a:hover {
   color: var(--accent);
 }
+/* a note longer than its column wraps rather than losing its end */
 .king-list-meta {
   font-family: var(--mono);
   font-size: var(--t-label);
+  line-height: 1.45;
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .king-list-gain {
   font-weight: 700;
@@ -280,6 +278,12 @@
 .king-list li.start:not(.current) .king-list-gain {
   color: var(--muted);
   font-weight: 500;
+}
+/* a phone's earning rows sit closer, so a king's uid and the end of its pay fit on one line */
+@media (max-width: 600px) {
+  .earn-list {
+    column-gap: var(--s-3);
+  }
 }
 @media (max-width: 960px) {
   .kings-board {

@@ -105,7 +105,6 @@ export function ArchiveRound({ closed }: { closed: ClosedRound }) {
           reigning={king?.name ?? null}
           crown={a.final}
           recommended={null}
-          versus={model.rounds[q].versus}
           top={Math.max(1, ...rows.map((r) => r.gain))}
         />
       </Section>

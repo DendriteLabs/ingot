@@ -4,7 +4,8 @@ import start from "../../content/start.json";
 import { useBenchRows } from "../../hooks/useBenchRows";
 import { useFeed } from "../../hooks/useFeed";
 import { useModel } from "../../hooks/useModel";
-import { numeral } from "../../lib/kings";
+import { useTeacherHeads } from "../../hooks/useTeacherClock";
+import { teacherRunFor } from "../../lib/bench";
 import { fill } from "../../lib/text";
 import type { Quant } from "../../types/feed";
 import { BenchBars } from "../charts/BenchBars";
@@ -20,7 +21,8 @@ export const isBenchRound = (q: Quant): q is BenchRound => q in model.bench;
 
 const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
-// a round's benchmark scores: the original, genesis and a king to pick, on one scale per benchmark
+// a round's benchmark scores: the original and a king to pick, on one scale per benchmark; no genesis, which in a
+// competition can be another size than its kings
 // section: the figure is a section of its own: its tooltip beside the section's name, the king picker at the head's
 // right end, and `after` under the cards
 export function BenchFigure({
@@ -33,22 +35,27 @@ export function BenchFigure({
   section?: { id: string; meta: SectionMeta; after?: ReactNode };
 }) {
   const { noise, bench } = useFeed();
-  const { benchKings: kings, runs, recommended, spec } = useModel(round);
+  const { benchKings: kings, runs, recommended, spec: roundSpec } = useModel(round);
+  const heads = useTeacherHeads(round);
   const [pick, setPick] = useState<string | null>(null);
   const picked = pick ?? recommended?.name ?? null;
+  const pickedKing = kings.find((k) => k.name === picked);
+  // a rotating original: the head the picked king was crowned under
+  const teacherRun = roundSpec ? teacherRunFor(roundSpec, runs, heads, pickedKing?.crowned_at) : null;
+  const spec = roundSpec && teacherRun ? { ...roundSpec, teacherRun } : roundSpec;
   const { options, rows } = useBenchRows(runs, kings, picked, noise.data ?? {}, spec);
   const r = model.rounds[round];
   const aa = spec?.aa ?? null;
   const b = start.bench;
   const count = rows.length;
-  const pickedRepo = kings.find((k) => k.name === picked)?.hf_repo ?? r.teacher;
+  const pickedRepo = pickedKing?.hf_repo ?? r.teacher;
+  const headName = spec?.teacherPrefix ? spec.teacherRun.slice(spec.teacherPrefix.length) : "";
   const dotModels = {
     teacher: { label: "Original", repo: r.teacher },
-    genesis: { label: r.versus, repo: r.versusRepo },
-    king: { label: picked ? `King ${numeral(picked)}` : "King", repo: pickedRepo },
+    king: { label: picked ?? "King", repo: pickedRepo },
   };
   // the cards name the models under their bars, so they need no key: each by the name on its Hugging Face page
-  // (Qwen3.8-27B, Bonsai 2, Ingot-XLIX) with its precision under it, the quant by its name
+  // (Qwen3.8-27B, Ingot-VII-35B: a king's full name, which tells the competitions apart) with its precision under it
   const size = /(\d+B)/.exec(r.teacher)?.[1] ?? "";
   const original = r.teacher.split("/").pop()?.split(`-${size}`)[0];
   const precision = (name: string) => {
@@ -56,15 +63,14 @@ export function BenchFigure({
     return tag === "Q2" ? "Quantized" : tag;
   };
   const barModels = {
-    teacher: { label: original ?? "Original", tail: original ? `-${size}` : undefined, sub: "BF16", repo: r.teacher },
-    genesis: {
-      label: r.versus.replace(` ${size}`, ""),
-      sub: precision(spec?.genesisRun.replace(/-g2$/, "") ?? ""),
-      repo: r.versusRepo,
+    teacher: {
+      label: original ?? "Original",
+      tail: original ? `-${size}` : undefined,
+      sub: headName ? `BF16 · ${headName}` : "BF16",
+      repo: r.teacher,
     },
     king: {
-      label: picked ? numeral(picked) : "King",
-      lead: picked ? "Ingot-" : undefined,
+      label: picked ?? "King",
       sub: picked ? precision(picked) : undefined,
       repo: pickedRepo,
     },
@@ -96,10 +102,6 @@ export function BenchFigure({
             Original
           </span>
           <span>
-            <i className="kg" />
-            {r.versus}
-          </span>
-          <span>
             <i className="kk" />
             King
           </span>
@@ -109,7 +111,7 @@ export function BenchFigure({
         <KingPicker
           options={options.map(({ king: k, aa: estimate, done, total, extra }) => ({
             name: k.name,
-            label: `King ${numeral(k.name)}`,
+            label: k.name,
             aa: estimate,
             note:
               done < total
@@ -134,7 +136,7 @@ export function BenchFigure({
         bars ? (
           <BenchBars rows={rows} models={barModels} />
         ) : (
-          <BenchDots rows={rows} versus={r.versus} king={picked ? numeral(picked) : "King"} models={dotModels} />
+          <BenchDots rows={rows} king={picked ?? "King"} models={dotModels} />
         )
       ) : (
         <Loading height={542} phone={537} />

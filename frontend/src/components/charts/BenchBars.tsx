@@ -3,16 +3,15 @@ import type { BenchRow, Which } from "../../hooks/useBenchRows";
 import { hubUrl } from "../../lib/format";
 import type { DotModel } from "./BenchDots";
 
-const WHICH: Which[] = ["teacher", "genesis", "king"];
+const WHICH: Which[] = ["teacher", "king"];
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(1)}`;
 
-// one benchmark: the original, genesis and the picked king as bars on the card's own scale (0 to the highest of the
-// three), so the step between them can be read; a line at genesis's height across; each bar opens its model
+// one benchmark: the original and the picked king as bars on the card's own scale (0 to the higher of the two), so the
+// step between them can be read; a line at the original's height across; each bar opens its model
 function Card({ r, models }: { r: BenchRow; models: Record<Which, DotModel> }) {
   const top = Math.max(...WHICH.map((w) => r[w] ?? 0), 1);
   const height = (v: number | null) => `${v == null ? 0 : (100 * v) / top}%`;
   const noisy = r.delta != null && r.error != null && Math.abs(r.delta) < r.error;
-  const headroom = r.teacher != null && r.genesis != null ? r.teacher - r.genesis : null;
   return (
     <li className="bench-card">
       <div className="bench-card-head">
@@ -28,16 +27,12 @@ function Card({ r, models }: { r: BenchRow; models: Record<Which, DotModel> }) {
             <span key={w} className={`v ${w}`}>
               {r[w] != null ? r[w]!.toFixed(1) : r.running[w] ? <i title={r.running[w]}>running</i> : "—"}
               <small className={w === "king" && noisy ? "noisy" : undefined}>
-                {w === "teacher" && headroom != null
-                  ? signed(headroom)
-                  : w === "king" && r.delta != null
-                    ? signed(r.delta)
-                    : " "}
+                {w === "king" && r.delta != null ? signed(r.delta) : " "}
               </small>
             </span>
           ))}
         </div>
-        <div className="bench-card-bars" style={{ "--base": height(r.genesis) } as CSSProperties}>
+        <div className="bench-card-bars" style={{ "--base": height(r.teacher) } as CSSProperties}>
           {WHICH.map((w) => (
             <a
               key={w}

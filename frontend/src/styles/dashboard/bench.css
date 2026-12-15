@@ -2,7 +2,7 @@
 .dots-head,
 .dots-row {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 76px 76px 76px 64px;
+  grid-template-columns: 220px minmax(0, 1fr) 76px 76px 64px;
   gap: 0 20px;
   align-items: center;
 }
@@ -131,7 +131,7 @@
 @media (max-width: 960px) {
   .dots-head,
   .dots-row {
-    grid-template-columns: minmax(0, 1fr) 64px 64px 56px;
+    grid-template-columns: minmax(0, 1fr) 64px 56px;
   }
   .dots-row .kind {
     display: block;
@@ -171,7 +171,7 @@
 @media (max-width: 600px) {
   .dots-head,
   .dots-row {
-    grid-template-columns: minmax(0, 1fr) 46px 50px 44px;
+    grid-template-columns: minmax(0, 1fr) 50px 44px;
     gap: 0 10px;
   }
 }
@@ -181,7 +181,7 @@
   color: var(--muted);
 }
 
-/* The dashboard's benchmark cards: one per benchmark, the original, genesis and the picked king as bars. The type
+/* The dashboard's benchmark cards: one per benchmark, the original and the picked king as bars. The type
    follows the head and the king list: names in semibold, figures in bold, notes in small mono. */
 .bench-cards {
   --gap: var(--s-3);
@@ -230,7 +230,7 @@
 .bench-card-bars,
 .bench-card-labels {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: var(--s-1);
   text-align: center;
 }
@@ -267,7 +267,7 @@
 .bench-card-values .v.king small.noisy {
   color: var(--muted);
 }
-/* the bars stand on one baseline; a dotted line marks genesis's height across the three */
+/* the bars stand on one baseline; a dotted line marks the original's height across both */
 .bench-card-bars {
   position: relative;
   height: 112px;

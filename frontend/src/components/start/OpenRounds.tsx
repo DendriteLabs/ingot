@@ -76,7 +76,8 @@ export function OpenRounds() {
                   {!f.king ? fill(t.freshLine, { margin }) : below}
                   {f.king ? (
                     <small>
-                      {t.samples} · {fill(t.king, { king: numeral(f.king.name, q) })}
+                      {/* a narrow card breaks the line before the king, never inside its name */}
+                      {t.samples} · <span className="nowrap">{fill(t.king, { king: numeral(f.king.name, q) })}</span>
                     </small>
                   ) : null}
                 </span>

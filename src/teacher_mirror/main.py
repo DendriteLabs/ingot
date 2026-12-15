@@ -11,6 +11,12 @@ publishes the head in force at once. A head whose tokenizer, chat template or co
 the first head's is not published: a king's file pins them, so that is a new competition, not a
 rotation. The repo is public (PRIVATE says how a new one is created).
 
+Each head in the schedule also gets a BF16 GGUF in a public repo of its own (GGUF_REPO, one
+file), which the benchmark controller serves with llama.cpp to benchmark that head. A head
+missing it is converted on the next poll, so a failed conversion is tried again. The converter
+is the llama.cpp fork's convert_hf_to_gguf.py in a venv with torch: INGOT_GGUF_CONVERT holds the
+command (python and script); unset, no GGUF is made.
+
     ingot-teacher-mirror              # the service
     ingot-teacher-mirror --dry-run    # what is due now, once
     ingot-teacher-mirror --once       # mirror what is due now, once
@@ -21,7 +27,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import shlex
 import shutil
+import subprocess
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,6 +51,13 @@ PRIVATE = False
 # what a king's file pins of its teacher: the same in every head of one competition
 FIXED = ("config.json", "tokenizer.json", "tokenizer_config.json", "chat_template.jinja")
 AGENT = {"User-Agent": "ingot-teacher-mirror"}
+# one public repo per head with only its BF16 GGUF: benchmark pods serve a repo's single GGUF
+GGUF_REPO = "dendriteholdings/Affine-9B-head-{round}-GGUF"
+GGUF_FILE = "Affine-9B-head-{round}-BF16.gguf"
+# heads in force before this have none (the first, r000295, was converted by hand)
+GGUF_SINCE = datetime(2026, 12, 14, tzinfo=UTC)
+# what the converter reads from a head's commit
+GGUF_SOURCE = ["*.json", "*.safetensors", "*.jinja", "*.txt", "*.model"]
 
 
 def set_id(files: dict[str, str]) -> str:
@@ -173,6 +189,91 @@ def run_once(*, apply: bool, work_dir: Path | None = None, api: Any = None) -> b
     return True
 
 
+def gguf_card(round_name: str, repo: str, revision: str, source: dict[str, Any]) -> str:
+    return (
+        "---\nlicense: other\nbase_model: " + repo + "\ntags:\n- gguf\n---\n"
+        f"# Affine-9B-head {round_name}, BF16 GGUF\n\n"
+        f"Affine's head model as of round {round_name}, an original (teacher) of Ingot's"
+        " Affine-9B competition, converted to a single BF16 GGUF so llama.cpp can serve it"
+        " for the benchmarks.\n\n"
+        f"- Source: [{repo}](https://huggingface.co/{repo}) at revision `{revision}`"
+        f" (Affine file set `{source.get('files_id', '?')}`)\n"
+        "- Converted with `convert_hf_to_gguf.py --outtype bf16` from DendriteLabs/llama.cpp\n"
+        "- Weights unchanged: no quantization\n"
+    )
+
+
+def gguf_heads(*, apply: bool, work_dir: Path | None = None, api: Any = None) -> list[str]:
+    """Makes the BF16 GGUF of every scheduled head that has none yet; returns the rounds done (or,
+    without `apply`, due). One head per call: a conversion takes a while, the next poll does the
+    next."""
+    from huggingface_hub import HfApi
+    from huggingface_hub.errors import EntryNotFoundError, RepositoryNotFoundError
+
+    from common.models import _token
+
+    convert = os.environ.get("INGOT_GGUF_CONVERT", "").strip()
+    teacher = chain_spec().teacher(FAMILY)
+    if teacher.schedule is None:
+        return []
+    api = api or HfApi(token=_token())
+    try:
+        path = api.hf_hub_download(teacher.repo, teacher.schedule, revision=teacher.revision)
+        heads = teachers.parse(Path(path).read_text())
+    except (RepositoryNotFoundError, EntryNotFoundError):
+        return []
+    for head in heads:
+        round_name = str(head.source.get("source_round") or "")
+        if not round_name or head.active_from < GGUF_SINCE:
+            continue
+        repo = GGUF_REPO.format(round=round_name)
+        try:
+            if any(f.endswith(".gguf") for f in api.list_repo_files(repo)):
+                continue
+        except RepositoryNotFoundError:
+            pass
+        log.info("{} has no GGUF yet -> {}", round_name, repo)
+        if not apply:
+            return [round_name]
+        if not convert:
+            log.warning(
+                "INGOT_GGUF_CONVERT is not set: {} gets no GGUF and is not benchmarked", round_name
+            )
+            return []
+        work = Path(tempfile.mkdtemp(prefix="affine-gguf-", dir=work_dir))
+        try:
+            src = Path(
+                api.snapshot_download(
+                    teacher.repo,
+                    revision=head.revision,
+                    allow_patterns=GGUF_SOURCE,
+                    local_dir=work / "hf",
+                )
+            )
+            out = work / GGUF_FILE.format(round=round_name)
+            cmd = [*shlex.split(convert), str(src), "--outtype", "bf16", "--outfile", str(out)]
+            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+            api.create_repo(repo, exist_ok=True, private=False)
+            card = gguf_card(round_name, teacher.repo, head.revision, head.source)
+            api.upload_file(
+                path_or_fileobj=card.encode(),
+                path_in_repo="README.md",
+                repo_id=repo,
+                commit_message="Card",
+            )
+            api.upload_file(
+                path_or_fileobj=str(out),
+                path_in_repo=out.name,
+                repo_id=repo,
+                commit_message=f"BF16 GGUF of {round_name}",
+            )
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        log.info("{}: BF16 GGUF published to {}", round_name, repo)
+        return [round_name]
+    return []
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--dry-run", action="store_true", help="say what is due now, once, and exit")
@@ -190,6 +291,10 @@ def main() -> None:
     def step() -> bool:
         db.heartbeat(link.conn(), worker)
         run_once(apply=True, work_dir=a.work_dir)
+        try:
+            gguf_heads(apply=True, work_dir=a.work_dir)
+        except Exception as exc:  # the mirror itself must keep running; the next poll tries again
+            log.warning("GGUF of a head failed: {!r}", exc)
         return False
 
     forever(step, idle_s=POLL_S)

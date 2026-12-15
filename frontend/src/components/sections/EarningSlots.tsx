@@ -58,7 +58,13 @@ export function EarningSlots({ feed, round, now }: { feed: FeedState; round: Qua
                         from: roundShort(standIn),
                         to: roundShort(q),
                       })
-                    : `uid ${k.uid} · ends ${until(k.ends_at, now)}`}
+                    : (
+                      // on a narrow screen the line breaks after the uid, never inside the time
+                      <>
+                        <span className="nowrap">uid {k.uid} ·</span>{" "}
+                        <span className="nowrap">ends {until(k.ends_at, now)}</span>
+                      </>
+                    )}
                 </span>
               </span>
               <span className="earn-share">{Math.round(k.weight * 100)}%</span>

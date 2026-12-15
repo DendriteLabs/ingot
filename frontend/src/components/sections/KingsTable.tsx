@@ -31,11 +31,10 @@ interface Props {
   // what the reigning king is tagged: reigning, or final in a closed round
   crown?: string;
   recommended: string | null;
-  versus: string;
   top: number;
 }
 
-export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", recommended, versus, top }: Props) {
+export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", recommended, top }: Props) {
   const t = useTable(rows, { columns: SORTS, search, initial: { key: "king", dir: "desc" }, pageSize: 10 });
   const genesis = baselineOf(rows[0] ? roundOf(rows[0]) : undefined);
   const cols = useMemo<HeadCol[]>(
@@ -53,10 +52,10 @@ export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", re
         right: true,
         title: fill(page.gain.title, { genesis }),
       },
-      { key: "bench", label: "Bench", sortable: true, right: true, title: `Benchmarks at or above ${versus} · points over it in total` },
+      { key: "bench", label: "Bench", sortable: true, right: true, title: "Benchmarks at or above the original · points against it in total" },
       { key: "downloads", label: "Downloads", sortable: true, right: true },
     ],
-    [versus, genesis],
+    [genesis],
   );
 
   return (
@@ -102,7 +101,7 @@ export function KingsTable({ rows, netuid, now, reigning, crown = "reigning", re
                   </td>
                   <td className="r num">
                     {r.bench ? (
-                      <span title={`${signed(r.bench.sum)} points over ${versus} in total`}>
+                      <span title={`${signed(r.bench.sum)} points against the original in total`}>
                         {r.bench.ahead}/{r.bench.total}
                         <span className="muted">
                           {" "}

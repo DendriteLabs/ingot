@@ -210,6 +210,12 @@
     max-height: 260px;
   }
 }
+/* the narrowest phones: the three columns sit closer, so a king's numeral is written in full over its column */
+@media (max-width: 380px) {
+  .tok-cols {
+    gap: 8px;
+  }
+}
 
 /* the summary: per benchmark, each model's mean KL per token as a bar */
 .tok-sum {
@@ -317,13 +323,17 @@
   border: 0;
   background: none;
 }
+/* three boxes in a row on a narrow screen, or one under another on a phone: tighter rows, so a model's name and its
+   distance to the king are written in full */
+@media (max-width: 1100px) {
+  .tok-sum-row {
+    grid-template-columns: minmax(0, 1fr) 96px 48px;
+    gap: 10px;
+  }
+}
 @media (max-width: 760px) {
   .tok-sum {
     grid-auto-flow: row;
     grid-template-columns: minmax(0, 1fr);
-  }
-  .tok-sum-row {
-    grid-template-columns: minmax(0, 1fr) 96px 48px;
-    gap: 10px;
   }
 }

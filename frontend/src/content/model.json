@@ -54,6 +54,7 @@
       "teacher": "dendriteholdings/Affine-9B-head",
       "model": "Affine 9B",
       "format": "6 GB cap",
+      "benchFrom": "2026-12-15T14:28:00Z",
       "genesisFile": "Ingot-genesis-Affine-9B-6GB.gguf",
       "gb": 5.63,
       "originalGb": 18.85,
@@ -105,6 +106,7 @@
       "teacher": "Qwen/Qwen3.8-27B",
       "ladder": "/data/kl-ladder.json",
       "format": "10 GB cap",
+      "benchFrom": "2026-12-15T14:28:00Z",
       "tokenDemo": true,
       "gb": 5.95,
       "originalGb": 54.66,
@@ -142,6 +144,7 @@
       "quant": "q2",
       "teacher": "Qwen/Qwen4-35B-A3B",
       "format": "12 GB cap",
+      "benchFrom": "2026-12-15T14:28:00Z",
       "packing": "PQ2_0",
       "serveFlags": "--spec-type ngram-mod",
       "genesisFile": "Ingot-genesis-35B-Q2.gguf",
@@ -365,6 +368,44 @@
           "GPQA Diamond": ["GPQA Diamond"]
         }
       }
+    },
+    "affine_6gb": {
+      "protocol": "g2-prism-t1-k20-pp1-32k-150",
+      "topK": 20,
+      "teacherRun": "Affine-9B-head-r000295",
+      "teacherPrefix": "Affine-9B-head-",
+      "genesisRun": "Ingot-genesis-Affine-9B-6GB-g2",
+      "benchmarks": [
+        {
+          "name": "BFCL v4 Multi-turn",
+          "kind": "Function calling"
+        },
+        {
+          "name": "IFBench",
+          "kind": "Instructions"
+        },
+        {
+          "name": "LongBench v2 Short",
+          "kind": "Long context"
+        },
+        {
+          "name": "GPQA Diamond",
+          "kind": "Science"
+        },
+        {
+          "name": "MMLU-Pro",
+          "kind": "Knowledge"
+        },
+        {
+          "name": "PolyMATH",
+          "kind": "Math"
+        },
+        {
+          "name": "BBEH Time Arithmetic",
+          "kind": "Dates"
+        }
+      ],
+      "aa": null
     }
   },
   "sizes": [

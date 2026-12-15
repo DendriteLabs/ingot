@@ -13,7 +13,7 @@ export interface DotModel {
   sub?: string;
   repo: string;
 }
-const WHICH: Which[] = ["teacher", "genesis", "king"];
+const WHICH: Which[] = ["teacher", "king"];
 
 const at = (v: number) => `${Math.min(100, Math.max(0, v))}%`;
 // the scale's marks, drawn over the full width of the tracks
@@ -47,7 +47,7 @@ function Track({ r, models }: { r: BenchRow; models: Record<Which, DotModel> }) 
   const on = i == null ? null : WHICH[i];
   const move = (e: PointerEvent<HTMLDivElement>) => setX(pointerShare(e));
   const value = on ? r[on] : null;
-  const vs = on && on !== "genesis" && value != null && r.genesis != null ? value - r.genesis : null;
+  const vs = on === "king" && value != null && r.teacher != null ? value - r.teacher : null;
   return (
     <div
       className={`track${on ? " pointing" : ""}`}
@@ -56,40 +56,29 @@ function Track({ r, models }: { r: BenchRow; models: Record<Which, DotModel> }) 
       onPointerLeave={() => setX(null)}
       onClick={() => on && window.open(hubUrl(models[on].repo), "_blank", "noopener")}
     >
-      {r.genesis != null && r.king != null ? (
+      {r.teacher != null && r.king != null ? (
         <i
           className="span"
-          style={{ left: at(Math.min(r.genesis, r.king)), width: at(Math.abs(r.king - r.genesis)) }}
+          style={{ left: at(Math.min(r.teacher, r.king)), width: at(Math.abs(r.king - r.teacher)) }}
         />
       ) : null}
       {r.teacher != null ? <i className="t" style={{ left: at(r.teacher) } as CSSProperties} /> : null}
-      {r.genesis != null ? <i className="g" style={{ left: at(r.genesis) }} /> : null}
       {r.king != null ? <i className="k" style={{ left: at(r.king) }} /> : null}
       {x != null ? <Crosshair x={value ?? x} reading={on ? undefined : `${x.toFixed(1)}%`} /> : null}
       {on && value != null ? (
         <span className={`dot-tip${value > 70 ? " left" : ""}`} style={{ left: at(value) }}>
           <b>{models[on].label}</b> {value.toFixed(1)}%
-          {vs != null ? ` · ${signed(vs)} pts over ${models.genesis.label}` : ""}
+          {vs != null ? ` · ${signed(vs)} pts against ${models.teacher.label}` : ""}
         </span>
       ) : null}
     </div>
   );
 }
 
-// six benchmarks on one 0–100 scale: the original as a tick, genesis hollow, the king in brass; each line can be pointed at
-export function BenchDots({
-  rows,
-  versus,
-  king,
-  models,
-}: {
-  rows: BenchRow[];
-  versus: string;
-  king: string;
-  models: Record<Which, DotModel>;
-}) {
+// the benchmarks on one 0–100 scale: the original as a tick, the king in brass; each line can be pointed at
+export function BenchDots({ rows, king, models }: { rows: BenchRow[]; king: string; models: Record<Which, DotModel> }) {
   return (
-    <div role="table" aria-label={`Benchmark scores of the original, ${versus} and King ${king}`}>
+    <div role="table" aria-label={`Benchmark scores of the original and King ${king}`}>
       <div className="dots-head" role="row">
         <span role="columnheader">BENCHMARK</span>
         <span role="columnheader" className="dots-scale" aria-hidden="true">
@@ -100,9 +89,8 @@ export function BenchDots({
           ))}
         </span>
         <span role="columnheader">ORIGINAL</span>
-        <span role="columnheader">{versus.toUpperCase()}</span>
         <span role="columnheader">{king}</span>
-        <span role="columnheader" title={`King minus ${versus}, in points`}>
+        <span role="columnheader" title="King minus the original, in points">
           Δ
         </span>
       </div>
@@ -123,7 +111,6 @@ export function BenchDots({
             <span className="t" role="cell">
               {cell(r, "teacher")}
             </span>
-            <span role="cell">{cell(r, "genesis")}</span>
             <span className="k" role="cell">
               {cell(r, "king")}
             </span>

@@ -72,7 +72,6 @@ export function ArchiveChapter({ closed }: { closed: ClosedChapter }) {
           reigning={king?.name ?? null}
           crown={a.final}
           recommended={null}
-          versus={model.rounds[q].versus}
           top={Math.max(1, ...own.map((r) => r.gain))}
         />
       </Section>

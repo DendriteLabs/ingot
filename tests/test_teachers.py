@@ -140,3 +140,60 @@ def test_a_pinned_teacher_is_fetched_once(tmp_path: Path, spec, monkeypatch):
     held = eval_main.Teachers(spec, ["qwen38_27b"], snapshot=snapshot, clock=lambda: 1e9)
     assert held["qwen38_27b"] is held["qwen38_27b"]
     assert fetched == [("Qwen/Qwen3.8-27B", "main")]
+
+
+def test_each_scheduled_head_gets_its_bf16_gguf_once(tmp_path: Path, monkeypatch):
+    import sys
+
+    from huggingface_hub.errors import RepositoryNotFoundError
+
+    from teacher_mirror import main as mirror
+
+    def not_found(repo: str) -> RepositoryNotFoundError:
+        # what the hub raises for a repo that does not exist; its HTTP response is not needed here
+        err = RepositoryNotFoundError.__new__(RepositoryNotFoundError)
+        err.args = (repo,)
+        return err
+
+    old = teachers.Head(A, datetime(2026, 12, 1, tzinfo=UTC), {"source_round": "r000100"})
+    head = teachers.Head(B, MON_NOON, {"source_round": "r000301", "files_id": "f"})
+    schedule = tmp_path / "schedule.json"
+    schedule.write_text(teachers.document([old, head], source="https://x"))
+    repos: dict[str, list[str]] = {"dendriteholdings/Affine-9B-head-r000295-GGUF": ["x.gguf"]}
+    uploads: list[tuple[str, str]] = []
+
+    class Api:
+        def hf_hub_download(self, repo, filename, revision=None):
+            return str(schedule)
+
+        def list_repo_files(self, repo):
+            if repo not in repos:
+                raise not_found(repo)
+            return repos[repo]
+
+        def snapshot_download(self, repo, revision, allow_patterns, local_dir):
+            assert revision == B
+            Path(local_dir).mkdir(parents=True)
+            (Path(local_dir) / "config.json").write_text("{}")
+            return local_dir
+
+        def create_repo(self, repo, exist_ok, private):
+            assert not private
+            repos.setdefault(repo, [])
+
+        def upload_file(self, path_or_fileobj, path_in_repo, repo_id, commit_message):
+            uploads.append((repo_id, path_in_repo))
+            repos[repo_id].append(path_in_repo)
+
+    # a stand-in converter: writes the --outfile it is given
+    fake = tmp_path / "convert.py"
+    fake.write_text("import sys; open(sys.argv[sys.argv.index('--outfile') + 1], 'w').write('x')")
+    monkeypatch.setenv("INGOT_GGUF_CONVERT", f"{sys.executable} {fake}")
+    assert mirror.gguf_heads(apply=False, api=Api()) == ["r000301"]
+    assert uploads == []
+    assert mirror.gguf_heads(apply=True, work_dir=tmp_path, api=Api()) == ["r000301"]
+    repo = "dendriteholdings/Affine-9B-head-r000301-GGUF"
+    assert uploads == [(repo, "README.md"), (repo, "Affine-9B-head-r000301-BF16.gguf")]
+    assert mirror.gguf_heads(apply=True, work_dir=tmp_path, api=Api()) == [], "done once"
+    left = [p.name for p in tmp_path.iterdir() if p.name.startswith("affine-gguf-")]
+    assert left == [], "work dir removed"

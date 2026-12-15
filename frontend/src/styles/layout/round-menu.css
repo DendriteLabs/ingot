@@ -186,13 +186,14 @@
 /* a phone's header has no room for the square beside the model's size and the numeral, and the button is drawn tighter */
 @media (max-width: 430px) {
   .round-more {
-    padding: 0 22px 0 6px;
+    padding: 0 20px 0 6px;
   }
   .round-more::after {
-    right: 9px;
+    right: 8px;
   }
   .round-more-king {
     letter-spacing: -0.015em;
+    word-spacing: -0.25em;
   }
   .round-more-king .round-mark:not(.stale) {
     display: none;
