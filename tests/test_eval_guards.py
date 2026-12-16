@@ -235,5 +235,5 @@ def test_a_large_teachers_kv_cache_is_pinned_and_others_are_not(tmp_path):
 
     teacher = tmp_path / "models--Qwen--Qwen3.8-27B" / "snapshots" / "abc"
     other = tmp_path / "models--dendriteholdings--Affine-9B-head" / "snapshots" / "def"
-    assert servers._kv_cache_flags(teacher) == ["--kv-cache-memory", str(32 * (1 << 30))]
+    assert servers._kv_cache_flags(teacher) == ["--kv-cache-memory", str(24 * (1 << 30))]
     assert servers._kv_cache_flags(other) == []

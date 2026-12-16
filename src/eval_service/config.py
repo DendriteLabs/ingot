@@ -24,7 +24,7 @@ LLAMA_GPU_MARGIN_BYTES = 2 * GIB
 # KV cache a teacher's vLLM server holds, by a name in its model's path, pinned instead of what
 # --gpu-memory-utilization leaves: an eval of a large teacher is bound by how many of its answers
 # fit in the cache at once. The rest of the GPU must still hold the server's peak activations.
-TEACHER_KV_CACHE_BYTES = {"Qwen3.8-27B": 32 * (1 << 30)}
+TEACHER_KV_CACHE_BYTES = {"Qwen3.8-27B": 24 * (1 << 30)}
 VLLM_FLAGS_BY_ARCH = {
     "Qwen4MoeForConditionalGeneration": ["--engram-config", '{"disk_offload": true}'],
 }
