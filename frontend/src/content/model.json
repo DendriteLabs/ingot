@@ -206,12 +206,12 @@
         {
           "name": "τ³-bench Airline",
           "kind": "Tool use",
-          "since": "2026-12-16T14:00:00Z"
+          "since": "2026-12-16T15:55:00Z"
         },
         {
           "name": "τ³-bench Banking",
           "kind": "Tool use",
-          "since": "2026-12-16T14:00:00Z"
+          "since": "2026-12-16T15:55:00Z"
         },
         {
           "name": "BFCL v4 Multi-turn",
@@ -220,7 +220,7 @@
         {
           "name": "AutomationBench",
           "kind": "Workflows",
-          "since": "2026-12-16T14:00:00Z"
+          "since": "2026-12-16T15:55:00Z"
         },
         {
           "name": "LongBench v2 Medium",
