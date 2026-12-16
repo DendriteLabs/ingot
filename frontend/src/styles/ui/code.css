@@ -28,3 +28,18 @@
 .run-copy {
   margin-top: 12px;
 }
+.run .link {
+  white-space: nowrap;
+}
+@media (max-width: 850px) {
+  .code-lines {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 12px;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .code-lines > div + div {
+    margin-top: 12px;
+  }
+}

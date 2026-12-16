@@ -5,9 +5,7 @@ import type { Quant } from "../types/feed";
 import { useFeed } from "./useFeed";
 import { useQueryParam } from "./useQueryParam";
 
-// the competition every page shows: the one ?round= names when it is open, else the one last picked, else the default
-// (model.json's round; the first open one if it is closed). One selection for the start page, the dashboard and the
-// header's menu; pick() switches it everywhere, and the default's address names no round
+// An explicit round in the URL takes precedence over the shared selection.
 export function useRound() {
   const { state } = useFeed();
   const [slug, setSlug] = useQueryParam("round");
@@ -24,9 +22,9 @@ export function useRound() {
   const pick = useCallback(
     (q: Quant) => {
       rememberRound(q);
-      setSlug(q === fallback ? "" : roundSlug(q));
+      setSlug(roundSlug(q));
     },
-    [fallback, setSlug],
+    [setSlug],
   );
   return { round, open, pick };
 }

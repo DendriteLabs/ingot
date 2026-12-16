@@ -1,10 +1,10 @@
-/* Kings: earning slots, king names. Earning now and the registration cost share a row, the slots two thirds. */
+/* Payouts and registration cost share a row. */
 .earn-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--s-4);
   align-items: stretch;
-  margin-top: 40px;
+  margin-top: var(--s-5);
 }
 .earn-row > .fig {
   margin-top: 0;
@@ -73,63 +73,6 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.slots {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--s-3);
-}
-/* each slot the lineage's plain panel; the shown competition's king marked in brass along the top */
-.slot {
-  min-width: 0;
-  display: grid;
-  /* the name at the top, who and until when at the foot, as tall as the registration cost beside them */
-  align-content: space-between;
-  padding: var(--s-4);
-  background: var(--panel);
-  border: 1px solid var(--line);
-}
-.slot.newest {
-  box-shadow: inset 0 2px 0 var(--accent);
-}
-.slot.open {
-  background: none;
-  border: 1px dashed var(--line-strong);
-}
-.slot-share {
-  font-weight: 600;
-  font-size: var(--t-small);
-}
-.slot-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--s-2);
-}
-.slot-n {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--t-lead);
-  font-weight: 600;
-  transition: color 0.15s;
-}
-.slot-n:hover {
-  color: var(--accent);
-}
-.slot.newest .slot-n {
-  color: var(--ink);
-}
-.slot-meta {
-  margin-top: var(--s-2);
-  line-height: 1.6;
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  color: var(--muted);
-}
 .king-n {
   font-weight: 500;
 }
@@ -139,159 +82,20 @@
 .reigning .king-n {
   color: var(--ink);
 }
-@media (max-width: 1100px) {
-  .slots {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (max-width: 900px) {
   .earn-row {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 600px) {
-  .slots {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-}
-
-/* the king's stat links to its model; under how long it has held, its reign window */
 .stat-link:hover {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
-.reign-note {
-  display: grid;
-  gap: 6px;
-}
-.reign-note .bar {
-  min-width: 0;
-  width: 100%;
-}
 
-/* one slot per competition: as wide as the competitions above, the shown one's empty slot outlined in brass */
-.slots.per-round {
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-}
-@media (max-width: 600px) {
-  .slots.per-round {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .slots.per-round .slot {
-    padding: 14px 14px 16px;
-  }
-  .slots.per-round .slot-n {
-    font-size: var(--t-body);
-  }
-}
-.slot.open.current {
-  border-color: var(--accent);
-}
-/* why nobody is paid in an empty slot */
-.slot-why {
-  display: block;
-  margin-top: var(--s-1);
-  font-size: var(--t-label);
-  opacity: 0.8;
-}
-
-/* the kings: the lineage beside the list of kings, the two the same height */
-.kings-board {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--s-4);
-  align-items: stretch;
-}
-.lineage-plain {
-  min-width: 0;
-  padding: var(--s-3) var(--s-3) var(--s-1) 0;
-  border: 1px solid var(--line);
-  background-color: var(--panel);
-}
-/* as tall as the chart: a few kings share it, more scroll inside */
-.king-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  height: 0;
-  min-height: 100%;
-  overflow-y: auto;
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) auto;
-  grid-auto-rows: max-content;
-  column-gap: var(--s-4);
-  border: 1px solid var(--line);
-  background: var(--panel);
-}
-.king-list li {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-  padding: var(--s-3) var(--s-4);
-  border-bottom: 1px solid var(--line);
-}
-.king-list li:last-child {
-  border-bottom: 0;
-}
-/* the reigning king: a brass edge and a wash, as the old list had it */
-.king-list li.current {
-  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-.king-list-n {
-  font-size: var(--t-lead);
-  font-weight: 700;
-  line-height: 1;
-}
-.king-list-who {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.king-list-who a,
-.king-list-who > :first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  transition: color 0.15s;
-}
-.king-list-who a:hover {
-  color: var(--accent);
-}
-/* a note longer than its column wraps rather than losing its end */
-.king-list-meta {
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  line-height: 1.45;
-  color: var(--muted);
-}
-.king-list-gain {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.king-list li.start:not(.current) .king-list-who a,
-.king-list li.start:not(.current) .king-list-who > :first-child,
-.king-list li.start:not(.current) .king-list-gain {
-  color: var(--muted);
-  font-weight: 500;
-}
-/* a phone's earning rows sit closer, so a king's uid and the end of its pay fit on one line */
 @media (max-width: 600px) {
   .earn-list {
     column-gap: var(--s-3);
-  }
-}
-@media (max-width: 960px) {
-  .kings-board {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .king-list {
-    height: auto;
-    max-height: 320px;
   }
 }
 

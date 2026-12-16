@@ -1,170 +1,147 @@
-/* The dashboard's head: the page's title on the left, the picked competition's card on the right. */
-.round-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
-  gap: var(--s-6) var(--s-7);
-  /* the title stands level with the card's middle */
+.miner-intro, .target-links {
+  display: flex;
   align-items: center;
-  margin-top: var(--s-6);
+  flex-wrap: wrap;
+  gap: var(--s-3) var(--s-5);
 }
-/* the first section follows the head as closely as it would follow the page's top */
-.round-head + .sec {
-  padding-top: var(--s-7);
+.miner-intro {
+  margin-top: 36px;
 }
-.round-eyebrow {
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+.miner-intro h1 {
+  font-size: 38px;
+  line-height: 1.15;
+  letter-spacing: -.03em;
+}
+.subnet {
+  font: var(--t-label)/1.4 var(--mono);
   color: var(--muted);
 }
-.round-title {
-  margin-top: var(--s-3);
-  font-size: var(--t-figure);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
-}
-.round-lede {
-  margin-top: var(--s-4);
-  max-width: 520px;
-  color: var(--fg-2);
-}
-/* the picked competition's model, named in the sentence */
-.round-lede b {
+.miner-intro .btn {
+  margin-left: auto;
   font-weight: 600;
-  color: var(--fg);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
-
-/* the card: the open competitions as tabs, a third each, and the picked one's king and figures */
-.round-card {
-  padding: var(--s-4) var(--s-5) var(--s-5);
+.miner-head .model-switch {
+  margin-top: 24px;
+}
+.targets {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(3, 1fr);
   border: 1px solid var(--line);
   background: var(--panel);
+  margin-top: var(--s-4);
 }
-.round-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-3);
-  margin-bottom: var(--s-4);
-  border-bottom: 1px solid var(--line);
+.targets > div {
+  padding: 22px 20px;
 }
-.round-tab {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding-bottom: var(--s-2);
-  /* the mark under the picked one sits on the row's rule */
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
+.targets > div + div {
+  border-left: 1px solid var(--line);
+}
+.targets dt {
+  font: var(--t-label)/1.5 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.targets dd:first-of-type {
+  margin-top: 8px;
+  font-size: clamp(20px, 2.1vw, 26px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+.target-king dd:first-of-type {
+  color: var(--ink);
+}
+.targets dd + dd {
+  margin-top: 8px;
+  font-size: var(--t-small);
+  line-height: 1.4;
   color: var(--fg-2);
 }
-.round-tab:hover {
-  color: var(--fg);
-}
-.round-tab.on {
-  border-bottom-color: var(--accent);
-  color: var(--fg);
-}
-.round-tab-name {
-  font-size: var(--t-small);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.round-tab-format {
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  color: var(--muted);
-}
-.beat {
-  margin: 0;
-}
-.beat dt {
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  letter-spacing: 0.06em;
+.targets > :last-child dd:first-of-type::first-letter {
   text-transform: uppercase;
-  color: var(--muted);
 }
-.beat dd {
-  margin: 0;
+.target-links {
+  margin-top: var(--s-4);
+  font-size: 15px;
+  color: var(--fg-2);
 }
-.beat-name {
-  margin-top: var(--s-1);
-  font-size: var(--t-value);
-  font-weight: 700;
-  line-height: 1.15;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.target-links a:hover, .target-king a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-.beat-name a {
-  transition: color 0.15s;
+.miner-head + .sec {
+  padding-top: var(--s-6);
 }
-.beat-name a:hover {
-  color: var(--accent);
-}
-/* the two figures on the tabs' columns: the gain under the first two, the margin under the third; the gain's label in
-   two lines (what, then on what), so it never runs into the margin's and keeps one height on every competition */
-.beat-facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: auto auto;
-  column-gap: var(--s-3);
-  row-gap: var(--s-1);
-  margin: var(--s-4) 0 0;
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--line);
-}
-.beat-fact {
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  min-width: 0;
-}
-.beat-fact.wide {
-  grid-column: span 2;
-}
-.beat-fact dt {
-  align-self: start;
-  display: grid;
-  font-family: var(--mono);
-  font-size: var(--t-label);
-  letter-spacing: 0.06em;
-  line-height: 1.5;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.beat-fact dd {
-  margin: 0;
-}
-.beat-value {
-  font-size: var(--t-lead);
-  font-weight: 700;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-/* before the feed: the card's place, empty */
-.round-card.waiting {
-  height: 210px;
-  background: linear-gradient(90deg, var(--grid), transparent, var(--grid));
-  background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .round-card.waiting {
-    animation: none;
+@media (max-width: 860px) {
+  .targets {
+    grid-template-columns: 1.35fr 1fr;
+  }
+  .targets > div:nth-child(odd) {
+    border-left: 0;
+  }
+  .targets > div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+  .targets > div {
+    padding: var(--s-4);
   }
 }
-@media (max-width: 900px) {
-  .round-head {
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: var(--s-6);
+@media (max-width: 650px) {
+  .miner-intro {
+    margin-top: 22px;
+    gap: 8px;
   }
-  .round-title {
-    font-size: var(--t-value);
+  .miner-intro h1 {
+    font-size: 26px;
+  }
+  .subnet {
+    order: 3;
+    flex-basis: 100%;
+    font-size: 12px;
+  }
+  .miner-intro .btn {
+    padding: 0 10px;
+  }
+  .targets > div {
+    padding: 14px 12px;
+  }
+  .targets dt {
+    font-size: 11px;
+  }
+  .targets dd:first-of-type {
+    font-size: clamp(16px, 4.5vw, 20px);
+  }
+  .targets dd + dd, .target-links {
+    font-size: var(--t-label);
+  }
+  .target-links {
+    gap: 8px 16px;
+  }
+}
+@media (max-width: 370px) {
+  .miner-intro h1 {
+    font-size: 23px;
+  }
+  .miner-intro .btn {
+    font-size: 13px;
+    padding: 0 6px;
+  }
+}
+@media (max-width: 345px) {
+  .miner-intro h1 {
+    font-size: 21px;
+  }
+  .miner-intro .btn {
+    font-size: 12px;
+  }
+  .target-king dd a {
+    white-space: nowrap;
+  }
+  .target-king dd:first-of-type a {
+    white-space: normal;
   }
 }

@@ -1,95 +1,67 @@
-import { useEffect, useRef } from "react";
-import page from "../../content/page.json";
+import { useEffect, type ReactNode } from "react";
+import model from "../../content/model.json";
 import start from "../../content/start.json";
 import { useFeed } from "../../hooks/useFeed";
-import { useModel } from "../../hooks/useModel";
-import { useQueryParam } from "../../hooks/useQueryParam";
-import { useRound } from "../../hooks/useRound";
-import model from "../../content/model.json";
-import { day, hubUrl } from "../../lib/format";
-import { crownedIn, liveRound, roundFacts, roundSlug, roundSpans } from "../../lib/rounds";
+import { hubUrl } from "../../lib/format";
+import { roundFacts, roundModel } from "../../lib/rounds";
 import { fill } from "../../lib/text";
-import type { Quant } from "../../types/feed";
+import type { King, Quant } from "../../types/feed";
+import { Icon } from "../ui/Icon";
 import { KingIngot } from "./KingIngot";
-import { OpenRounds } from "./OpenRounds";
 
-type HeroText = Pick<typeof start.hero, "title" | "titleAccent"> & { pageTitle?: string };
-// the title follows the live round: a round with its own in start.json gets it
-const HERO_ROUNDS = start.heroRounds as Record<string, HeroText | undefined>;
-// the page's title as index.html has it
-const START_TITLE = document.title;
+const h = start.hero;
 
-export function Hero() {
+export function Hero({ round, king, picker }: { round: Quant; king: King | null; picker: ReactNode }) {
   const { state } = useFeed();
-  const { round } = useRound();
-  // the bar's scale, to compare the two: the whole way to the original, or (?bar=zoom) its first part
-  const [bar] = useQueryParam("bar");
-  const { king } = useModel(round);
+  const r = model.rounds[round];
+  const name = roundModel(round);
+  const repo = king && hubUrl(king.hf_repo);
+  const smaller = "originalGb" in r ? (r.originalGb / r.gb).toFixed(1) : null;
   const facts = state.data ? roundFacts(state.data, round) : null;
-  const margin = facts ? +(facts.margin * 100).toFixed(2) : 1.5;
-  const kings = state.data?.kings ?? [];
-  // the first bar is cast king by king; a bar switched to stands cast, and fades in
-  const first = useRef(round);
-  const switched = useRef(false);
-  if (round !== first.current) switched.current = true;
-  // before the feed loads the round is already known, so the words do not change under the reader
-  const live = liveRound(kings) ?? (model.round as Quant);
-  // a round just opened has no king yet: a line in the mould instead of the bar
-  const from = !crownedIn(kings, round) ? (roundSpans(kings, [round])[0]?.from ?? null) : null;
-  const h: HeroText = (live && HERO_ROUNDS[live]) || start.hero;
   useEffect(() => {
-    document.title = h.pageTitle ?? START_TITLE;
-  }, [h.pageTitle]);
+    document.title = `Ingot · ${name} quantized`;
+  }, [name]);
   return (
-    <header className="hero">
-      <div className="hero-text">
-        <div>
-          <p className="round-eyebrow">{start.hero.eyebrow}</p>
-          <h1 className="round-title">
-            {h.title}
-            <br />
-            <span className="ink">{h.titleAccent}</span>
-          </h1>
+    <header className="model-hero">
+      <div className="model-intro">
+        <div className="release-line">
+          <span className="label">{h.eyebrow}</span>
+          {picker}
         </div>
-        <div className="hero-side">
-          <p className="hero-lede">{start.hero.lede}</p>
+        <h1>
+          {name}
+          {smaller && (
+            <span>{fill(h.smaller, { times: smaller })}</span>
+          )}
+        </h1>
+        <p className="model-lede">{h.intro}</p>
+        {king && repo ? (
           <div className="model-actions">
-            <a className="btn primary" href={start.hero.primaryHref}>
-              {start.hero.primary}
+            <a className="btn primary" href={repo} target="_blank" rel="noopener">
+              {h.primary} <Icon name="external" size={18} />
             </a>
-            <a
-              className="btn"
-              href={king ? hubUrl(king.hf_repo) : page.links.huggingface}
-              target="_blank"
-              rel="noopener"
-            >
-              {start.hero.secondary}
-            </a>
+            {king.hf_file && (
+              <a className="btn" href={`${repo}/resolve/main/${encodeURIComponent(king.hf_file)}?download=true`}>
+                <Icon name="download" size={17} /> {h.download}
+              </a>
+            )}
           </div>
-        </div>
+        ) : (
+          <p role="status" className="release-state">{state.data ? h.none : state.error ? h.failed : h.loading}</p>
+        )}
       </div>
-      <OpenRounds />
-      <div className="hero-ingot" role="tabpanel" aria-labelledby={`round-tab-${roundSlug(round)}`}>
-        {state.data && from ? (
-          <p className="ingot-waiting">{fill(start.ingot.waiting, { margin, from: day(Date.parse(from)) })}</p>
-        ) : state.data ? (
+      <div className="model-cast">
+        {state.data && facts ? (
           <KingIngot
             key={round}
             kings={state.data.kings}
-            margin={margin}
+            margin={+(facts.margin * 100).toFixed(2)}
             round={round}
             datasets={state.data.datasets}
-            settled={switched.current}
-            zoom={bar === "zoom"}
+            inert
           />
-        ) : state.error ? (
-          // no feed and nothing kept from an earlier visit: the mould, with a line saying so
-          <p className="ingot-waiting">{page.loading.failed}</p>
-        ) : (
-          <div className="king-ingot waiting" aria-hidden="true">
-            <div className="ingot" />
-          </div>
-        )}
+        ) : null}
+        {"diskGb" in r && <p className="model-cast-note">{fill(h.disk, { gb: r.diskGb })}</p>}
       </div>
     </header>
   );

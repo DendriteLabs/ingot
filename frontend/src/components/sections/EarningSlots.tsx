@@ -12,7 +12,7 @@ import type { FeedState, Quant } from "../../types/feed";
 export function EarningSlots({ feed, round, now }: { feed: FeedState; round: Quant; now: number }) {
   const { reign } = feed;
   const ended = (crowned: string) => Date.parse(crowned) + reign.reign_days * 86_400_000;
-  const { slots, perRound } = earningSlots(feed);
+  const { slots, perRound } = earningSlots(feed, now);
   const share = shareWords(roundFacts(feed, round).kingShare);
   const note =
     perRound != null
@@ -29,7 +29,7 @@ export function EarningSlots({ feed, round, now }: { feed: FeedState; round: Qua
         <div className="fig-hint">{note}</div>
       </div>
       <ol className="earn-list">
-        {slots.map(({ key, round: q, king: k, unpaid, earlier, standIn }, i) => {
+        {slots.map(({ key, round: q, king: k, unpaid, earlier }, i) => {
           const marked = perRound != null ? q === round : i === 0;
           const where = q && perRound != null ? roundShort(q) : "";
           return k ? (
@@ -43,28 +43,9 @@ export function EarningSlots({ feed, round, now }: { feed: FeedState; round: Qua
                     {kingName(k.name)}
                   </a>
                 )}
-                <span
-                  className="earn-meta"
-                  title={
-                    standIn && q
-                      ? fill(page.kings.standInTitle, { from: roundShort(standIn), to: roundShort(q) })
-                      : undefined
-                  }
-                >
-                  {standIn && q
-                    ? fill(page.kings.standIn, {
-                        uid: k.uid,
-                        ends: until(k.ends_at, now),
-                        from: roundShort(standIn),
-                        to: roundShort(q),
-                      })
-                    : (
-                      // on a narrow screen the line breaks after the uid, never inside the time
-                      <>
-                        <span className="nowrap">uid {k.uid} ·</span>{" "}
-                        <span className="nowrap">ends {until(k.ends_at, now)}</span>
-                      </>
-                    )}
+                <span className="earn-meta">
+                  {!earlier && <span className="nowrap">UID {k.uid} · </span>}
+                  <span className="nowrap">ends {until(k.ends_at, now)}</span>
                 </span>
               </span>
               <span className="earn-share">{Math.round(k.weight * 100)}%</span>

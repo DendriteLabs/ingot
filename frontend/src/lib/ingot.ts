@@ -72,6 +72,8 @@ export const NEXT = 24;
 
 export interface Bar {
   cols: number;
+  depth: number;
+  height: number;
   // every block as [x, y, z] in the order blocks are filled, which is also far to near: column by column along the
   // bar, each column sheet by sheet from the back to the front, each sheet from the foot up. A king's blocks are so
   // whole upright sheets: the front of one column and the back of the next
@@ -82,31 +84,47 @@ export interface Bar {
   stub: number;
 }
 
-const BARS = new Map<number, Bar>();
-export function barOf(cols: number): Bar {
-  const kept = BARS.get(cols);
+const BARS = new Map<string, Bar>();
+export function barOf(cols: number, depth = DEPTH, height = HEIGHT): Bar {
+  const key = `${cols}-${depth}-${height}`;
+  const kept = BARS.get(key);
   if (kept) return kept;
   const order: [number, number, number][] = [];
-  const index = new Int32Array(cols * DEPTH * HEIGHT).fill(-1);
+  const index = new Int32Array(cols * depth * height).fill(-1);
   let stub = 0;
   for (let x = 0; x < cols; x++) {
-    for (let y = DEPTH - 1; y >= 0; y--) {
-      for (let z = 0; z < HEIGHT; z++) {
+    for (let y = depth - 1; y >= 0; y--) {
+      for (let z = 0; z < height; z++) {
         const inset = INSET[z];
-        if (x < inset || x >= cols - inset || y < inset || y >= DEPTH - inset) continue;
-        index[(x * HEIGHT + z) * DEPTH + y] = order.length;
+        if (x < inset || x >= cols - inset || y < inset || y >= depth - inset) continue;
+        index[(x * height + z) * depth + y] = order.length;
         order.push([x, y, z]);
       }
     }
     if (x === STUB - 1) stub = order.length;
   }
-  const bar = { cols, order, index, stub };
-  BARS.set(cols, bar);
+  const bar = { cols, depth, height, order, index, stub };
+  BARS.set(key, bar);
   return bar;
 }
 
 export const blockAt = (bar: Bar, x: number, y: number, z: number) =>
-  x < 0 || x >= bar.cols || y < 0 || y >= DEPTH || z < 0 || z >= HEIGHT ? -1 : bar.index[(x * HEIGHT + z) * DEPTH + y];
+  x < 0 || x >= bar.cols || y < 0 || y >= bar.depth || z < 0 || z >= bar.height ? -1 : bar.index[(x * bar.height + z) * bar.depth + y];
+
+// Keep the cubes on the same grid. Fit the length to the desired block count after rounding the cross-section.
+export function scaledBar(full: Bar, ratio: number) {
+  const scale = Math.cbrt(ratio);
+  const height = Math.max(2, Math.round(full.height * scale));
+  const depth = Math.max(4, Math.round(full.depth * scale));
+  let section = 0;
+  let bevel = 0;
+  for (const inset of INSET.slice(0, height)) {
+    const width = depth - 2 * inset;
+    section += width;
+    bevel += width * 2 * inset;
+  }
+  return barOf(Math.round((full.order.length * ratio + bevel) / section), depth, height);
+}
 
 // the scan runs from 0 to n as the kings are cast one by one, then rests a moment at `end`; the pointer's places
 // past the kings are n for the next king and n + 1 for the original
@@ -181,7 +199,7 @@ export function ownerOf(block: number, ends: number[]): number {
 
 // the block whose face shows under a point, of the blocks from..to - 1: the nearest first, each by the faces no
 // other of those blocks covers; -1 where none shows
-function blockUnder(v: View, bar: Bar, px: number, py: number, from: number, to: number): number {
+export function blockUnder(v: View, bar: Bar, px: number, py: number, from: number, to: number): number {
   const [u, w] = [(px - v.ox) / v.s, (v.oy - py) / v.s];
   const there = (x: number, y: number, z: number) => {
     const i = blockAt(bar, x, y, z);

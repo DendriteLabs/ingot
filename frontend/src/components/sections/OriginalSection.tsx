@@ -34,10 +34,12 @@ function AffineMark({ size = 36 }: { size?: number }) {
 // the clock to the next slot a new version can take over at, and the versions so far, the one in force marked
 export function OriginalSection({ round, n }: { round: Quant; n: string }) {
   const rotation = rotationOf(round);
-  const clock = useTeacherClock(round);
   const heads = useTeacherHeads(round);
+  const clock = useTeacherClock(round, heads);
   const now = useNow(30_000);
   if (!rotation) return null;
+  const days = rotation.weekdays.map((d) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]);
+  const rule = fill(O.rule, { days: days.join(" and "), hour: rotation.hour, hours: rotation.noticeHours });
   const meta = { id: "original", n, title: O.title };
   const done = clock ? Math.min(1, Math.max(0, (now - clock.since) / (clock.slot - clock.since))) : 0;
   return (
@@ -49,7 +51,7 @@ export function OriginalSection({ round, n }: { round: Quant; n: string }) {
             <span>{rotation.source}</span>
           </a>
           <p className="orig-lede">{O.lede}</p>
-          <p className="orig-rule">{O.rule}</p>
+          <p className="orig-rule">{rule}</p>
           <p className="orig-links">
             <a href={rotation.sourceUrl} target="_blank" rel="noopener">
               {O.site} ↗

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { DuelsSection } from "./components/sections/DuelsSection";
-import { KingsSection } from "./components/sections/KingsSection";
+import { RewardsSection } from "./components/sections/RewardsSection";
 import { MethodSection } from "./components/sections/MethodSection";
 import { OriginalSection } from "./components/sections/OriginalSection";
 import { EvalPage } from "./components/eval/EvalPage";
@@ -25,17 +25,14 @@ function Dashboard() {
   const { state } = useFeed();
   const { round } = useRound();
   useHashScroll(state.data != null);
-  // a competition whose original moves on opens with it, and the sections after it count on from there
-  const first = rotationOf(round) ? 1 : 0;
-  const n = (i: number) => String(i + first).padStart(2, "0");
   return (
     <div className="shell wide">
       <main id="main">
         <RoundHead />
-        {first ? <OriginalSection round={round} n={n(0)} /> : null}
-        <KingsSection n={n(1)} />
-        <DuelsSection n={n(2)} />
-        <MethodSection n={n(3)} />
+        <DuelsSection n="01" />
+        <RewardsSection n="02" />
+        {rotationOf(round) && <OriginalSection round={round} n="03" />}
+        <MethodSection n={rotationOf(round) ? "04" : "03"} />
       </main>
     </div>
   );

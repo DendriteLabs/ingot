@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ingot · Open models, cast small</title>
+    <title>Ingot · Quantized open models</title>
     <meta
       name="description"
-      content="Ingot, Bittensor subnet 97: an open competition that improves ternary models, bringing small, quantized models as close to their full versions as possible."
+      content="Compare quantized open models with their originals by size and benchmark score. Get the GGUF releases on Hugging Face."
     />
     <!-- the pushed site's version (scripts/push_site.py writes it); an open page reloads when /version.json moves on -->
     <meta name="site-version" content="" />
@@ -30,9 +30,8 @@
       <section class="sr-only">
         <h1>Ingot, Bittensor subnet 97</h1>
         <p>
-          Miners compete to compress an open model to ternary weights while staying closest to the full-precision original. The validator
-          reads every submission against the original token by token; the closest beats the king by a margin, is crowned and is published on
-          Hugging Face. The model of the live round is named in /api/state.json.
+          Compare open models with their smaller, quantized versions and get the files on Hugging Face.
+          The miner dashboard shows the memory limits, current kings, submission queue and evaluation results.
         </p>
         <p>This page is drawn in the browser. The same data, live, as plain files:</p>
         <ul>
@@ -50,8 +49,7 @@
           </li>
         </ul>
         <p>
-          Pages: <a href="/">overview</a>, <a href="/dashboard">dashboard</a> of the live round (kings, duels, a miner by hotkey or uid with
-          ?miner=), <a href="/archive">archive</a> of closed rounds (/archive/&lt;round&gt;, e.g. /archive/fp8), and /eval/&lt;id&gt; for
+          Pages: <a href="/">overview</a>, <a href="/dashboard">dashboard</a> for miners (submissions, duels and rewards), <a href="/archive">archive</a> of closed rounds (/archive/&lt;round&gt;, e.g. /archive/fp8), and /eval/&lt;id&gt; for
           one eval.
         </p>
       </section>

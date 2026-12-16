@@ -94,10 +94,16 @@
   text-align: right;
   font-size: var(--t-small);
 }
-.dlist li.king span:first-child {
-  font-weight: 500;
-  box-shadow: inset 3px 0 0 var(--accent);
-  padding-left: 10px;
+.dlist li.king a {
+  font-weight: 600;
+}
+.dlist li i {
+  grid-column: 1 / -1;
+  background: var(--muted);
+  height: 5px;
+}
+.dlist .king i {
+  background: var(--accent);
 }
 @media (max-width: 760px) {
   .dlist {
@@ -122,16 +128,239 @@
   padding: 2px 8px;
   background: var(--bg);
 }
-/* on the dashboard: the lineage's plain panel, and the line drawn tighter, room only for the labels above and below */
-.fig-plain .fig-body {
+
+.distance-panel {
   padding: var(--s-4) var(--s-5);
   border: 1px solid var(--line);
 }
-.fig-plain .dline {
+.distance-panel .dline {
   height: 136px;
   margin: 0;
 }
-.fig-plain .dline-track,
-.fig-plain .dline-mark {
+.distance-panel .dline-track,
+.distance-panel .dline-mark {
   top: 68px;
+}
+
+/* a crowded stretch: labels take a second row further from the line, each tied to its mark by a thin lead; the
+   figure grows only on the side that has such a row */
+.dline {
+  --up: 0px;
+  --down: 0px;
+}
+.dline.far-up {
+  --up: 62px;
+}
+.dline.far-down {
+  --down: 62px;
+}
+.dline.far-up,
+.dline.far-down {
+  height: calc(170px + var(--up) + var(--down));
+}
+.distance-panel .dline.far-up,
+.distance-panel .dline.far-down {
+  height: calc(136px + var(--up) + var(--down));
+}
+.dline.far-up .dline-track,
+.dline.far-up .dline-mark {
+  top: calc(85px + var(--up));
+}
+.distance-panel .dline.far-up .dline-track,
+.distance-panel .dline.far-up .dline-mark {
+  top: calc(68px + var(--up));
+}
+.dline-mark.far .dline-label {
+  bottom: 74px;
+}
+.dline-mark.far.below .dline-label {
+  bottom: auto;
+  top: 74px;
+}
+.dline-mark.far::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 8px;
+  width: 1px;
+  height: 62px;
+  background: var(--line-strong);
+}
+.dline-mark.far.below::before {
+  bottom: auto;
+  top: 8px;
+}
+.distance {
+  margin-top: 40px;
+}
+.distance-panel {
+  background: var(--panel);
+}
+.distance-reading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-bottom: 12px;
+  font-weight: 600;
+}
+.distance-reading .num {
+  color: var(--fg-2);
+  font-size: var(--t-label);
+  font-weight: 400;
+}
+.distance-reading a[href]:hover, .release-plot a:hover .plot-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.release-chart {
+  overflow-x: auto;
+  scrollbar-color: var(--line-strong) var(--panel);
+  scrollbar-width: thin;
+}
+.release-plot {
+  position: relative;
+  min-width: var(--plot-width);
+  margin: 34px 0 47px;
+  height: 136px;
+  border-bottom: 1px solid var(--line-strong);
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 25%;
+}
+.release-plot svg, .release-plot ol {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.release-plot path {
+  stroke: var(--accent);
+  stroke-width: 2;
+  fill: none;
+  stroke-linejoin: round;
+}
+.release-plot ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+}
+.release-plot li {
+  flex: 1;
+}
+.release-plot a {
+  display: block;
+  position: relative;
+  height: 100%;
+  color: var(--fg-2);
+  text-align: center;
+}
+.release-plot a:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+}
+.release-plot a[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.release-plot .num, .plot-name {
+  position: absolute;
+  left: 50%;
+  white-space: nowrap;
+  font-size: var(--t-label);
+}
+.release-plot .num {
+  transform: translate(-50%, calc(-100% - 10px));
+  padding: 0 4px;
+  background: var(--panel);
+}
+.release-plot .num:not(.pending)::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 8px;
+  height: 8px;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+}
+.release-plot a[aria-current] .num:not(.pending)::after,
+.release-plot a:hover .num:not(.pending)::after {
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.plot-name {
+  top: calc(100% + 14px);
+  transform: translateX(-50%);
+  font-size: var(--t-small);
+}
+.plot-track {
+  display: none;
+}
+@media (max-width: 760px) {
+  .distance-panel {
+    padding: 12px;
+  }
+  .distance .seg {
+    margin-top: 8px;
+  }
+  .distance .seg button {
+    padding: 0 8px;
+    font-size: var(--t-label);
+  }
+  .dlist li {
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .release-plot {
+    min-width: 0;
+    margin: 0;
+    height: auto;
+    border: 0;
+    background: none;
+  }
+  .release-plot svg, .release-plot .num::after {
+    display: none;
+  }
+  .release-plot ol {
+    position: static;
+    display: block;
+  }
+  .release-plot a {
+    display: grid;
+    grid-template-columns: auto 1fr 7ch;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+  }
+  .release-plot .num, .plot-name {
+    grid-row: 1;
+    position: static;
+    transform: none;
+    padding: 0;
+    background: none;
+    font-size: 12px;
+  }
+  .release-plot .num {
+    grid-column: 3;
+    text-align: right;
+  }
+  .plot-name {
+    min-width: 90px;
+    text-align: left;
+  }
+  .plot-track {
+    display: block;
+    grid-area: 1 / 2;
+    height: 6px;
+    background: var(--line);
+  }
+  .plot-track i {
+    display: block;
+    height: 100%;
+    background: var(--muted);
+  }
+  .release-plot a[aria-current] i {
+    background: var(--accent);
+  }
 }

@@ -7,9 +7,8 @@ import type { KlLadder } from "./ladder";
 export interface Feed {
   state: Polled<FeedState>;
   bench: Polled<BenchFeed>;
-  noise: Polled<Record<string, number>>;
   downloads: Polled<Downloads>;
-  // the distance lines by round key, for the rounds that have one, with the held-out results in
+  // the distance lines by round key, for the rounds that have one
   ladders: Polled<Record<string, KlLadder>>;
   heldout: Polled<HeldoutFeed>;
 }

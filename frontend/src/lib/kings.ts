@@ -4,19 +4,25 @@ import model from "../content/model.json";
 import type { Dataset, King, Quant } from "../types/feed";
 import { chapterAt, chaptersOf, roundStart, type Chapter } from "./datasets";
 
-type RoundSpec = { family: string; quant: string };
+type RoundSpec = { family: string; quant: string; benchFrom?: string };
 const ROUNDS = Object.entries(model.rounds) as [Quant, RoundSpec][];
 
-// a round is a model family and a quantization, as the validator's chain.toml pairs them: the 27B ternary round is
-// qwen38_27b + q2, the 9B one qwen35_9b + q2. A family is matched by its start. A row that carries no family (from a
-// backend before rounds had one) goes by its quant alone, to the first round that has it; a backend from before the
-// 2-bit round sends no quant: everything it knew was 8-bit
+// A quant can be shared by several model families.
 export function roundOf(row: { quant: string | null; family?: string | null }): Quant {
   const quant = row.quant ?? "fp8";
   const family = row.family;
   const hit = family ? ROUNDS.find(([, r]) => r.quant === quant && family.startsWith(r.family)) : undefined;
   return (hit ?? ROUNDS.find(([, r]) => r.quant === quant))?.[0] ?? "fp8";
 }
+
+// Apply the same eligibility boundary to model releases, live charts and submission history.
+export function currentSince(round: Quant) {
+  const spec: RoundSpec = model.rounds[round];
+  return spec.benchFrom ? Date.parse(spec.benchFrom) : -Infinity;
+}
+
+export const currentCrowns = <T extends King>(kings: T[], round: Quant) =>
+  kings.filter((k) => k.submission_id && !k.retired && roundOf(k) === round && Date.parse(k.crowned_at) >= currentSince(round));
 
 // genesis goes by its name too where it has one, " (Bonsai 2)" in the 27B ternary round; the live round when not known
 export const genesisTag = (quant: Quant = model.round as Quant) => {

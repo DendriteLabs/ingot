@@ -105,10 +105,26 @@ function paintBlocks(ctx: CanvasRenderingContext2D, v: View, bar: Bar, from: num
       ctx.stroke();
     };
     // an end is darker toward the foot, a front lighter toward the top, and a bevel's step catches the light
-    if (open(x + 1, y, z)) fill("end", 0.88 + 0.12 * (z / (HEIGHT - 1)));
-    if (open(x, y - 1, z)) fill("front", 0.84 + 0.16 * (z / (HEIGHT - 1)));
-    if (open(x, y, z + 1)) fill("top", frontLedge(y, z) ? 1.07 : 0.97 + 0.05 * (y / DEPTH));
+    if (open(x + 1, y, z)) fill("end", 0.88 + 0.12 * (z / (bar.height - 1)));
+    if (open(x, y - 1, z)) fill("front", 0.84 + 0.16 * (z / (bar.height - 1)));
+    if (open(x, y, z + 1)) fill("top", frontLedge(y, z) ? 1.07 : 0.97 + 0.05 * (y / bar.depth));
   }
+}
+
+export function paintModel(
+  ctx: CanvasRenderingContext2D, view: View, bar: Bar, metal: Metal, at: number | null, motion: boolean, progress = 1,
+) {
+  const tones = Array.from({ length: bar.cols }, (_, x) => {
+    const light = at == null ? 0 : Math.max(0, 1 - Math.abs(x - at) / 2.5);
+    const edge = progress * (bar.cols + 2) - x;
+    const faces = edge >= 1 ? TONES[metal] : TONES.silver;
+    const shine = Math.max(0, 1 - Math.abs(edge - 1) / 1.6);
+    return { faces, lift: light * .3 + shine * .18, rise: motion ? light ** 2 * .42 : 0 };
+  });
+  paintBlocks(ctx, view, bar, 0, bar.order.length, bar.order.length, {
+    tone: (i) => tones[bar.order[i][0]],
+    edge: "rgba(25,20,10,.37)",
+  });
 }
 
 // the pictures kept between frames: the original, and the filled blocks that are cold; dropped when the size, the

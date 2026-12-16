@@ -3,7 +3,7 @@
 import model from "../content/model.json";
 import type { FeedState, King, Loser, Quant } from "../types/feed";
 import { chaptersOf, roundStart } from "./datasets";
-import { relIn, roundOf, standingOf, withGains, type RankedKing, type Standing } from "./kings";
+import { currentCrowns, relIn, roundOf, withGains } from "./kings";
 import type { Dataset } from "../types/feed";
 
 type RoundSpec = {
@@ -192,35 +192,12 @@ export const competitionOf = (feed: FeedState, round: Quant) =>
 export const slotsPerRound = (feed: FeedState, round: Quant) =>
   competitionOf(feed, round)?.slots ?? Math.max(1, Math.round(feed.reign.slots / Math.max(1, openRounds(feed).length)));
 
-export interface RoundFacts {
-  round: Quant;
-  teacher: string;
-  // the share of the king's KL a challenger must be closer by; the round's share of the emission, and how it is paid:
-  // to its newest `paid` kings, `kingShare` each
-  margin: number;
-  share: number | null;
-  paid: number;
-  kingShare: number;
-  king: RankedKing | null;
-  kings: number;
-  // how far the round has come on the dataset live now; null before its first king
-  standing: Standing | null;
-}
-
-// what a round's tab and its sections say about it: the teacher, the rules, its reigning king and how far it has come
-export function roundFacts(feed: FeedState, round: Quant): RoundFacts {
+export function roundFacts(feed: FeedState, round: Quant) {
   const c = competitionOf(feed, round);
-  const ranked = withGains(feed.kings, round, feed.datasets);
-  const crowned = ranked.filter((k) => k.submission_id);
   return {
-    round,
     teacher: c?.teacher ?? ROUNDS[round]?.teacher ?? feed.teacher,
     margin: c?.margin ?? feed.margins.kl,
-    share: c?.share ?? null,
-    paid: slotsPerRound(feed, round),
-    kingShare: c?.share != null ? c.share / Math.max(1, c.slots ?? 1) : feed.reign.share,
-    king: crowned.at(-1) ?? null,
-    kings: crowned.length,
-    standing: standingOf(ranked, round, feed.datasets),
+    kingShare: c?.share != null ? c.share / slotsPerRound(feed, round) : feed.reign.share,
+    king: currentCrowns(feed.kings, round).at(-1) ?? null,
   };
 }

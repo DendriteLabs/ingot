@@ -3,7 +3,7 @@ import page from "../../content/page.json";
 import { go } from "../../hooks/useRoute";
 import { duelRows } from "../../lib/duels";
 import { hubUrl, signed } from "../../lib/format";
-import { kingName, roundOf } from "../../lib/kings";
+import { currentSince, kingName, roundOf } from "../../lib/kings";
 import { roundShort } from "../../lib/rounds";
 import { fill } from "../../lib/text";
 import type { FeedState, QueueRow } from "../../types/feed";
@@ -81,7 +81,7 @@ export function QueueTable({ rows, now, netuid }: { rows: QueueRow[]; now: numbe
     ? fill(D.queue.count, { working: working.length, queued: rows.length - working.length })
     : D.queue.idle;
   return (
-    <Box id="queue" label={D.queue.label} note={note}>
+    <Box id="queue" label={D.queue.label} note={note} scroll>
       <caption className="sr-only">The queue, the submissions being worked on first</caption>
       <thead>
         <tr>
@@ -141,10 +141,10 @@ export function HistoryTable({ feed, now }: { feed: FeedState; now: number }) {
   const rows = duelRows(feed.history)
     .filter((d) => d.finished_at)
     .sort(newest((d) => d.finished_at));
-  const repos = new Map(feed.kings.map((k) => [k.id, k.hf_repo]));
+  const opponents = new Map(feed.kings.map((k) => [k.id, k]));
   const open = (id: number) => go(`${page.links.evalPage}${id}`);
   return (
-    <Box label={D.history.label} note={fill(D.history.count, { n: rows.length })} scroll>
+    <Box id="history" label={D.history.label} note={fill(D.history.count, { n: rows.length })} scroll>
       <caption className="sr-only">Finished duels, newest first</caption>
       <thead>
         <tr>
@@ -163,18 +163,19 @@ export function HistoryTable({ feed, now }: { feed: FeedState; now: number }) {
       <tbody>
         {rows.length ? (
           rows.map((d) => {
-            const repo = repos.get(d.king_id);
+            const opponent = opponents.get(d.king_id);
+            const opening = opponent && Date.parse(opponent.crowned_at) < currentSince(roundOf(opponent));
             return (
               <tr
                 key={d.id}
                 className="row-link"
                 tabIndex={0}
-                title={`Open eval ${d.id}`}
+                title="View duel"
                 onClick={(ev) => {
                   // the row opens its eval, unless the click was on a link or button inside it
                   if (!(ev.target as HTMLElement).closest("a, button")) open(d.id);
                 }}
-                onKeyDown={(ev) => ev.key === "Enter" && open(d.id)}
+                onKeyDown={(ev) => ev.target === ev.currentTarget && ev.key === "Enter" && open(d.id)}
               >
                 <td className="soft">
                   <Ago at={d.finished_at} now={now} />
@@ -189,8 +190,8 @@ export function HistoryTable({ feed, now }: { feed: FeedState; now: number }) {
                   <Hotkey hotkey={d.hotkey} netuid={feed.netuid} />
                 </td>
                 <td className="d-king">
-                  {repo ? (
-                    <a href={hubUrl(repo)} target="_blank" rel="noopener" title={repo}>
+                  {opening ? "Opening duel" : opponent?.hf_repo ? (
+                    <a href={hubUrl(opponent.hf_repo)} target="_blank" rel="noopener" title={opponent.hf_repo}>
                       {kingName(d.king, roundOf({ quant: d.quant ?? null, family: d.family }))}
                     </a>
                   ) : (
@@ -229,7 +230,7 @@ export function HistoryTable({ feed, now }: { feed: FeedState; now: number }) {
 export function FailsTable({ feed, now }: { feed: FeedState; now: number }) {
   const rows = [...feed.fails].sort(newest((f) => f.at));
   return (
-    <Box label={D.fails.label} note={fill(D.fails.count, { n: rows.length })} scroll>
+    <Box id="failures" label={D.fails.label} note={fill(D.fails.count, { n: rows.length })} scroll>
       <caption className="sr-only">Failed submissions, newest first</caption>
       <thead>
         <tr>

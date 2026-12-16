@@ -7,7 +7,7 @@ import { usePoll } from "./usePoll";
 // a rotating original's clock for a competition: its schedule read from the mirror every ten minutes (the last good
 // copy kept in the browser), the time moving every 30 s. Null for a competition whose original is fixed, and until
 // the schedule has been read once
-function useSchedule(round: Quant): TeacherHead[] | null {
+export function useTeacherHeads(round: Quant): TeacherHead[] | null {
   const rotation = rotationOf(round);
   const url = rotation?.url ?? null;
   const load = useCallback(
@@ -23,11 +23,7 @@ function useSchedule(round: Quant): TeacherHead[] | null {
   return url ? polled.data : null;
 }
 
-// the versions so far and the one announced, oldest first
-export const useTeacherHeads = (round: Quant) => useSchedule(round);
-
-export function useTeacherClock(round: Quant): TeacherClock | null {
-  const heads = useSchedule(round);
+export function useTeacherClock(round: Quant, heads: TeacherHead[] | null): TeacherClock | null {
   const rotation = rotationOf(round);
   const now = useNow(30_000);
   if (!rotation || !heads) return null;

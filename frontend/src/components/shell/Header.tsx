@@ -6,9 +6,6 @@ import { ThemeToggle } from "./ThemeToggle";
 // an eval and a closed round belong to the dashboard
 const current = (page: string) => (page === "eval" || page === "archive" ? "dashboard" : page);
 
-// the logo, the pages, the community and the theme, and the competition picked with its king: a menu of the open
-// competitions, which switches the pick on the page it is on, and of every closed round. llms.txt is in the footer, and a phone leaves the
-// community links to the footer too
 export function Header({ page: at, round }: { page: string; round: string | null }) {
   return (
     <header className="header">
@@ -25,7 +22,9 @@ export function Header({ page: at, round }: { page: string; round: string | null
           ))}
         </nav>
         <div className="header-end">
-          <RoundMenu viewing={at === "archive" ? (round ?? "closed") : "live"} here={at === "start" ? "/" : page.links.dashboard} />
+          {at !== "start" && (
+            <RoundMenu viewing={at === "archive" ? (round ?? "closed") : "live"} here={page.links.dashboard} />
+          )}
           <nav className="elsewhere" aria-label="Elsewhere">
             <a className="icon-btn" href={page.links.github} target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
               <Icon name="github" size={16} />

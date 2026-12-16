@@ -1,30 +1,68 @@
+import { Fragment, useMemo, useState } from "react";
+import model from "../../content/model.json";
+import start from "../../content/start.json";
+import { useBenchRows } from "../../hooks/useBenchRows";
 import { useFeed } from "../../hooks/useFeed";
 import { useHashScroll } from "../../hooks/useHashScroll";
+import { useModel } from "../../hooks/useModel";
+import { useRound } from "../../hooks/useRound";
+import { useTeacherHeads } from "../../hooks/useTeacherClock";
+import { defaultRelease, releasesFor } from "../../lib/releases";
+import { hubUrl } from "../../lib/format";
+import type { Quant } from "../../types/feed";
 import { BenchSection } from "./BenchSection";
-import { CastSection } from "./CastSection";
-import { ClosingSection } from "./ClosingSection";
-import { DevicesSection } from "./DevicesSection";
+import { DistanceSection } from "./DistanceSection";
+import { ReleasePicker } from "./ReleasePicker";
 import { Hero } from "./Hero";
-import { ResultsSection } from "./ResultsSection";
-import { RoundsSection } from "./RoundsSection";
-import { TokensSection } from "./TokensSection";
+import { RoundSwitch } from "./RoundSwitch";
+import { RunIt } from "./RunIt";
 
-// the subnet for the Bittensor crowd: what it does, what it has done, where it goes; the live detail is on the
-// dashboard. One competition is picked, on the hero's cards or in the header's menu, and every section but the
-// roadmap shows that one
+const h = start.hero;
+
+function ModelOverview({ round }: { round: Quant }) {
+  const { state, bench, heldout, ladders } = useFeed();
+  const { runs, benchKings, spec } = useModel(round);
+  const heads = useTeacherHeads(round);
+  const [picked, setPicked] = useState<number | null>(null);
+  const ladder = ladders.data?.[round];
+  const releases = useMemo(
+    () => releasesFor(benchKings, runs, spec, heldout.data, ladder),
+    [benchKings, runs, spec, heldout.data, ladder],
+  );
+  const selected = releases.find((r) => r.king.id === picked) ?? defaultRelease(releases);
+  const king = selected?.king ?? null;
+  const head = king && heads?.filter((v) => v.from <= Date.parse(king.crowned_at)).at(-1);
+  const teacher = hubUrl(model.rounds[round].teacher);
+  const original = head ? `${teacher}/tree/${head.revision}` : teacher;
+  // Until the schedule identifies this release's original, leave its reference scores pending.
+  const matched = spec?.teacherPrefix
+    ? { ...spec, teacherRun: head ? spec.teacherPrefix + head.name : "" }
+    : spec;
+  const rows = useBenchRows(runs, king?.name ?? null, matched);
+  const picker = selected && <ReleasePicker releases={releases} selected={selected} onPick={setPicked} />;
+  return (
+    <>
+      <Hero round={round} king={king} picker={picker} />
+      {(state.error && state.data || bench.error && bench.data) && <p role="status">{h.stale}</p>}
+      {king && selected && (
+        <Fragment key={king.id}>
+          <BenchSection rows={rows} king={king} original={original} head={head?.name} waitingForHead={!!spec?.teacherPrefix && !head} />
+          <DistanceSection round={round} releases={releases} selected={selected} />
+          <RunIt round={round} king={king} />
+        </Fragment>
+      )}
+    </>
+  );
+}
+
 export function StartPage() {
+  const { round } = useRound();
   const { state, bench } = useFeed();
   useHashScroll(state.data != null && bench.data != null);
   return (
     <main id="main" className="start">
-      <Hero />
-      <ResultsSection />
-      <BenchSection />
-      <TokensSection />
-      <CastSection />
-      <DevicesSection />
-      <RoundsSection />
-      <ClosingSection />
+      <RoundSwitch />
+      <ModelOverview key={round} round={round} />
     </main>
   );
 }

@@ -5,7 +5,7 @@
 
 import model from "../content/model.json";
 import type { FeedState, King, Quant, ReignRow } from "../types/feed";
-import { roundOf } from "./kings";
+import { currentCrowns, roundOf } from "./kings";
 import { openRounds, slotsPerRound } from "./rounds";
 
 export interface EarningSlot {
@@ -15,10 +15,7 @@ export interface EarningSlot {
   // why nobody is paid in the slot: the competition's i-th newest crowned king, whose pay has ended (a king is paid
   // for reign_days from its coronation) or whose uid changed hands; null while the genesis holds the place
   unpaid: King | null;
-  // the paid king is from before its competition was set back to genesis: still paid, no longer in the line
   earlier?: boolean;
-  // the paid king is the last of the closed competition this one replaced: it keeps the slot until this one's first
-  standIn?: Quant;
 }
 
 const REPLACES = Object.fromEntries(
@@ -27,31 +24,33 @@ const REPLACES = Object.fromEntries(
   ),
 ) as Record<string, Quant>;
 
-export function earningSlots(feed: FeedState): { slots: EarningSlot[]; perRound: number | null } {
+export function earningSlots(feed: FeedState, now: number): { slots: EarningSlot[]; perRound: number | null } {
   const { reign } = feed;
+  const earning = reign.kings.filter((k) => Date.parse(k.ends_at) > now);
+  const open = openRounds(feed);
   if (!feed.competitions?.length) {
+    const eligible = new Set(open.flatMap((q) => currentCrowns(feed.kings, q).map((k) => k.hf_repo)));
     const slots = Array.from({ length: reign.slots }, (_, i) => ({
       key: `slot-${i}`,
       round: null,
-      king: reign.kings[i] ?? null,
+      king: earning[i] ?? null,
+      earlier: !!earning[i] && !eligible.has(earning[i].hf_repo),
       unpaid: null,
     }));
     return { slots, perRound: null };
   }
-  const open = openRounds(feed);
   const slots = open.flatMap((q) => {
-    const own = reign.kings.filter((k) => k.quant != null && roundOf({ family: k.family, quant: k.quant }) === q);
+    const own = earning.filter((k) => k.quant != null && roundOf({ family: k.family, quant: k.quant }) === q);
     // a slot is the place of the competition's i-th newest crowned king, paid or not
-    const newest = feed.kings.filter((k) => k.submission_id && roundOf(k) === q).reverse();
+    const newest = currentCrowns(feed.kings, q).reverse();
     // before its first king, a competition that replaced a closed one leaves its slots to that one's paid kings
     const before = REPLACES[q];
     const standIns =
       before && !newest.length
-        ? reign.kings.filter((k) => k.quant != null && roundOf({ family: k.family, quant: k.quant }) === before)
+        ? earning.filter((k) => k.quant != null && roundOf({ family: k.family, quant: k.quant }) === before)
         : [];
     return Array.from({ length: slotsPerRound(feed, q) }, (_, i) => {
-      if (standIns[i]) return { key: `${q}-${i}`, round: q, king: standIns[i], unpaid: null, standIn: before };
-      const paid = newest[i] ? own.find((k) => k.name === newest[i].name) : own[i];
+      const paid = newest[i] ? own.find((k) => k.name === newest[i].name) : own[i] ?? standIns[i];
       return {
         key: `${q}-${i}`,
         round: q,

@@ -1,114 +1,181 @@
-/* 01 Results: three equal tiles; each number counts up as it comes into view and a line under it fills.
-   The live round is marked in brass, the closed one in silver, like the ingot's slices. */
-.results {
-  margin-top: var(--s-5);
+.comparison {
+  padding-top: 30px;
+  border-top: 1px solid var(--line);
 }
-.results-key {
+.comparison-head {
   display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-bottom: 16px;
+  gap: 6px 16px;
 }
-.results-key span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.results-key span::before,
-.results .stats.trio > div::after {
-  content: "";
-  width: 8px;
-  height: 8px;
-  background: var(--accent);
-}
-.results-key .closed::before,
-.results .stats.trio > div.closed::after {
-  background: var(--zinc);
-}
-.results-source {
-  margin-top: 20px;
-  max-width: 760px;
-  font-size: var(--t-small);
-  color: var(--muted);
-}
-.results .stats.trio {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.results .stats.trio.n2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-/* a figure the competition has no measurement for: the tile stays, quiet */
-.results .stats.trio > div.none dd:not(.stat-note) {
-  color: var(--muted);
-}
-.results .stats.trio > div.none::after {
-  background: var(--line-strong);
-}
-.results .stats.trio > div {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: var(--s-5);
-  overflow: hidden;
-}
-.results .stats.trio > div::after {
-  position: absolute;
-  top: 26px;
-  right: 20px;
-}
-.results .stats.trio dt {
-  padding-right: 16px;
-}
-.results .stats.trio dd:not(.stat-note) {
-  padding-top: var(--s-6);
+.comparison h2 {
   font-size: var(--t-value);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.015em;
+  line-height: 1.2;
+  letter-spacing: -.025em;
 }
-.results .stats.trio .stat-note {
-  margin-top: var(--s-3);
-  font-size: var(--t-small);
-  line-height: 1.4;
+.comparison > p,
+.start .run p {
+  margin: 10px 0 20px;
   color: var(--fg-2);
 }
-/* the line that fills along the tile's foot as its number counts */
-.count-fill {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: var(--accent);
-  transform-origin: left;
+.scores {
+  --original: #97958f;
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--panel);
 }
-.closed .count-fill {
-  background: var(--zinc);
+.scores th, .scores td {
+  padding: 14px 24px;
+  line-height: 1.35;
 }
-@media (max-width: 960px) {
-  .results .stats.trio {
-    grid-template-columns: minmax(0, 1fr);
+.scores tbody :is(th,td) {
+  border-top: 1px solid var(--line);
+}
+.scores th {
+  font-weight: 600;
+}
+.scores th:first-child {
+  width: 26%;
+}
+.scores th small {
+  font-weight: 400;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+.scores tbody th small {
+  display: block;
+  margin-top: 2px;
+}
+.scores thead {
+  background: var(--bg);
+  color: var(--fg-2);
+  font: 500 var(--t-label)/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.scores thead th {
+  font-weight: inherit;
+}
+.scores thead small {
+  margin-left: 8px;
+  font: inherit;
+}
+.scores thead a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.scores .king {
+  --bar-color: var(--accent);
+}
+.scores .teacher {
+  --bar-color: var(--original);
+}
+.scores thead a::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 10px;
+  background: var(--bar-color);
+}
+.score {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 7ch;
+  gap: 12px;
+}
+.score b {
+  font-size: 15px;
+  font-weight: 500;
+  text-align: right;
+}
+.score span,
+.score i {
+  display: block;
+  height: 9px;
+}
+.score span {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.score i {
+  background: var(--bar-color);
+}
+.scores .pending {
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+.start .run-copy {
+  margin-bottom: 20px;
+  gap: 6px;
+}
+@media (max-width: 860px) {
+  .scores th, .scores td {
+    padding: 12px;
   }
-  .results .stats.trio > div {
-    min-height: 0;
+}
+@media (max-width: 630px) {
+  .comparison h2 {
+    font-size: 24px;
   }
-  .results .stats.trio .stat-note {
-    min-height: 0;
+  .comparison-head .label {
+    font-size: 11px;
+  }
+  .comparison > p {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .scores th, .scores td {
+    padding: 12px 9px;
+    font-size: var(--t-small);
+  }
+  .scores th:first-child {
+    width: 39%;
+    overflow-wrap: anywhere;
+  }
+  .scores th small {
+    font-size: 12px;
+  }
+  .scores thead th, .scores thead th small {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .scores thead a::before {
+    margin-right: 4px;
+    width: 6px;
+    height: 6px;
+  }
+  .scores thead a span {
+    display: none;
+  }
+  .scores thead a small {
+    display: block;
+    margin-left: 0;
+  }
+  .score {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .score b {
+    grid-row: 1;
+    text-align: left;
+    font-size: 14px;
+  }
+  .score span, .score i {
+    height: 5px;
   }
 }
-@media (max-width: 600px) {
-  .results .stats.trio > div {
-    padding: 22px 20px 24px;
+@media (max-width: 370px) {
+  .scores th:first-child {
+    width: 42%;
   }
-}
-
-/* three tiles: two lines kept for every note, so the three numbers sit on one line */
-.results .stats.trio.n3 .stat-note {
-  min-height: 2.8em;
-}
-@media (max-width: 600px) {
-  .results .stats.trio,
-  .results .stats.trio.n2 {
-    grid-template-columns: minmax(0, 1fr);
+  .scores th, .scores td {
+    padding-inline: 5px;
+  }
+  .scores thead a::before {
+    display: none;
   }
 }

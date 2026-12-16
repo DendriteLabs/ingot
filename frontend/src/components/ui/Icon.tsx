@@ -1,6 +1,9 @@
 // Icons in currentColor: line icons on a 16px grid, brand marks filled on a 24px grid, the theme pair in pixels.
 
 const LINE = {
+  pause: "M5 3v10M11 3v10",
+  play: "M4 2.5v11L13 8Z",
+  download: "M8 2v8m-3-3 3 3 3-3M2.5 10.5v3h11v-3",
   copy: "M5.5 5.5h7v7h-7zM10.5 5.5v-2h-7v7h2",
   check: "M3 8.5l3 3 7-7",
   search: "M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10ZM10.6 10.6 14 14",

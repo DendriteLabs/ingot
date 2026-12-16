@@ -25,6 +25,8 @@ interface Props {
   open: boolean;
   // the round's dataset chapters: the chart is the newest one, or the one `only` names (a closed chapter)
   chapters?: Chapter[];
+  // only what happened from this time (ms) on
+  since?: number;
   only?: number;
   // the share of the king's KL a challenger must be lower by, for the line that marks what takes the crown
   margin?: number | null;
@@ -70,6 +72,7 @@ export function LineageChart({
   margin = null,
   below,
   plain,
+  since,
 }: Props) {
   const { theme } = useTheme();
   const [metric, setMetric] = useState<Metric>("gain");
@@ -96,8 +99,9 @@ export function LineageChart({
         chapters,
         only,
         open && (dataset || !crownedYet) ? margin : null,
+        since,
       ),
-    [kings, losers, metric, now, open, chapters, only, margin, dataset, crownedYet],
+    [kings, losers, metric, now, open, chapters, only, margin, dataset, crownedYet, since],
   );
   const data = useMemo<uPlot.AlignedData>(() => [line.x, line.king, line.challengers], [line]);
   // a chapter that opens at a baseline: its first row is the king reigning at the switch, not a coronation
@@ -321,7 +325,7 @@ export function LineageChart({
           onCursor={setIdx}
           pick={pick}
           onFree={setFree}
-          label={`Kings' ${metric === "gain" ? `KL below ${baselineOf(kings[0] ? roundOf(kings[0]) : undefined)}` : "KL"} over time`}
+          label={plain ? "Cumulative KL reduction from the first king shown" : `Kings' ${metric === "gain" ? `KL below ${baselineOf(kings[0] ? roundOf(kings[0]) : undefined)}` : "KL"} over time`}
         />
         {/* the plain chart reads a point in a box above it: that coronation or lost challenge, and when */}
         {plain && idx != null && hitAt.current ? (

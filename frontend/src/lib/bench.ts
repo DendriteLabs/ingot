@@ -84,6 +84,11 @@ export function runningOf(runs: BenchRun[], model: string, benchmark: string) {
   return run ? `${run.completed ?? "—"} / ${run.samples ?? "—"} tasks` : null;
 }
 
+// Optional tests belong to a release only once it has a run.
+export const suiteFor = (runs: BenchRun[], model: string, spec: BenchSpec) =>
+  spec.benchmarks.filter((b) => b.when !== "milestone" ||
+    scoreOf(runs, model, b.name) != null || runningOf(runs, model, b.name) != null);
+
 export interface KingBench {
   // benchmarks in the suite
   total: number;

@@ -1,7 +1,5 @@
 // The distance line: common quantizations and measured kings by KL to the original, on the same held-out steps.
 
-import { numeral, romanValue } from "./kings";
-
 export interface KlLadder {
   measured_on: string;
   models: { label: string; repo: string | null; gb: number; kl: number }[];
@@ -18,31 +16,21 @@ export interface LadderMark {
   pos: number;
 }
 
-// a king not measured yet takes the newest measured king's KL, marked as an estimate
+// a king is on the line once it has its own measurement: another king's KL says nothing about it
 export function ladderMarks(
   ladder: KlLadder,
   king: { name: string; hf_repo: string } | null,
   kingLabel: string,
   gb: number,
 ) {
-  const from = measuredKing(ladder);
-  const measured = from ? ladder.kings[from] : undefined;
-  const own = king ? ladder.kings[king.name] : undefined;
-  const estimated = own == null;
-  const kl = own ?? measured;
+  const kl = king ? ladder.kings[king.name] : undefined;
   const marks = [
     ...ladder.models.map((m) => ({ ...m, king: false })),
     ...(king && kl != null ? [{ label: kingLabel, repo: king.hf_repo, gb, kl, king: true }] : []),
   ].sort((a, b) => a.kl - b.kl);
   const top = 1.06 * (marks.at(-1)?.kl ?? 1);
   // top is the line's right end in KL, so a position reads back as KL = pos * top / 100
-  return { marks: marks.map<LadderMark>((m) => ({ ...m, pos: (100 * m.kl) / top })), kl: kl ?? null, estimated, top };
-}
-
-// the measured king whose KL stands in for one not measured yet: the newest of them, the one it took the crown from
-// or the closest before that
-export function measuredKing(ladder: KlLadder): string | null {
-  return Object.keys(ladder.kings).sort((a, b) => romanValue(numeral(b)) - romanValue(numeral(a)))[0] ?? null;
+  return { marks: marks.map<LadderMark>((m) => ({ ...m, pos: (100 * m.kl) / top })), kl: kl ?? null, top };
 }
 
 // how much closer the king is than a named baseline, in %
@@ -57,16 +45,29 @@ export const labelCentre = (pos: number, minGap: number) =>
 export const START = 6;
 export const END = 88;
 
-// labels go above the line and the king's below; one that would touch the last label on its side moves to the
-// other side, or, when both sides are crowded, to the one with more room. minGap is a label's width in % of the line.
-export function placeLabels(marks: LadderMark[], minGap: number) {
-  let above = -Infinity;
-  let below = -Infinity;
+// where a label sits: above or below the line, and in the row next to the line or the one beyond it
+export interface LabelSlot {
+  below: boolean;
+  far: boolean;
+}
+
+// labels go above the line and the king's below, in the row next to the line; one that would touch the last label
+// there takes the other side, then the far row of its own side, then the far row of the other. minGap is a label's
+// width in % of the line.
+export function placeLabels(marks: LadderMark[], minGap: number): LabelSlot[] {
+  const last = new Map<string, number>();
+  const key = (s: LabelSlot) => `${s.below ? "b" : "a"}${s.far ? 1 : 0}`;
   return marks.map((m) => {
     const c = labelCentre(m.pos, minGap);
-    const down = m.king || (c - above < minGap && c - below > c - above);
-    if (down) below = c;
-    else above = c;
-    return down;
+    const order: LabelSlot[] = [
+      { below: m.king, far: false },
+      { below: !m.king, far: false },
+      { below: m.king, far: true },
+      { below: !m.king, far: true },
+    ];
+    const room = (s: LabelSlot) => c - (last.get(key(s)) ?? -Infinity);
+    const slot = order.find((s) => room(s) >= minGap) ?? order.reduce((best, s) => (room(s) > room(best) ? s : best));
+    last.set(key(slot), c);
+    return slot;
   });
 }

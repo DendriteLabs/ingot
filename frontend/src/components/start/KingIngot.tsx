@@ -18,18 +18,23 @@ import { IngotLine } from "./IngotLine";
 import { IngotTimeline } from "./IngotTimeline";
 import { newLayers, paintIngot } from "./paintIngot";
 
-const ORIGINAL = model.sizes[0].repo;
+const ORIGINAL = model.rounds.q2.teacher;
 const LEGEND = ["genesis", "king", "original"] as const;
 // with a closed dataset chapter in the bar, its kings are named before the newest chapter's
 const LEGEND_ERA = ["genesis", "era", "king", "original"] as const;
 // how much of the bar must be in view for the casting to start
 const START_AT = 0.6;
+// an inert bar is at the top of its page: it starts as soon as some of it shows
+const START_INERT = 0.15;
 // a light crosses the metal once every PERIOD, taking PASS; between passes nothing is painted
 // a pointed king's blocks rise this far, in this long
 const RISE_PX = 6;
 const RISE_MS = 180;
 const PERIOD = 9000;
 const PASS = 3200;
+// an inert bar fills in one even sweep from empty to where the round stands, in this many seconds
+const SWEEP_S = 2.4;
+const smooth = (t: number) => t * t * (3 - 2 * t);
 
 // a round as one bar of blocks cast king by king toward the BF16 original, which is the whole bar; a line under it
 // names the king, a timeline under that runs the casting back and forth. n is the next king's blocks, n + 1 the
@@ -43,6 +48,7 @@ export function KingIngot({
   datasets,
   settled = false,
   zoom = false,
+  inert = false,
 }: {
   kings: King[];
   margin: number;
@@ -51,6 +57,8 @@ export function KingIngot({
   settled?: boolean;
   // the bar as the first part of the way to the original, the part named under it, in place of the whole way
   zoom?: boolean;
+  // the bar is a picture: nothing on it answers the pointer or the keyboard
+  inert?: boolean;
 }) {
   const live = liveRound(kings);
   const quant = round ?? live ?? undefined;
@@ -95,7 +103,8 @@ export function KingIngot({
       let busy = false;
       if (still) s.scan = end;
       else if (s.playing != null) {
-        s.scan = run.at((now - s.playing) / 1000);
+        const sec = (now - s.playing) / 1000;
+        s.scan = inert ? end * smooth(Math.min(1, Math.max(0, sec) / SWEEP_S)) : run.at(sec);
         if (s.scan >= end) s.playing = null;
         else busy = true;
       } else if (s.target != null) {
@@ -129,8 +138,8 @@ export function KingIngot({
         dpr,
         slices,
         ends: s.ends,
-        cast: castAt(s.scan, s.ends),
-        pouring: s.scan < s.n,
+        cast: inert ? Math.round((s.ends.at(-1) ?? 0) * Math.min(1, s.scan / end)) : castAt(s.scan, s.ends),
+        pouring: s.scan < (inert ? end : s.n),
         hover: s.hover,
         lifts: s.lifts,
         risePx: still ? 0 : Math.min(RISE_PX, s.view.s * 0.4),
@@ -143,7 +152,8 @@ export function KingIngot({
       });
       // the timeline's handle follows every frame on its own; React hears only when the king under the scan changes
       const first = times[0] ?? last;
-      const k = (timeOfScan(s.scan, times, end, last) - first) / Math.max(1, last - first);
+      // an inert bar's handle is where its fill is: the same share of the way
+      const k = inert ? s.scan / end : (timeOfScan(s.scan, times, end, last) - first) / Math.max(1, last - first);
       track.current?.style.setProperty("--at", Math.min(1, Math.max(0, k)).toFixed(4));
       setScan(s.scan >= end ? end : Number.isInteger(s.scan) ? s.scan : Math.floor(s.scan) + 0.5);
       return busy;
@@ -175,16 +185,16 @@ export function KingIngot({
     if (!el || still || settled) return;
     const io = new IntersectionObserver(
       ([e]) => {
-        if (!e.isIntersecting || e.intersectionRatio < START_AT) return;
+        if (!e.isIntersecting || e.intersectionRatio < (inert ? START_INERT : START_AT)) return;
         io.disconnect();
         if (st.current.playing == null && st.current.scan === 0) st.current.playing = performance.now() + 200;
         kick();
       },
-      { threshold: START_AT },
+      { threshold: inert ? START_INERT : START_AT },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [box, still, settled, kick]);
+  }, [box, still, settled, inert, kick]);
 
   const point = (i: number | null) => {
     st.current.hover = i;
@@ -236,35 +246,41 @@ export function KingIngot({
   return (
     <div className={settled ? "king-ingot settled" : "king-ingot"} data-span={span}>
       <div
-        className={`ingot${hover != null ? " pointing" : ""}`}
+        className={`ingot${!inert && hover != null ? " pointing" : ""}`}
         ref={box}
-        role="group"
-        tabIndex={0}
+        role={inert ? "img" : "group"}
         aria-label={fill(closedAt ? start.ingot.ariaClosed : start.ingot.aria, { n })}
-        onPointerMove={onMove}
-        onPointerDown={onDown}
-        onPointerLeave={(e) => e.pointerType !== "touch" && point(null)}
-        onClick={() => {
-          if (tapped.current) tapped.current = false;
-          else open(hover);
-        }}
-        onKeyDown={onKey}
-        onBlur={() => point(null)}
+        {...(inert
+          ? {}
+          : {
+              tabIndex: 0,
+              onPointerMove: onMove,
+              onPointerDown: onDown,
+              onPointerLeave: (e: PointerEvent<HTMLDivElement>) => e.pointerType !== "touch" && point(null),
+              onClick: () => {
+                if (tapped.current) tapped.current = false;
+                else open(hover);
+              },
+              onKeyDown: onKey,
+              onBlur: () => point(null),
+            })}
       >
         <canvas ref={canvas} aria-hidden="true" />
       </div>
       <div className="ingot-under">
-        <span className="ingot-line" aria-live="polite">
-          <IngotLine
-            slice={shown != null && shown < n ? slices[shown] : null}
-            place={shown === n ? "next" : shown === n + 1 ? "original" : "king"}
-            writing={hover == null && scan < n}
-            margin={margin}
-            closedAt={closedAt}
-            genesis={genesisTag(quant)}
-            scale={scale}
-          />
-        </span>
+        {inert ? null : (
+          <span className="ingot-line" aria-live="polite">
+            <IngotLine
+              slice={shown != null && shown < n ? slices[shown] : null}
+              place={shown === n ? "next" : shown === n + 1 ? "original" : "king"}
+              writing={hover == null && scan < n}
+              margin={margin}
+              closedAt={closedAt}
+              genesis={genesisTag(quant)}
+              scale={scale}
+            />
+          </span>
+        )}
         <span className="ingot-key">
           {(era ? LEGEND_ERA : LEGEND).map((k) => (
             <span key={k}>
@@ -292,7 +308,10 @@ export function KingIngot({
         end={closedAt ? day(Date.parse(closedAt)) : start.ingot.now}
         reached={Math.ceil(scan)}
         hover={hover}
-        onScrub={(t) => glideTo(scanOfTime(t, times, places.end, last))}
+        onScrub={(t) => {
+          const first = times[0] ?? last;
+          glideTo(inert ? (places.end * (t - first)) / Math.max(1, last - first) : scanOfTime(t, times, places.end, last));
+        }}
         onPlay={() => {
           Object.assign(st.current, { playing: performance.now(), target: null });
           kick();

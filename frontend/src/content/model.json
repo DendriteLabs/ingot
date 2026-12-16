@@ -56,7 +56,7 @@
       "format": "6 GB cap",
       "benchFrom": "2026-12-15T14:28:00Z",
       "genesisFile": "Ingot-genesis-Affine-9B-6GB.gguf",
-      "gb": 5.63,
+      "gb": 6.0,
       "originalGb": 18.85,
       "announced": {
         "margin": 0.03,
@@ -107,8 +107,7 @@
       "ladder": "/data/kl-ladder.json",
       "format": "10 GB cap",
       "benchFrom": "2026-12-15T14:28:00Z",
-      "tokenDemo": true,
-      "gb": 5.95,
+      "gb": 10.0,
       "originalGb": 54.66,
       "announced": {
         "margin": 0.015,
@@ -148,8 +147,9 @@
       "packing": "PQ2_0",
       "serveFlags": "--spec-type ngram-mod",
       "genesisFile": "Ingot-genesis-35B-Q2.gguf",
-      "gb": 18.06,
-      "originalGb": 113.65,
+      "gb": 12.0,
+      "originalGb": 70.0,
+      "diskGb": 8,
       "opens": "2026-12-07T00:00:00+00:00",
       "announced": {
         "margin": 0.06,
@@ -408,32 +408,6 @@
       "aa": null
     }
   },
-  "sizes": [
-    {
-      "label": "BF16",
-      "note": "the original",
-      "gb": 54.66,
-      "repo": "Qwen/Qwen3.8-27B"
-    },
-    {
-      "label": "Q8_0",
-      "note": "8-bit",
-      "gb": 29.05,
-      "repo": "unsloth/Qwen3.8-27B-GGUF"
-    },
-    {
-      "label": "Q4_K_M",
-      "note": "the usual local pick",
-      "gb": 16.46,
-      "repo": "unsloth/Qwen3.8-27B-GGUF"
-    },
-    {
-      "label": "Ingot",
-      "note": "the reigning king",
-      "gb": 5.95,
-      "repo": null
-    }
-  ],
-  "fileSuffix": "-PTQ1_0.gguf",
+  "serverFlags": "-ngl 99 -fa on --jinja",
   "fork": "https://github.com/DendriteLabs/llama.cpp/tree/dendrite"
 }

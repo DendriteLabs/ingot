@@ -41,17 +41,19 @@ export function lineage(
   chapters: Chapter[] = [],
   only?: number,
   margin?: number | null,
+  // kings and challengers before this time (ms) are left out: a competition whose rules changed shows what came after
+  since: number = -Infinity,
 ): Lineage {
   const rows: { t: number; king: number | null; challenger: number | null; point: LineagePoint }[] = [];
   const byId = new Map(kings.map((k) => [k.id, k]));
   const shown = only ?? Math.max(0, chapters.length - 1);
   const from = chapters[shown]?.from ?? -Infinity;
   const to = chapters[shown + 1]?.from ?? Infinity;
-  const own = kings.filter((k) => k.chapter === shown);
+  const own = kings.filter((k) => k.chapter === shown && Date.parse(k.crowned_at) >= since);
 
   // the chapter opens with the king reigning then, at its baseline
   const base = chapters[shown]?.base;
-  const opener = base ? kingAt(kings, from / 1000) : null;
+  const opener = base && since <= from ? kingAt(kings, from / 1000) : null;
   if (base && opener)
     rows.push({
       t: from / 1000,
@@ -71,7 +73,7 @@ export function lineage(
   for (const l of losers) {
     const king = byId.get(l.king_id);
     const t = Date.parse(l.finished_at);
-    if (!king || !(l.score_king > 0) || t < from || t >= to) continue;
+    if (!king || !(l.score_king > 0) || t < from || t < since || t >= to) continue;
     const value = metric === "gain" ? 100 * (1 - relIn(king, chapters, shown) * (l.score_challenger / l.score_king)) : l.score_challenger;
     if (!Number.isFinite(value)) continue;
     rows.push({

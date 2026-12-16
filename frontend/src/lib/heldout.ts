@@ -1,15 +1,12 @@
-// The held-out KLs (/api/heldout.json): every king the held-out watcher has scored on the agent steps held out from
-// the eval, against the original's saved answers, with genesis on the same answers. They replace the distance line's
-// estimates and give the token summary its newest king.
+// Held-out next-token KL, keyed by each release’s Hugging Face repository.
 
 import type { FeedState, King, Quant } from "../types/feed";
 import { numeral, roundOf } from "./kings";
-import type { KlLadder } from "./ladder";
 import type { DemoSummary, KlDemo } from "./tokens";
 
 export interface HeldoutResult {
   model: string;
-  // mean KL per step over all the held-out steps, and per benchmark
+  // The published KL and the individual benchmark results.
   kl: number;
   benchmarks: Record<string, number>;
   // the steps it was scored on per benchmark, where they differ from the benchmark's own count
@@ -27,7 +24,7 @@ export interface HeldoutFeed {
 
 // a king's own result: one measured after its crowning, so a name used again after a reset does not take its
 // predecessor's
-const resultOf = (held: HeldoutFeed, k: King) => {
+export const resultOf = (held: HeldoutFeed, k: King) => {
   const r = held.models[k.hf_repo];
   return r && (k.submission_id == null || Date.parse(r.measured_at) >= Date.parse(k.crowned_at)) ? r : null;
 };
@@ -44,24 +41,6 @@ export function heldoutOf(held: HeldoutFeed, feed: FeedState, round: Quant) {
     return r ? [{ king: k, result: r }] : [];
   });
   return { genesis, kings };
-}
-
-// the distance line with the held-out results in: each scored king at its own KL and genesis (the line's `versus`
-// mark) at its KL on the same answers, so the king's gain over it compares like with like
-export function withHeldout(
-  ladder: KlLadder,
-  held: HeldoutFeed,
-  feed: FeedState,
-  round: Quant,
-  versus: string,
-): KlLadder {
-  const { genesis, kings } = heldoutOf(held, feed, round);
-  if (!genesis && !kings.length) return ladder;
-  return {
-    ...ladder,
-    models: ladder.models.map((m) => (genesis && m.label === versus ? { ...m, kl: genesis.kl } : m)),
-    kings: { ...ladder.kings, ...Object.fromEntries(kings.map(({ king, result }) => [king.name, result.kl])) },
-  };
 }
 
 // the token summary from the held-out results: per benchmark the newest scored king and genesis, keyed as the token

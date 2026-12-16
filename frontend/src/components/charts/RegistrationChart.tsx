@@ -121,7 +121,7 @@ export function RegistrationChart({ points }: { points: RegistrationPoint[] }) {
           data={data}
           height={200}
           onCursor={setIdx}
-          label="Registration cost over the last 24 hours"
+          label="Registration cost over time"
         />
       ) : (
         <p className="chart-empty">Not enough data yet.</p>
