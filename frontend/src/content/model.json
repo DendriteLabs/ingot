@@ -205,11 +205,13 @@
       "benchmarks": [
         {
           "name": "τ³-bench Airline",
-          "kind": "Tool use"
+          "kind": "Tool use",
+          "since": "2026-12-16T14:00:00Z"
         },
         {
           "name": "τ³-bench Banking",
-          "kind": "Tool use"
+          "kind": "Tool use",
+          "since": "2026-12-16T14:00:00Z"
         },
         {
           "name": "BFCL v4 Multi-turn",
@@ -217,7 +219,8 @@
         },
         {
           "name": "AutomationBench",
-          "kind": "Workflows"
+          "kind": "Workflows",
+          "since": "2026-12-16T14:00:00Z"
         },
         {
           "name": "LongBench v2 Medium",
@@ -323,11 +326,13 @@
       "benchmarks": [
         {
           "name": "τ³-bench Airline",
-          "kind": "Tool use"
+          "kind": "Tool use",
+          "since": "2026-12-16T07:30:00Z"
         },
         {
           "name": "τ³-bench Banking",
-          "kind": "Tool use"
+          "kind": "Tool use",
+          "since": "2026-12-16T07:30:00Z"
         },
         {
           "name": "BFCL v4 Multi-turn",
@@ -335,7 +340,8 @@
         },
         {
           "name": "AutomationBench",
-          "kind": "Workflows"
+          "kind": "Workflows",
+          "since": "2026-12-16T07:30:00Z"
         },
         {
           "name": "LongBench v2 Medium",

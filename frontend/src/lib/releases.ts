@@ -12,7 +12,7 @@ export function releasesFor(
   ladder?: KlLadder,
 ) {
   return kings.map((king) => {
-    const tests = spec ? suiteFor(runs, king.name, spec) : [];
+    const tests = spec ? suiteFor(runs, king.name, spec, king.crowned_at) : [];
     const done = tests.filter((b) => scoreOf(runs, king.name, b.name) != null).length;
     const heldKL = held?.models[king.hf_repo]
       ? resultOf(held, king)?.kl ?? null

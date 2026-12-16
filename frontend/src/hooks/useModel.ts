@@ -20,7 +20,7 @@ export function useModel(round: Quant = "q2") {
     const spec = roundSpec && { ...roundSpec, teacherRun: teacherRunFor(roundSpec, runs, null, null) };
     const suite = spec
       ? spec.benchmarks
-          .filter((b) => b.when !== "milestone" && scoreOf(runs, spec.teacherRun, b.name) != null)
+          .filter((b) => !b.when && !b.since && scoreOf(runs, spec.teacherRun, b.name) != null)
           .map((b) => b.name)
       : [];
     const king = reigning(kings);

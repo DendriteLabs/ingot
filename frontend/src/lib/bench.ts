@@ -21,8 +21,8 @@ export interface BenchSpec {
   // king is compared with the head that was in force when it was crowned
   teacherPrefix?: string;
   genesisRun: string;
-  // `when: "milestone"`: run at milestone kings only, not for every king
-  benchmarks: { name: string; kind: string; when?: string }[];
+  // `when: "milestone"`: run at milestone kings only. `since`: run for kings crowned from that time on
+  benchmarks: { name: string; kind: string; when?: string; since?: string }[];
   aa: AaConfig | null;
   // reference runs recorded under the same settings before the protocol was renamed: old run name -> the name it counts as
   carried?: { protocol: string; runs: Record<string, string> };
@@ -84,10 +84,15 @@ export function runningOf(runs: BenchRun[], model: string, benchmark: string) {
   return run ? `${run.completed ?? "—"} / ${run.samples ?? "—"} tasks` : null;
 }
 
-// Optional tests belong to a release only once it has a run.
-export const suiteFor = (runs: BenchRun[], model: string, spec: BenchSpec) =>
-  spec.benchmarks.filter((b) => b.when !== "milestone" ||
-    scoreOf(runs, model, b.name) != null || runningOf(runs, model, b.name) != null);
+// A release's tests: those every king gets, those that began with kings crowned by then (`since`), and any other
+// it has a run on.
+export const suiteFor = (runs: BenchRun[], model: string, spec: BenchSpec, crownedAt?: string | null) =>
+  spec.benchmarks.filter(
+    (b) =>
+      (!b.when && (!b.since || (crownedAt != null && Date.parse(crownedAt) >= Date.parse(b.since)))) ||
+      scoreOf(runs, model, b.name) != null ||
+      runningOf(runs, model, b.name) != null,
+  );
 
 export interface KingBench {
   // benchmarks in the suite

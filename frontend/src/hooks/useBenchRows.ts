@@ -20,10 +20,12 @@ export function useBenchRows(
   runs: BenchRun[],
   picked: string | null,
   spec: BenchSpec | null,
+  // when the picked release was crowned: it decides which tests it gets
+  crownedAt: string | null = null,
 ) {
   return useMemo<BenchRow[]>(() => {
     if (!spec || !picked) return [];
-    return suiteFor(runs, picked, spec).map(({ name, kind }) => {
+    return suiteFor(runs, picked, spec, crownedAt).map(({ name, kind }) => {
       const teacher = scoreOf(runs, spec.teacherRun, name);
       const king = scoreOf(runs, picked, name);
       const running: Partial<Record<Which, string>> = {};
@@ -35,5 +37,5 @@ export function useBenchRows(
       pending("king", picked, king);
       return { name, kind, teacher, king, running };
     });
-  }, [runs, picked, spec]);
+  }, [runs, picked, spec, crownedAt]);
 }

@@ -38,7 +38,7 @@ function ModelOverview({ round }: { round: Quant }) {
   const matched = spec?.teacherPrefix
     ? { ...spec, teacherRun: head ? spec.teacherPrefix + head.name : "" }
     : spec;
-  const rows = useBenchRows(runs, king?.name ?? null, matched);
+  const rows = useBenchRows(runs, king?.name ?? null, matched, king?.crowned_at ?? null);
   const picker = selected && <ReleasePicker releases={releases} selected={selected} onPick={setPicked} />;
   return (
     <>
