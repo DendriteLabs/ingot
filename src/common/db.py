@@ -104,9 +104,11 @@ def heartbeat(conn: Conn, worker: str, *, queued: str | None = None) -> None:
     )
 
 
-def offline(conn: Conn, worker: str) -> None:
+def offline(conn: Conn, worker: str, *, keep_draining: bool = False) -> None:
     conn.execute(
-        "UPDATE workers SET state = 'OFFLINE', busy_with = NULL WHERE name = %s", (worker,)
+        "UPDATE workers SET state = 'OFFLINE', busy_with = NULL"
+        " WHERE name = %s AND NOT (%s AND state = 'DRAINING')",
+        (worker, keep_draining),
     )
 
 

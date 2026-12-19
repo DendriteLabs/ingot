@@ -27,7 +27,7 @@ class Head:
 def reference(states, heads, answer, prompt_len, device):
     """compare as it was, on full [rows, layers, hidden] states."""
     first = prompt_len - 1
-    out = {role: Sums(len(answer), len(answer) - 1) for role in states}
+    out = {role: Sums(predictions=len(answer)) for role in states}
     teacher = states["teacher"]
     for c in range(0, len(answer), metrics.CHUNK):
         rows = slice(first + c, first + c + metrics.CHUNK)

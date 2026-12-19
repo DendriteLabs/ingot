@@ -37,6 +37,31 @@ competitions, oldest first; when the next submission is of another family, the e
 stops the teacher and loads that family's. A gguf king and challenger each run `llama-states` on
 the GPUs of their role (`INGOT_KING_GPUS`, `INGOT_CHALLENGER_GPUS`).
 
+### Manual evaluation
+
+Leave intake, validation, deduplication, promotion and weight setting running on the persistent
+side. The open GGUF competitions use CPU validation and file hashes. Preserve the OpenSearch
+indices, model access and artifact storage when changing hosts. Run only one evaluator on
+dedicated GPUs. Server startup can kill unrelated processes on the selected devices.
+
+```bash
+.venv/bin/ingot-eval-service --queue   # on the CPU host, before renting
+.venv/bin/ingot-eval-service --drain   # in the foreground on the prepared GPU host
+```
+
+`--queue` reads Postgres without registering a worker. It prints unfinished submissions grouped
+by family, quant and state with the count, oldest arrival and number of live leases. Skip an
+empty queue. Wait for UNIQUE work before renting. A leased EVALUATING row may be claimed ahead.
+
+`--drain` runs the same duels and fetches each teacher on first use. If that fetch fails, the
+submission returns to UNIQUE with its previous retry count. The command waits for upstream
+rows, prefetch and promotions until a queue check sees no unfinished submissions. Later
+arrivals wait for the next batch. A blocked service can keep the batch waiting. Check for
+stalled stages, examine terminal outcomes and verify uploads before releasing the rental yourself.
+An interrupted run or outstanding lease needs inspection. Restart after the old evaluator is
+gone and leases have expired. PM2 restarts a process on exit, so use the foreground command
+alone for a batch. Without flags the service still warms all teachers and runs continuously.
+
 The validator's dedup bank, one OpenSearch index per competition
 (`ingot_dedup-<family>-<quant>`, `-hash` for a hash dedup): `scripts/setup_opensearch.sh` starts
 OpenSearch and waits until it is healthy; `--seed` then banks the genesis of every open
