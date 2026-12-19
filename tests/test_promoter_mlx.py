@@ -135,7 +135,7 @@ def test_a_king_stored_otherwise_than_genesis_gets_no_mlx_pack(
     assert run_mlx(conn, s, spec, upload)
     king = king_of(conn, "hk-1")
     assert king["hf_repo_mlx"] is None and converted == []
-    assert king["mlx_error"] == "not ternary like genesis: no MLX pack"
+    assert king["mlx_error"] == config.NO_MLX_PACK
     assert not run_mlx(conn, s, spec, upload), "it is not tried again"
 
 
@@ -191,6 +191,16 @@ def test_an_older_gguf_king_stays_until_its_mlx_pack_is_mirrored(conn, s, spec):
     assert on_disk(s, old) and on_disk(s, new)
 
     conn.execute("UPDATE kings SET hf_repo_mlx = 'org/mlx' WHERE hotkey = 'hk-1'")
+    promoter.sweep(conn, s, spec, lambda *_: True)
+    assert not on_disk(s, old) and on_disk(s, new)
+
+
+def test_an_older_king_that_gets_no_mlx_pack_leaves_the_disk(conn, s, spec):
+    old, new = crown(conn, s, "hk-1", 7), crown(conn, s, "hk-2", 8)
+    conn.execute(
+        "UPDATE kings SET quant = 'q2', mlx_attempts = %s, mlx_error = %s",
+        (config.MAX_ATTEMPTS, config.NO_MLX_PACK),
+    )
     promoter.sweep(conn, s, spec, lambda *_: True)
     assert not on_disk(s, old) and on_disk(s, new)
 

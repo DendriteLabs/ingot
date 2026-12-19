@@ -147,7 +147,7 @@ def mlx_once(
             # stored otherwise than genesis: the MLX template does not hold it. Not a failure.
             conn.execute(
                 "UPDATE kings SET mlx_attempts = %s, mlx_error = %s WHERE id = %s",
-                (config.MAX_ATTEMPTS, "not ternary like genesis: no MLX pack", king["id"]),
+                (config.MAX_ATTEMPTS, config.NO_MLX_PACK, king["id"]),
             )
             log.info("{} is not ternary like genesis: no MLX pack", title)
             return True
@@ -267,9 +267,10 @@ def sweep(conn: db.Conn, s: Settings, spec: ChainSpec, matches: Matches) -> None
     """Deletes the downloads of every king but each pair's newest KEEP_KINGS. With
     verify_mirror_before_delete one is deleted only once its mirror matches it; one that does not
     stays, and is checked again after the next coronation. A gguf king stays until its MLX pack
-    is mirrored too, however many attempts that took: the pack is built from the gguf."""
+    is mirrored too, however many attempts that took: the pack is built from the gguf. One stored
+    otherwise than genesis gets no pack and does not wait for it."""
     rows = conn.execute(
-        "SELECT k.family, k.quant, k.hf_repo, k.hf_repo_mlx, s.model_hash,"
+        "SELECT k.family, k.quant, k.hf_repo, k.hf_repo_mlx, k.mlx_error, s.model_hash,"
         " row_number() OVER (PARTITION BY k.family, k.quant ORDER BY k.id DESC) AS rank"
         " FROM kings k JOIN submissions s ON s.id = k.submission_id"
     ).fetchall()
@@ -280,7 +281,10 @@ def sweep(conn: db.Conn, s: Settings, spec: ChainSpec, matches: Matches) -> None
         marker = s.model_cache_dir / f"{digest}.verified"
         if digest in newest or not marker.exists():
             continue
-        if has_mlx(spec, r["family"], r["quant"]) and not r["hf_repo_mlx"]:
+        awaits_pack = (
+            has_mlx(spec, r["family"], r["quant"]) and r["mlx_error"] != config.NO_MLX_PACK
+        )
+        if awaits_pack and not r["hf_repo_mlx"]:
             log.warning("king {} kept: its MLX pack is not mirrored yet", digest)
             continue
         if s.verify_mirror_before_delete:
