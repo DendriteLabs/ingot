@@ -96,6 +96,10 @@ class Box:
     def forward(self, pod: Pod, ports: Sequence[int]) -> subprocess.Popen[bytes]:
         """This box's localhost ports on the pod's localhost (its Postgres and dedup bank), for
         as long as the returned ssh lives."""
+        # a tunnel that died without closing leaves its sshd on the pod holding the ports for
+        # minutes, and the pod refuses them to the next tunnel
+        held = " or ".join(f"sport = :{port}" for port in ports)
+        self.sh(pod, rf"ss -H -ltnp '{held}' | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | xargs -r kill")
         flags = [flag for port in ports for flag in ("-R", f"127.0.0.1:{port}:127.0.0.1:{port}")]
         keep = ("ExitOnForwardFailure=yes", "ServerAliveInterval=30", "ServerAliveCountMax=3")
         options = [arg for option in keep for arg in ("-o", option)]
