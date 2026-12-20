@@ -37,36 +37,43 @@ competitions, oldest first; when the next submission is of another family, the e
 stops the teacher and loads that family's. A gguf king and challenger each run `llama-states` on
 the GPUs of their role (`INGOT_KING_GPUS`, `INGOT_CHALLENGER_GPUS`).
 
-### Manual evaluation
+### Daily batch
 
-Leave intake, validation, deduplication, promotion and weight setting running on the persistent
-side. The open GGUF competitions use CPU validation and file hashes. Preserve the OpenSearch
-indices, model access and artifact storage when changing hosts. Run only one evaluator on
-dedicated GPUs. Server startup can kill unrelated processes on the selected devices.
+The central box rents the eval box for one day's work and removes it again:
 
 ```bash
-.venv/bin/ingot-eval-service --queue   # on the CPU host, before renting
-.venv/bin/ingot-eval-service --drain   # in the foreground on the prepared GPU host
+pm2 start pm2/ecosystem.eval-batch.config.js   # central box: the lium CLI, LIUM_API_KEY in .env
 ```
 
-`--queue` reads Postgres without registering a worker. It prints unfinished submissions grouped
-by family, quant and state with the count, oldest arrival and number of live leases. Skip an
-empty queue. Wait for UNIQUE work before renting. A leased EVALUATING row may be claimed ahead.
+At `BATCH_HOUR_UTC` (10:00), if a submission that arrived before then waits, `ingot-eval-batch`
+rents the cheapest secure 8-GPU node Lium offers, hands it this checkout's `HEAD` and a `.env`,
+and starts `scripts/eval_batch_pod.sh` there: the two setup scripts above, then validation, dedup
+and `ingot-eval-service --drain`, the eval service that exits once nothing in the pipeline is
+unfinished. Postgres and the dedup bank stay on the central box and reach the pod through an SSH
+tunnel the service keeps up; validation and dedup run on the pod because a queued model stays
+on the disk of the box that validated it. When the script ends the pod is removed and its log
+kept in `INGOT_ARTIFACTS_DIR/batches/`. `eval_batches` has a row per rent: `state`, `error`,
+`price`, `rented_at`, `removed_at`. The node, the limits and the watchdogs are
+`src/eval_batch/config.py`.
 
-`--drain` runs the same duels and fetches each teacher on first use. If that fetch fails, the
-submission returns to UNIQUE with its previous retry count. The command waits for upstream
-rows, prefetch and promotions until a queue check sees no unfinished submissions. Later
-arrivals wait for the next batch. A blocked service can keep the batch waiting. Check for
-stalled stages, examine terminal outcomes and verify uploads before releasing the rental yourself.
-An interrupted run or outstanding lease needs inspection. Restart after the old evaluator is
-gone and leases have expired. PM2 restarts a process on exit, so use the foreground command
-alone for a batch. Without flags the service still warms all teachers and runs continuously.
+Nothing is rented while another evaluator touches the queue (an `eval_service` worker with a
+recent heartbeat, a live eval lease) or a win waits for the promoter, so the service can be
+started beside an always-on eval box and takes over when that box's services stop. A pod is
+given up when Lium reports it dead or stops listing it, when its script fails, when its eval
+service has claimed nothing for `STALL_S`, or at `MAX_BATCH_S`. What its workers held goes back
+to the queue with the attempt handed back, and the day tries again, `MAX_RENTALS` rents at most.
+Lium itself removes every pod `POD_TTL_H` after its rent, whatever becomes of this service.
+
+Every eval box installs the packages `scripts/eval_box_constraints.txt` pins, so two days'
+boxes run the same code. After a deliberate upgrade on a box whose evals you trust, write the
+file again: `uv pip freeze --python .venv/bin/python --exclude-editable`.
 
 The validator's dedup bank, one OpenSearch index per competition
-(`ingot_dedup-<family>-<quant>`, `-hash` for a hash dedup): `scripts/setup_opensearch.sh` starts
-OpenSearch and waits until it is healthy; `--seed` then banks the genesis of every open
-competition in its index (its file hash for a hash dedup; its fingerprint, on the GPU box, for a
-full one), generating `INGOT_DEDUP_SECRET` in `.env` if it is empty. One competition:
+(`ingot_dedup-<family>-<quant>`, `-hash` for a hash dedup), runs on the central box, where it
+outlives the rented eval box: `scripts/setup_opensearch.sh` starts OpenSearch and waits until it
+is healthy; `--seed` then banks the genesis of every open competition in its index (its file hash
+for a hash dedup; its fingerprint, on the GPU box, for a full one), generating
+`INGOT_DEDUP_SECRET` in `.env` if it is empty. One competition:
 `uv run --extra dedup scripts/seed_dedup_bank.py --family <family> --quant <quant>`.
 
 ## Opening a competition

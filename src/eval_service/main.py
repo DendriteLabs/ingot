@@ -501,16 +501,14 @@ def _drain(link: db.Link, worker: str, tick: Callable[[], bool]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--queue", action="store_true", help="print unfinished work and exit")
-    mode.add_argument("--drain", action="store_true", help="exit when the pipeline empties")
+    parser.add_argument("--drain", action="store_true", help="exit when the pipeline empties")
     args = parser.parse_args()
     s, spec = settings(), chain_spec()
     link = db.Link(db.connect())  # first, so a database that is down fails before the slow setup
-    if args.queue or args.drain:
+    if args.drain:
         waiting = _queue(link.conn())
-        if args.queue or not waiting:
-            print(json.dumps(waiting, default=str))
+        if not waiting:
+            log.info("nothing to drain")
             link.close()
             return
         _check_leases(waiting)

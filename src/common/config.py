@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     # overrides of eval_service.config's LLAMA_BATCH and LLAMA_PER_GPU, for tuning a box
     llama_batch: int | None = None
     llama_per_gpu: int | None = None
+    # the lium CLI the eval batch rents its box with, and the key of the account that pays; with
+    # no key the CLI uses its own config (`lium init`)
+    lium_bin: str = "lium"
+    lium_api_key: str = Field("", validation_alias="LIUM_API_KEY")
 
     @property
     def database_url(self) -> str:

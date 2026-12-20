@@ -208,6 +208,21 @@ CREATE TABLE IF NOT EXISTS weight_sets (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- one row per eval box the batch service rented (eval_batch): the daily start it belongs to, how
+-- it ended and when Lium no longer listed it; a row without removed_at is the batch in progress
+CREATE TABLE IF NOT EXISTS eval_batches (
+    id BIGSERIAL PRIMARY KEY,
+    cutoff TIMESTAMPTZ NOT NULL,
+    pod TEXT NOT NULL UNIQUE,            -- its name on Lium
+    host TEXT,                           -- its hostname: its workers are <service>@<host>
+    state TEXT NOT NULL DEFAULT 'RENTING' CHECK (state IN ('RENTING', 'RUNNING', 'DONE', 'FAILED')),
+    price DOUBLE PRECISION,              -- $ per hour
+    error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    rented_at TIMESTAMPTZ,
+    removed_at TIMESTAMPTZ
+);
+
 -- one row per service instance; only ACTIVE claims. DRAINING finishes its row, OFFLINE is stopped
 -- one row per submission state change; keeps every error, submissions.error only the last
 CREATE TABLE IF NOT EXISTS events (

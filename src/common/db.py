@@ -276,3 +276,23 @@ def release_closed(conn: Conn, spec: ChainSpec) -> int:
     if ids:
         log.info("released {} submissions of closed quants", len(ids))
     return len(ids)
+
+
+def release_box(conn: Conn, host: str) -> int:
+    """Return what the workers of a box that is gone still hold to its queue, the attempt handed
+    back: the box failed, not the submission. Its workers rows go too, so nothing left running
+    under their names can claim again. Returns how many rows."""
+    with conn.transaction():
+        rows = conn.execute(
+            "UPDATE submissions s SET state = q.queued, lease_until = NULL, updated_at = now(),"
+            " attempts = greatest(s.attempts - 1, 0)"
+            " FROM unnest(%s::text[], %s::text[]) AS q(running, queued)"
+            " WHERE s.state = q.running AND %s = (SELECT split_part(e.worker, '@', 2) FROM events e"
+            "  WHERE e.submission_id = s.id AND e.worker IS NOT NULL ORDER BY e.id DESC LIMIT 1)"
+            " RETURNING s.id, s.state",
+            (list(_RUNNING), list(_QUEUED), host),
+        ).fetchall()
+        for row in rows:
+            event(conn, row["id"], row["state"], error="its box was removed; queued again")
+        conn.execute("DELETE FROM workers WHERE split_part(name, '@', 2) = %s", (host,))
+    return len(rows)
