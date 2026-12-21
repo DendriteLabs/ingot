@@ -18,14 +18,14 @@ class Axiom:
         if self.enabled:
             Thread(target=self._send, args=(s,), daemon=True).start()
         else:
-            log.info("Axiom disabled; shadow events go to the local log only")
+            log.info("Axiom disabled; rental events go to the local log only")
 
     def submit(self, batch: list[db.Row]) -> None:
         if self.enabled:
             try:
                 self.pending.put_nowait(batch)
             except Full:
-                log.warning("Axiom backlog full; dropped shadow batch")
+                log.warning("Axiom backlog full; dropped telemetry")
 
     def _send(self, s: Settings) -> None:
         url = f"https://api.axiom.co/v1/datasets/{quote(s.axiom_dataset, safe='')}/ingest"
@@ -37,6 +37,6 @@ class Axiom:
                     response = client.post(url, json=batch)
                     response.raise_for_status()
                     if response.json().get("failed"):
-                        log.warning("Axiom rejected shadow events")
+                        log.warning("Axiom rejected rental events")
                 except (httpx.HTTPError, ValueError) as exc:
                     log.warning("Axiom batch lost: {}", type(exc).__name__)

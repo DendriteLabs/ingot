@@ -1,16 +1,11 @@
-"""Sample demand on the central box. Only the simulated rental changes state."""
+"""One read-only demand snapshot for both live and dry-run decisions."""
 
-import json
 from dataclasses import dataclass
 from datetime import datetime
 
-from loguru import logger as log
-
 from common import db
 from common.config import settings
-from common.loop import forever
-from eval_shadow import config
-from eval_shadow.telemetry import Axiom
+from eval_rental import config
 
 
 @dataclass
@@ -34,7 +29,7 @@ class Rental:
         return "release"
 
 
-class Shadow:
+class Observer:
     def __init__(self) -> None:
         self.rental = Rental()
         self.previous: datetime | None = None
@@ -51,16 +46,24 @@ class Shadow:
         sample = db.one(
             conn,
             """
-            SELECT now() AS at,
-                (SELECT count(*) FROM submissions WHERE state IN
-                    ('SUBMITTED','VALIDATING','VALID','DEDUPING','UNIQUE','EVALUATING')) AS work,
+            WITH pending AS (
+                SELECT family, created_at FROM submissions WHERE state IN
+                    ('SUBMITTED','VALIDATING','VALID','DEDUPING','UNIQUE','EVALUATING')
+            ), uploads AS (
+                SELECT * FROM private_registrations WHERE state IN ('READY','REVOKED') OR
+                    (state = 'CREDENTIALED'
+                     AND upload_progress_at > now() - make_interval(secs => %s))
+            )
+            SELECT now() AS at, (SELECT count(*) FROM pending) AS work,
+                coalesce((SELECT family FROM pending ORDER BY created_at LIMIT 1),
+                         (SELECT family FROM uploads
+                          ORDER BY state = 'CREDENTIALED', updated_at LIMIT 1)) AS family,
+                (SELECT maintenance FROM eval_control) AS maintenance,
                 count(*) FILTER (WHERE state IN ('READY','REVOKED')) AS ready,
                 count(*) FILTER (WHERE state = 'CREDENTIALED') AS uploading,
                 coalesce(sum(upload_bytes) FILTER (WHERE state = 'CREDENTIALED'),0)::bigint
                     AS upload_bytes
-            FROM private_registrations
-            WHERE state IN ('READY','REVOKED') OR
-                (state = 'CREDENTIALED' AND upload_progress_at > now() - make_interval(secs => %s))
+            FROM uploads
             """,
             (config.UPLOAD_IDLE_S,),
         )
@@ -70,6 +73,9 @@ class Shadow:
         rows = conn.execute(
             """
             SELECT e.id AS event_id, e.created_at, e.state, e.submission_id::text, s.family,
+                   (SELECT r.pod FROM eval_rentals r WHERE r.created_at <= e.created_at
+                    AND (r.removed_at IS NULL OR r.removed_at >= e.created_at)
+                    ORDER BY r.created_at DESC LIMIT 1) AS pod,
                    extract(epoch FROM e.created_at - s.created_at)::float AS since_submission_s,
                    extract(epoch FROM e.created_at - c.seen_at)::float AS since_ready_s
             FROM events e JOIN submissions s ON s.id = e.submission_id
@@ -84,52 +90,20 @@ class Shadow:
         elapsed = (now - self.previous).total_seconds() if self.previous else 0.0
         # Don't bill an unobserved database outage to either scenario.
         gap = elapsed > 3 * config.POLL_S or elapsed < 0
-        if gap:
-            elapsed = 0.0
-            self.rental = Rental()
-        was_on = self.rental.started is not None
-        was_idle = self.rental.idle_since is not None
-        demand = bool(sample["work"] or sample["ready"] or sample["uploading"])
-        action = self.rental.decide(now, demand)
-        baseline = elapsed * config.HOURLY_USD / 3600
-        decision = dict(
-            sample,
-            _time=now.isoformat(),
-            event="shadow",
-            action=action,
-            observed_s=elapsed,
-            gap=gap,
-            baseline_usd=baseline,
-            shadow_usd=baseline if was_on else 0.0,
-            cooldown_s=elapsed if was_idle else 0.0,
-        )
+        decision = dict(sample, _time=now.isoformat(), event="demand", gap=gap)
+        if not settings().rental_live:
+            if gap:
+                self.rental = Rental()
+            decision.update(
+                event="dry_run", action=self.rental.decide(now, sample["family"] is not None)
+            )
         events = []
         for row in rows:
             if row["event_id"] in self.seen:
                 continue
             at = row.pop("created_at")
             row.update(_time=at.isoformat(), event="pipeline")
-            if row["state"] == "SUBMITTED" and row["since_ready_s"] is not None:
-                # Only credit time the simulated machine was already rented before ready.
-                lead = 0.0
-                if self.rental.started:
-                    lead = (at - self.rental.started).total_seconds() - row["since_ready_s"]
-                row["boot_overlap_s"] = min(float(config.BOOT_S), max(0.0, lead))
             events.append(row)
         self.seen = {row["event_id"] for row in rows}
         self.previous = now
         return [decision, *events]
-
-
-def main() -> None:
-    link = db.Link()
-    shadow = Shadow()
-    axiom = Axiom(settings())
-
-    def tick() -> bool:
-        batch = shadow.run_once(link.conn())
-        log.info("{}", json.dumps(batch))
-        axiom.submit(batch)
-        return False
-
-    forever(tick, idle_s=config.POLL_S, on_stop=link.close)

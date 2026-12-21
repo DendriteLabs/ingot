@@ -22,45 +22,82 @@ uv run pre-commit install     # ruff and ty on the python, prettier on web/, eve
 `schema.sql` is idempotent: apply it on every deploy (`psql -f schema.sql`). Kings carry their
 quantization; a model digest is unique only among submissions that have not failed.
 
-## Eval demand shadow (central box)
+## On-demand evaluation (central box)
 
 Apply `schema.sql` before updating the chain reader. Its existing R2 quota scan records the
 high-water byte count and last increase per upload attempt, without extending the deadline.
-Run `uv run ingot-eval-shadow` or use `pm2/ecosystem.eval-shadow.config.js` (one instance).
-The observer only reads Postgres. It has no provider client and never claims or drains work.
+Run `uv run ingot-eval-rental` or `pm2 start pm2/ecosystem.eval-rental.config.js` (one
+instance). The default is a read-only dry run: no Lium calls. The controller sends the pod
+`git archive HEAD`, so deploy a clean, committed release, not a working-tree diff.
 
 Increasing bytes count as demand for two minutes. Ready uploads, queued work and running
 validation, dedup and evaluation count independently. Five minutes without demand releases
-the simulated box. Decisions sample the real pipeline, not a replay with delayed verdicts.
-Restarting the observer or missing more than three polling intervals resets the simulation.
+the box after outstanding claims finish. A fresh pod builds the pinned runtime and starts
+validation, dedup and evaluation over reverse tunnels to central Postgres and OpenSearch.
+It warms the teacher for the oldest pending submission, otherwise the ready or uploading
+family. A warmup never claims a submission. There is no batch cutoff.
+
+### Cutover and rollback
+
+1. Apply `schema.sql`, update the chain reader and install the new console entry point.
+   `eval_control.maintenance` starts true. Reapplying the schema preserves its value.
+   Put the central hash bank on persistent storage (`scripts/setup_opensearch.sh` on a
+   **new** host only; it replaces its container). Keep both listeners on localhost.
+2. Drain the existing validation, dedup and eval workers by exact worker name. Check all
+   `VALIDATING`, `DEDUPING` and `EVALUATING` rows, including prefetched evaluations.
+   Stop those three workers and the fixed eval DB tunnel. Leave the old bank intact.
+3. Forward the old bank to a separate local port, e.g. `ssh -N -L 127.0.0.1:19270:127.0.0.1:9270 HOST`.
+   With writes stopped, run `uv run python scripts/copy_dedup.py --source-port 19270 --apply`,
+   then repeat without `--apply` to verify. This copies all hash indices including aliases,
+   refuses divergent documents or truncated reads and checks each open genesis. Do not seed
+   over an existing bank. Stop on any mismatch. Full fingerprint banks are unsupported.
+4. Configure Lium CLI (0.41.10 command format, direct SSH, `INGOT_LIUM_BIN` if needed),
+   `LIUM_API_KEY` with rent, remove and record access, and the worker-only settings in
+   `.env.example`. The dedicated worker role needs normal validation/dedup/eval rights,
+   plus SELECT on `eval_control` and `eval_rentals` and row-lock privileges for `FOR SHARE`
+   (e.g. UPDATE on just `singleton` and `idle_since`, respectively). Use R2 credentials
+   scoped to private model reads and artifact writes and a read-only HF token. These workers
+   can access private models, the bank and the database; use only trusted dedicated nodes.
+5. After an isolated live canary, set `INGOT_RENTAL_LIVE=true` and start the controller.
+   Clear maintenance with `UPDATE eval_control SET maintenance=false` only when ready.
+   Inspect `eval_rentals` and worker heartbeats. The controller refuses competing workers,
+   caps attempts per hour, requests provider termination at 36h and begins draining at 32h.
+   See `src/eval_rental/config.py` for limits.
+
+For maintenance set `UPDATE eval_control SET maintenance=true` and **keep the controller
+running**. This fences new managed claims including prefetch. Wait for no open rental
+(`removed_at IS NULL`) and verify removal in Lium before stopping the controller. An
+interrupted controller must restart in live mode to reconcile its existing rental. A lost
+pod's claims return in their original order after confirmed removal. For rollback, reconnect
+the fixed box to the **current central bank**, not its stale local copy, restore its DB
+tunnel and start its workers. Do not run both arrangements together.
 
 The local log contains JSON batches. To also send them to an Axiom **events** dataset, set
 `INGOT_AXIOM_DATASET` and `INGOT_AXIOM_TOKEN` (ingest only) in the central environment.
 Delivery is best effort; check coverage before comparing costs. Pipeline events start at
-observer startup. They omit miner identities, storage paths, payloads and error messages.
+controller startup. They omit miner identities, storage paths, payloads and raw errors.
 
 ### Axiom dashboard queries
 
-Replace `ingot-shadow` with the dataset name. Use the dashboard time picker. Both costs
-are estimates at the same hourly rate, **not invoices**. The shadow series prices sampled
-on-time; it excludes any extra work time caused by cold starts. Actual spend requires
-provider billing data. Cooldown measures simulated idle time after demand disappears,
-not GPU utilization. Rates, boot estimate and timeouts live in `src/eval_shadow/config.py`.
+Replace `ingot-shadow` with the dataset name. Billing is attributed to the time Lium's
+removed-pod record is collected, not split across billing days. A missing charge is unknown,
+not zero: reconcile against `eval_rentals` and the ledger. GPU busy samples are the mean
+across eight devices. Teacher startup includes fetching the snapshot and loading the model.
 
 ```apl
-['ingot-shadow'] | where event == "shadow"
-| summarize baseline=sum(baseline_usd), simulated=sum(shadow_usd) by bin_auto(_time)
+['ingot-shadow'] | where event == "billing"
+| summarize usd=sum(charged_usd), seconds=sum(billed_seconds) by bin_auto(_time)
 ```
 
 ```apl
-['ingot-shadow'] | where event == "shadow"
-| summarize observed_seconds=sum(observed_s), idle_seconds=sum(cooldown_s),
-    starts=countif(action == "rent"), gaps=countif(gap)
+['ingot-shadow'] | where event == "rental"
+| summarize gpu_busy=avg(gpu_busy_pct), failures=countif(action == "failure") by bin_auto(_time)
 ```
 
 ```apl
-['ingot-shadow'] | where event == "pipeline" and state == "SUBMITTED"
-| summarize overlap_seconds=percentiles_array(boot_overlap_s, 50, 95) by family
+['ingot-shadow'] | where event == "rental" and isnotnull(pod)
+| summarize provision=max(provision_s), teacher=max(teacher_start_s), last_seen=max(_time) by pod
+| top 50 by last_seen desc
 ```
 
 ```apl
@@ -69,8 +106,8 @@ not GPU utilization. Rates, boot estimate and timeouts live in `src/eval_shadow/
 ```
 
 ```apl
-['ingot-shadow'] | where event == "shadow"
-| project _time, action, uploading, upload_bytes, ready, work
+['ingot-shadow'] | where event in ("demand", "dry_run", "rental")
+| project _time, action, phase, uploading, upload_bytes, ready, work, maintenance, error
 | top 100 by _time desc
 ```
 

@@ -6,6 +6,7 @@ otherwise idle through the current eval's last long answers."""
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
@@ -70,8 +71,6 @@ class Teachers(Mapping[str, Teacher]):
         self._held: dict[str, tuple[str, Teacher]] = {}
         self._looked: dict[str, float] = {}
         self._lock = threading.Lock()
-        for family in families:
-            self[family]
 
     def __getitem__(self, family: str) -> Teacher:
         source = self._sources[family]
@@ -146,8 +145,12 @@ def run_once(
             return False
         started = time.monotonic()
         family = row["family"]
-        teacher = teachers[family]
-        drawn = data.draw(_seed(row), data.mix(family), teacher.fits)
+        try:
+            teacher = teachers[family]
+            drawn = data.draw(_seed(row), data.mix(family), teacher.fits)
+        except Exception:
+            _return_claim(conn, row)
+            raise
         drew = f"drawn in {time.monotonic() - started:.0f}s"
     else:
         pending, _pending = _pending, None
@@ -295,6 +298,18 @@ def _wait_for_crowning(conn: db.Conn) -> None:
         time.sleep(config.IDLE_S)
 
 
+def _return_claim(conn: db.Conn, row: db.Row) -> None:
+    """A failed cold setup is not a miner attempt. Never refund a replacement's claim."""
+    with conn.transaction():
+        owned = conn.execute(
+            "UPDATE submissions SET attempts = attempts - 1"
+            " WHERE id = %s AND state = 'EVALUATING' AND lease_until = %s",
+            (row["id"], row["lease_until"]),
+        )
+        if owned.rowcount:
+            db.finish(conn, row["id"], states.UNIQUE, "eval setup failed; requeued", retry=True)
+
+
 def _claim_ahead(
     worker: str,
     data: Dataset,
@@ -352,7 +367,7 @@ def _claim_ahead(
         except Exception:
             log.exception("claiming the next eval ahead failed")
             if row is not None:
-                db.finish(conn, row["id"], states.UNIQUE, "claimed ahead and dropped; queued again")
+                _return_claim(conn, row)
         finally:
             conn.close()
         if _pending is not None and _pending.row is row:
@@ -463,12 +478,24 @@ def main() -> None:
     data = dataset.fetch(spec, s.dataset_path)  # the whole corpus into memory, once
     log.info("dataset {} read in {:.0f}s", data.sha256[:12], time.monotonic() - started)
     teachers = Teachers(spec, families)
-    # The teacher loads with the first eval, not now: the GPUs are this service's only while a
-    # submission is in the pipeline, and a restart must not take them from a guest for nothing.
+    # Only dedicated rentals own the GPUs before a claim.
+    if s.rental_pod:
+        status = Path(os.environ["INGOT_BOOT_STATUS"])
+        status.write_text("teacher")
+        warm = time.monotonic()
+        family = s.warm_family
+        teacher = teachers[family]
+        servers.serve(
+            {"teacher": teacher.dir}, servers.final_layers(teacher.dir), run.longest(family), family
+        )
+        status.write_text(f"ready {time.monotonic() - warm:.3f}")
+        names = [teacher.uri]
+    else:
+        names = [teacher.uri for teacher in teachers.values()]
     worker = db.register_worker(link.conn(), "eval_service")
     log.info(
         "eval service started — teacher {} dataset {} ({} samples); {} orphaned state files swept",
-        ", ".join(teacher.uri for teacher in teachers.values()),
+        ", ".join(names),
         data.sha256[:12],
         data.row_count,
         servers.sweep(),

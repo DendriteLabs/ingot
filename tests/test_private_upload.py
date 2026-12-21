@@ -18,7 +18,7 @@ from chain_reader import controller, signals
 from common import db, states
 from common.chain import PrivateSignal
 from common.config import R2Settings, chain_spec
-from eval_shadow.main import Shadow
+from eval_rental.observe import Observer
 from private_store.cloudflare import ParentToken
 from private_store.contracts import (
     activation_signal_payload,
@@ -314,7 +314,7 @@ def test_shadow_uses_progress_not_parked_bytes_or_credentials(conn):
     signals.handle(conn, [activate(block=100)])
     controller.tick(conn, deps)
     deadline_anchor = registration(conn)["updated_at"]
-    shadow = Shadow()
+    shadow = Observer()
     assert shadow.run_once(conn)[0]["action"] == "off"
     s3.multipart.append(
         {"Key": model_prefix(RID) + "a.safetensors", "UploadId": "u", "PartBytes": "50"}
@@ -334,7 +334,7 @@ def test_shadow_uses_progress_not_parked_bytes_or_credentials(conn):
 def test_shadow_falls_back_to_ready_and_observes_without_claiming(conn):
     s3 = FakeS3()
     deps = make_deps(s3, FakeGateway())
-    shadow = Shadow()
+    shadow = Observer()
     shadow.run_once(conn)
     signals.handle(conn, [activate(block=100)])
     controller.tick(conn, deps)
@@ -345,7 +345,7 @@ def test_shadow_falls_back_to_ready_and_observes_without_claiming(conn):
     controller.tick(conn, deps)
     decision, event = shadow.run_once(conn)
     assert decision["work"] == 1 and decision["action"] == "retain"
-    assert event["state"] == "SUBMITTED" and event["boot_overlap_s"] == 0
+    assert event["state"] == "SUBMITTED" and event["since_ready_s"] >= 0
     assert len(shadow.run_once(conn)) == 1
     sub = db.one(conn, "SELECT state, attempts, lease_until FROM submissions")
     assert sub == {"state": "SUBMITTED", "attempts": 0, "lease_until": None}

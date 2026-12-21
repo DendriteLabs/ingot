@@ -74,7 +74,7 @@ def one(conn: Conn, query: LiteralString, params: Params | None = None) -> Row:
 
 def register_worker(conn: Conn, service: str) -> str:
     """Upsert the workers row at startup; OFFLINE comes back ACTIVE, DRAINING stays."""
-    name = f"{service}@{socket.gethostname()}"
+    name = f"{service}@{settings().rental_pod or socket.gethostname()}"
     conn.execute(
         """
         INSERT INTO workers (name, service) VALUES (%s, %s)
@@ -126,6 +126,15 @@ def claim(
     claim the same row.
     """
     with conn.transaction():
+        # Serialize managed claims (including prefetch) against drain and maintenance.
+        if pod := settings().rental_pod:
+            allowed = conn.execute(
+                "SELECT 1 FROM eval_rentals, eval_control"
+                " WHERE pod = %s AND state = 'RUNNING' AND NOT maintenance FOR SHARE",
+                (pod,),
+            ).fetchone()
+            if not allowed:
+                return None
         row = conn.execute(
             f"""
             UPDATE submissions
@@ -246,6 +255,24 @@ def paid_kings(conn: Conn, spec: ChainSpec) -> list[Row]:
 # (its next queued state is released then), else its finish would overwrite FAILED "closed"
 _QUEUED = (states.SUBMITTED, states.VALID, states.UNIQUE)
 _RUNNING = (states.VALIDATING, states.DEDUPING, states.EVALUATING)
+
+
+def release_box(conn: Conn, pod: str) -> int:
+    """Refund only the last claims owned by a confirmed dead pod, preserving queue order."""
+    with conn.transaction():
+        rows = conn.execute(
+            "UPDATE submissions s SET state = q.queued, lease_until = NULL, updated_at = now(),"
+            " attempts = greatest(s.attempts - 1, 0)"
+            " FROM unnest(%s::text[], %s::text[]) AS q(running, queued)"
+            " WHERE s.state = q.running AND %s = (SELECT split_part(e.worker, '@', 2) FROM events e"
+            " WHERE e.submission_id = s.id AND e.worker IS NOT NULL ORDER BY e.id DESC LIMIT 1)"
+            " RETURNING s.id, s.state",
+            (list(_RUNNING), list(_QUEUED), pod),
+        ).fetchall()
+        for row in rows:
+            event(conn, row["id"], row["state"], error="rental ended; queued again")
+        conn.execute("DELETE FROM workers WHERE split_part(name, '@', 2) = %s", (pod,))
+    return len(rows)
 
 
 def release_closed(conn: Conn, spec: ChainSpec) -> int:

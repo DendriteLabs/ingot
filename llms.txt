@@ -246,6 +246,10 @@ One queue serves every competition: submissions are validated, deduplicated and 
 order their `r2ready` commitments were verified, whichever competition they are for. Each is
 judged against its own competition's teacher and king.
 
+The validator can start renting GPUs while you upload. Upload progress can warm a teacher
+but does not reserve a place in the queue. A cold start may add a wait after `r2ready`;
+there is no daily batch cutoff.
+
 The evaluation dataset is the same for every competition: the Hugging Face Parquet dataset named
 in `chain.toml` `[dataset]` at the revision pinned there (today
 [`dendriteholdings/ingot_dataset`](https://huggingface.co/datasets/dendriteholdings/ingot_dataset),

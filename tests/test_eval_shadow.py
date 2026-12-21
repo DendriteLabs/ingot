@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
-from eval_shadow import config
-from eval_shadow.main import Rental
+from eval_rental import config
+from eval_rental.observe import Rental
 
 
 def test_demand_interrupts_cooldown_without_renting_twice():
