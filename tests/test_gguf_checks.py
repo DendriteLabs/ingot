@@ -311,14 +311,7 @@ def test_the_rotation_may_be_left_out_whole_under_a_memory_limit():
 
 
 def test_conform_writes_any_gguf_under_genesis_header(tmp_path, spec, monkeypatch):
-    import importlib.util
-
-    path = Path(__file__).parents[1] / "scripts" / "conform_gguf.py"
-    module = importlib.util.spec_from_file_location("conform_gguf", path)
-    assert module is not None and module.loader is not None
-    conform_gguf = importlib.util.module_from_spec(module)
-    module.loader.exec_module(conform_gguf)
-
+    conform_gguf = _conform_tool()
     base = [_kv("general.alignment", U32, 32), _kv("general.name", STRING, "tiny")]
     rot = _kv("prism.hadamard.version", U32, 1)
     tensors: list[tuple[str, int, tuple[int, ...], int]] = [WIDE, ("b.weight", PQ2_0, (256, 2), 32)]
@@ -374,6 +367,89 @@ def test_conform_writes_any_gguf_under_genesis_header(tmp_path, spec, monkeypatc
     conform_gguf.conform(mine, g, tmp_path / "s" / "sub.gguf", plain=True)
     assert "prism.hadamard.version" not in read_header(tmp_path / "s" / "sub.gguf").kv
     assert run_free(tmp_path / "s", spec) is None
+
+
+def _conform_tool():
+    import importlib.util
+
+    path = Path(__file__).parents[1] / "scripts" / "conform_gguf.py"
+    module = importlib.util.spec_from_file_location("conform_gguf", path)
+    assert module is not None and module.loader is not None
+    tool = importlib.util.module_from_spec(module)
+    module.loader.exec_module(tool)
+    return tool
+
+
+def test_conform_takes_a_file_in_llama_cpps_own_layout(tmp_path, spec, monkeypatch):
+    conform_gguf = _conform_tool()
+    base = [_kv("general.alignment", U32, 32), _kv("general.file_type", U32, 141)]
+    pq2 = b"\x11" * 68
+    # genesis: the weight as two tensors, a gate of shape [4, 1], a table read from disk
+    g = write_gguf(
+        tmp_path / "g.gguf",
+        kv=base,
+        tensors=[
+            ("blk.0.attn_qkv.weight", PQ2_0, (256, 2), 0),
+            ("blk.0.attn_gate.weight", PQ2_0, (256, 1), 160),
+            ("blk.0.shexp.weight", F32, (4, 1), 256),
+            ("table.weight", PQ2_0, (256, 1), 288),
+        ],
+        data=pq2 * 2 + b"\0" * 24 + pq2 + b"\0" * 28 + b"\0" * 16 + b"\0" * 16 + pq2 + b"\0" * 28,
+    )
+    pin = gguf_checks.pinned(read_header(g))
+    monkeypatch.setattr(gguf_checks, "genesis", lambda family, quant: pin)
+    # theirs: one merged weight of three rows, the gate as [4], a drafting block, no table
+    rows = [_q4_k(0.01), _q4_k(0.02), _q4_k(0.03)]
+    gate = np.arange(4, dtype=np.float32).tobytes()
+    mine = write_gguf(
+        tmp_path / "mine.gguf",
+        kv=[*base[:1], _kv("general.file_type", U32, 15)],
+        tensors=[
+            ("blk.0.attn_qkv_gate.weight", Q4_K, (256, 3), 0),
+            ("blk.0.shexp.weight", F32, (4,), 432),
+            ("blk.1.attn_qkv_gate.weight", Q4_K, (256, 3), 448),
+        ],
+        data=b"".join(rows) + gate + b"".join(rows) + b"\0" * 16,
+    )
+    (tmp_path / "s").mkdir()
+    sub = tmp_path / "s" / "sub.gguf"
+    with pytest.raises(SystemExit, match="pass --genesis"):
+        conform_gguf.conform(mine, g, sub, disk=("table.weight",), whole_genesis=False)
+    notes = conform_gguf.conform(mine, g, sub, disk=("table.weight",))
+    assert [n.split(":")[0] for n in notes] == [
+        "dropped 1 tensors genesis does not have",
+        "split 1 merged weights into genesis's two",
+        "took from genesis, which the runtime reads from disk",
+    ]
+    assert run_free(tmp_path / "s", spec, disk=("table.weight",)) is None
+    out = read_header(sub)
+    raw = sub.read_bytes()[out.data_start :]
+
+    def data(name: str, size: int) -> bytes:
+        at = out.tensors[name].offset
+        return raw[at : at + size]
+
+    assert data("blk.0.attn_qkv.weight", 288) == rows[0] + rows[1]
+    assert data("blk.0.attn_gate.weight", 144) == rows[2]
+    assert data("blk.0.shexp.weight", 16) == gate and out.tensors["blk.0.shexp.weight"].shape == (
+        4,
+        1,
+    )
+    assert data("table.weight", 68) == pq2 and out.tensors["table.weight"].ggml_type == PQ2_0
+
+
+def test_conform_keeps_a_rotated_files_keys_under_a_plain_genesis(tmp_path):
+    conform_gguf = _conform_tool()
+    base = [_kv("general.alignment", U32, 32), _kv("general.file_type", U32, 141)]
+    tensors: list[tuple[str, int, tuple[int, ...], int]] = [WIDE]
+    g = write_gguf(tmp_path / "g.gguf", kv=base, tensors=tensors, data=b"\x11" * 32)
+    rot = _kv("prism.hadamard.version", U32, 1)
+    mine = write_gguf(tmp_path / "m.gguf", kv=[*base, rot], tensors=tensors, data=b"\x11" * 32)
+    notes = conform_gguf.conform(mine, g, tmp_path / "sub.gguf")
+    assert notes == ["kept your 1 rotation keys: genesis has none"]
+    assert read_header(tmp_path / "sub.gguf").kv["prism.hadamard.version"].value == 1
+    conform_gguf.conform(mine, g, tmp_path / "sub.gguf", plain=True)
+    assert "prism.hadamard.version" not in read_header(tmp_path / "sub.gguf").kv
 
 
 @pytest.mark.parametrize("ggml_type", sorted(STOCK))

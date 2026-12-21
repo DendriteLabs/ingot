@@ -49,23 +49,23 @@ def test_the_real_chain_toml_opens_q2():
     assert spec.closed("qwen35_9b", "q2") and small.succeeds == ("qwen35_9b", "q2")
     assert (old.memory_limit, old.upload_limit) == (2_410_000_000, 2_700_000_000)
     assert spec.paid_share("qwen35_9b", "q2") == small.slot_share
-    assert small.genesis_file == "Ingot-genesis-Affine-9B-6GB.gguf" and small.king_packing is None
+    assert small.genesis_file == "Ingot-genesis-Affine-9B-4GB.gguf" and small.king_packing is None
     assert spec.teacher("affine_9b") == Teacher(
         "dendriteholdings/Affine-9B-head", "main", "schedule.json"
     )
-    assert big.format == "gguf" and big.memory_limit == 10_000_000_000
+    assert big.format == "gguf" and big.memory_limit == 7_200_000_000
     assert big.weight_limit is None and big.disk_tensors == ()
     assert (small.format, small.memory_limit, small.upload_limit) == (
         "gguf",
-        6_000_000_000,
-        6_100_000_000,
+        4_050_000_000,
+        4_150_000_000,
     )
     assert q4.disk_tensors == ("per_layer_token_embd.weight",)
     assert (q4.format, q4.memory_limit, q4.upload_limit, q4.genesis_file) == (
         "gguf",
-        12_000_000_000,
-        20_100_000_000,
-        "Ingot-genesis-35B-Q2.gguf",
+        9_800_000_000,
+        21_500_000_000,
+        "Ingot-genesis-35B-10GB.gguf",
     )
     assert q4.upstream is None and q4.publish_files == ("LICENSE",)
     assert (big.kl_margin, small.kl_margin, q4.kl_margin) == (0.015, 0.03, 0.06)

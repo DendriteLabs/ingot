@@ -21,12 +21,15 @@ king_name = "27B-FP8"
 
 [quants.qwen38_27b.q2]
 format = "gguf"
-# prism-ml/Ternary-Bonsai-2-27B-gguf@b072e1d Ternary-Bonsai-2-27B-PQ2_0.gguf, byte for byte
-genesis_repo = "dendriteholdings/Ingot-genesis-27B-Q2"
-genesis_revision = "88c0a49cdf41018703181cff534669e113323d67"
-genesis_file = "Ingot-genesis-27B-Q2.gguf"
-upload_limit = 10_100_000_000
-memory_limit = 10_000_000_000       # genesis takes 7_195_047_936
+# unsloth/Qwen3.8-27B-GGUF@4af51b35 Qwen3.8-27B-UD-IQ1_M.gguf under the competition's header
+# (scripts/conform_gguf.py --plain). The header is the one pinned in the family package
+# (genesis_q2.json): it is not pinned again from this file, which leaves out the rotation keys
+# a submission may carry.
+genesis_repo = "dendriteholdings/Ingot-genesis-27B-7GB"
+genesis_revision = "fc255ff6a54c656bdbbae5e5031f080a33fe85d4"
+genesis_file = "Ingot-genesis-27B-7GB.gguf"
+upload_limit = 7_300_000_000
+memory_limit = 7_200_000_000        # genesis takes 6_740_289_536
 king_name = "27B"
 # a king's file in its mirror is named for its packing (Ingot-IV-27B-PQ2_0.gguf): Hugging Face's
 # quant list and llama.cpp tooling read the packing off the name
@@ -39,6 +42,7 @@ publish_files = ["LICENSE", "NOTICE.txt"]
 # the vision projector a king's card links to (the eval scores the text model only): upstream's
 vision_repo = "prism-ml/Ternary-Bonsai-2-27B-gguf@b072e1d3b35a0a630cece372c2127528e0994386"
 vision_files = ["Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf", "Ternary-Bonsai-2-27B-mmproj-BF16.gguf"]
+# where the competition started: a king's card credits it
 upstream = { repo = "prism-ml/Ternary-Bonsai-2-27B-gguf", author = "Prism ML", name = "Ternary Bonsai 2 27B", short = "Bonsai 2" }
 kl_margin = 0.015
 emission_share = 0.3333333333
@@ -62,16 +66,18 @@ kl_margin = 0.03
 emission_share = 0.3333333333
 slots = 1
 
-# Affine's head (subnet 120), a further-trained Qwen3.5-9B, within 6 GB. It replaces
-# qwen35_9b.q2, whose king is paid until this pair crowns its first. Genesis is llama.cpp's
-# Q4_K_M of the first head the competition used; the teacher moves on (see [teachers.affine_9b]).
+# Affine's head (subnet 120), a further-trained Qwen3.5-9B, within 4.05 GB (the pair keeps the
+# key "6gb" it was opened under). It replaces qwen35_9b.q2, whose king is paid until this pair
+# crowns its first. Genesis is no quantization of the head: unsloth/Qwen3.5-9B-GGUF@3885219b
+# Qwen3.5-9B-UD-IQ3_XXS.gguf, the base model, under the competition's header (pinned in the
+# family package, not pinned again from this file). The teacher moves on (see [teachers.affine_9b]).
 [quants.affine_9b.6gb]
 format = "gguf"
-genesis_repo = "dendriteholdings/Ingot-genesis-Affine-9B-6GB"
-genesis_revision = "b0a13a967be76f28d5279a755ced753ddb7bf751"
-genesis_file = "Ingot-genesis-Affine-9B-6GB.gguf"
-upload_limit = 6_100_000_000
-memory_limit = 6_000_000_000        # genesis takes 5_618_141_184
+genesis_repo = "dendriteholdings/Ingot-genesis-Affine-9B-4GB"
+genesis_revision = "5b9c99be00228021722daf5ce73f6708052521ec"
+genesis_file = "Ingot-genesis-Affine-9B-4GB.gguf"
+upload_limit = 4_150_000_000
+memory_limit = 4_050_000_000        # genesis takes 4_005_267_456
 king_name = "Affine-9B"
 dedup = "hash"
 kl_margin = 0.03
@@ -79,13 +85,17 @@ emission_share = 0.3333333333
 slots = 1
 succeeds = "qwen35_9b.q2"
 
+# unsloth/Qwen4-35B-A3B-GGUF@3260a77d UD-IQ1_S in the competition's layout (scripts/conform_gguf.py
+# --plain: merged weights split, the drafting block left out) with the n-gram table of the
+# genesis before it. The header is the one pinned in the family package, not pinned again from
+# this file.
 [quants.qwen4_35b.q2]
 format = "gguf"
-genesis_repo = "dendriteholdings/Ingot-genesis-35B-Q2"
-genesis_revision = "a07ee8476d10a82f390a2714537cb53fa9f01c37"
-genesis_file = "Ingot-genesis-35B-Q2.gguf"
-upload_limit = 20_100_000_000
-memory_limit = 12_000_000_000       # genesis takes 10_051_539_456
+genesis_repo = "dendriteholdings/Ingot-genesis-35B-10GB"
+genesis_revision = "b0c94a560aeb08aeebed4a610fed3d0837e59889"
+genesis_file = "Ingot-genesis-35B-10GB.gguf"
+upload_limit = 21_500_000_000
+memory_limit = 9_800_000_000        # genesis takes 9_662_812_672
 # the n-gram table, 8_000_179_200 bytes
 disk_tensors = ["per_layer_token_embd.weight"]
 king_name = "35B"

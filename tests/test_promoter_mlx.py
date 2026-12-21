@@ -227,7 +227,7 @@ def test_the_qwen4_card_makes_no_claim_it_cannot_back(spec):
     for claim in ("PTQ1_0", "1.75", "2.125", "## Speed", "Faster generation", "MLX"):
         assert claim not in text
     assert "`Ingot-I-35B-PQ2_0.gguf` is a gguf with the layout" in text
-    assert "(`Ingot-genesis-35B-Q2.gguf`)" in text
+    assert "(`Ingot-genesis-35B-10GB.gguf`)" in text
     vision = "dendriteholdings/Ingot-genesis-35B-Q2"
     assert f"hf download {vision} Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf --revision" in text
     run = "-ngl 99 -fa on --jinja --spec-type ngram-mod\n"

@@ -48,22 +48,22 @@
       "start": false,
       "genesis": "",
       "versus": "Genesis Affine 9B",
-      "versusRepo": "dendriteholdings/Ingot-genesis-Affine-9B-6GB",
+      "versusRepo": "dendriteholdings/Ingot-genesis-Affine-9B-4GB",
       "family": "affine_9b",
       "quant": "6gb",
       "teacher": "dendriteholdings/Affine-9B-head",
       "model": "Affine 9B",
-      "format": "6 GB cap",
-      "benchFrom": "2026-12-15T14:28:00Z",
-      "genesisFile": "Ingot-genesis-Affine-9B-6GB.gguf",
-      "gb": 6.0,
+      "format": "4.05 GB cap",
+      "benchFrom": "2026-12-21T16:40:00Z",
+      "genesisFile": "Ingot-genesis-Affine-9B-4GB.gguf",
+      "gb": 4.05,
       "originalGb": 18.85,
       "announced": {
         "margin": 0.03,
         "share": 0.3333333333,
         "slots": 1,
         "label": "Affine-9B",
-        "genesisRepo": "dendriteholdings/Ingot-genesis-Affine-9B-6GB"
+        "genesisRepo": "dendriteholdings/Ingot-genesis-Affine-9B-4GB"
       },
       "mix": [
         ["function_calling", 220],
@@ -79,7 +79,7 @@
         ["swe", 88],
         ["competitive_coding", 44]
       ],
-      "cap": "6 GB",
+      "cap": "4.05 GB",
       "replaces": "q2_9b",
       "teacherRotation": {
         "url": "https://huggingface.co/dendriteholdings/Affine-9B-head/resolve/main/schedule.json",
@@ -94,10 +94,9 @@
     "q2": {
       "label": "27B",
       "open": true,
-      "genesis": "Bonsai 2",
-      "baseline": "Bonsai 2 27B",
-      "versus": "Bonsai 2",
-      "versusRepo": "prism-ml/Ternary-Bonsai-2-27B-gguf",
+      "genesis": "",
+      "versus": "Genesis 27B",
+      "versusRepo": "dendriteholdings/Ingot-genesis-27B-7GB",
       "family": "qwen38_27b",
       "quant": "q2",
       "short": "Qwen 27B",
@@ -105,9 +104,9 @@
       "slug": "27b",
       "teacher": "Qwen/Qwen3.8-27B",
       "ladder": "/data/kl-ladder.json",
-      "format": "10 GB cap",
-      "benchFrom": "2026-12-15T14:28:00Z",
-      "gb": 10.0,
+      "format": "7.2 GB cap",
+      "benchFrom": "2026-12-21T16:40:00Z",
+      "gb": 7.2,
       "originalGb": 54.66,
       "announced": {
         "margin": 0.015,
@@ -127,7 +126,7 @@
         ["math", 20],
         ["date_time", 20]
       ],
-      "cap": "10 GB"
+      "cap": "7.2 GB"
     },
     "q2_35b": {
       "label": "35B",
@@ -138,16 +137,16 @@
       "start": false,
       "genesis": "",
       "versus": "Genesis 35B",
-      "versusRepo": "dendriteholdings/Ingot-genesis-35B-Q2",
+      "versusRepo": "dendriteholdings/Ingot-genesis-35B-10GB",
       "family": "qwen4_35b",
       "quant": "q2",
       "teacher": "Qwen/Qwen4-35B-A3B",
-      "format": "12 GB cap",
-      "benchFrom": "2026-12-15T14:28:00Z",
+      "format": "9.8 GB cap",
+      "benchFrom": "2026-12-21T16:40:00Z",
       "packing": "PQ2_0",
       "serveFlags": "--spec-type ngram-mod",
-      "genesisFile": "Ingot-genesis-35B-Q2.gguf",
-      "gb": 12.0,
+      "genesisFile": "Ingot-genesis-35B-10GB.gguf",
+      "gb": 9.8,
       "originalGb": 70.0,
       "diskGb": 8,
       "opens": "2026-12-07T00:00:00+00:00",
@@ -156,7 +155,7 @@
         "share": 0.3333333333,
         "slots": 1,
         "label": "35B",
-        "genesisRepo": "dendriteholdings/Ingot-genesis-35B-Q2"
+        "genesisRepo": "dendriteholdings/Ingot-genesis-35B-10GB"
       },
       "mix": [
         ["policy_tool_use", 140],
@@ -171,7 +170,7 @@
         ["math", 20],
         ["date_time", 20]
       ],
-      "cap": "12 GB"
+      "cap": "9.8 GB"
     },
     "fp8": {
       "label": "27B FP8",
@@ -206,12 +205,12 @@
         {
           "name": "τ³-bench Airline",
           "kind": "Tool use",
-          "since": "2026-12-16T15:55:00Z"
+          "when": "milestone"
         },
         {
           "name": "τ³-bench Banking",
           "kind": "Tool use",
-          "since": "2026-12-16T15:55:00Z"
+          "when": "milestone"
         },
         {
           "name": "BFCL v4 Multi-turn",

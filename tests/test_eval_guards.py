@@ -54,9 +54,9 @@ HEAD_27B, HEAD_9B, HEAD_35B = (248320 * hidden * 10 for hidden in (5120, 4096, 2
     [
         (5, 7_195_047_936 - 337_715_200, 7 * GIB, HEAD_27B, 5),  # 27B genesis
         (5, 9_943_975_936 - 486_707_200, 7 * GIB, HEAD_27B, 5),  # a 9.95 GB 27B file
-        (5, 10_000_000_000 - 250_000_000, 7 * GIB, HEAD_27B, 4),  # the cap, a small token_embd
-        (8, 6_000_000_000 - 200_000_000, 4 * GIB, HEAD_9B, 8),  # the 9B's cap
-        (5, 12_000_000_000 - 135_086_080, 6 * GIB, HEAD_35B, 5),  # the 35B's cap
+        (5, 10_000_000_000 - 250_000_000, 7 * GIB, HEAD_27B, 4),  # a 10 GB file, small token_embd
+        (8, 6_000_000_000 - 200_000_000, 4 * GIB, HEAD_9B, 8),  # a 6 GB 9B file
+        (5, 12_000_000_000 - 135_086_080, 6 * GIB, HEAD_35B, 5),  # a 12 GB 35B file
         (5, 90 * GIB, 7 * GIB, HEAD_27B, 1),  # never none
     ],
 )

@@ -1,7 +1,7 @@
 # Ingot
 
 Ingot is a Bittensor subnet. A fixed open-source teacher model in BF16 is the reference.
-Miners submit quantized copies of it with the same architecture, no larger than genesis. The
+Miners submit quantized copies of it with the same architecture, within a memory limit. The
 validator measures how far each copy drifts from the teacher, token by token and layer by layer,
 and crowns the copy that beats the current king by a margin.
 
@@ -20,10 +20,10 @@ is that competition's genesis.
 | | `qwen38_27b:q2` | `affine_9b:6gb` | `qwen4_35b:q2` |
 | --- | --- | --- | --- |
 | Teacher (BF16) | `Qwen/Qwen3.8-27B` | Affine's head (Bittensor subnet 120, a further-trained Qwen3.5-9B), mirrored as `dendriteholdings/Affine-9B-head`; it moves on, see "A teacher that rotates" | `Qwen/Qwen4-35B-A3B` at `c06f0c19d9411aba77f8d5948f69ae825c7161cb` |
-| Quantization | yours, one GGUF file within the memory limit; genesis is ternary (PQ2_0, 1.75 bits per weight) | the same; genesis is llama.cpp's Q4_K_M | the same; genesis is ternary PQ2_0 weights and a 3-bit trellis (PT3_0) n-gram table |
-| Genesis | `dendriteholdings/Ingot-genesis-27B-Q2`, file `Ingot-genesis-27B-Q2.gguf` (`Ternary-Bonsai-2-27B-PQ2_0.gguf` of `prism-ml/Ternary-Bonsai-2-27B-gguf`, unchanged) | `dendriteholdings/Ingot-genesis-Affine-9B-6GB`, file `Ingot-genesis-Affine-9B-6GB.gguf` (`llama-quantize` Q4_K_M of the first head, the fork at the pinned commit) | `dendriteholdings/Ingot-genesis-35B-Q2`, file `Ingot-genesis-35B-Q2.gguf` (Ingot's own quantization of the teacher) |
-| Memory limit (tensor bytes held in memory) | 10,000,000,000 bytes (genesis takes 7,195,047,936) | 6,000,000,000 bytes (genesis takes 5,618,141,184) | 12,000,000,000 bytes without the n-gram table (genesis takes 10,051,539,456) |
-| Largest upload | 10,100,000,000 bytes | 6,100,000,000 bytes | 20,100,000,000 bytes |
+| Quantization | yours, one GGUF file within the memory limit | the same | the same; the n-gram table stays a 3-bit trellis (PT3_0) |
+| Genesis | `dendriteholdings/Ingot-genesis-27B-7GB`, file `Ingot-genesis-27B-7GB.gguf` (Unsloth's `Qwen3.8-27B-UD-IQ1_M.gguf`, conformed) | `dendriteholdings/Ingot-genesis-Affine-9B-4GB`, file `Ingot-genesis-Affine-9B-4GB.gguf` (Unsloth's `Qwen3.5-9B-UD-IQ3_XXS.gguf`, conformed: the base model, not a quantization of the head) | `dendriteholdings/Ingot-genesis-35B-10GB`, file `Ingot-genesis-35B-10GB.gguf` (Unsloth's `UD-IQ1_S` weights, conformed, with the competition's n-gram table) |
+| Memory limit (tensor bytes held in memory) | 7,200,000,000 bytes (genesis takes 6,740,289,536) | 4,050,000,000 bytes (genesis takes 4,005,267,456) | 9,800,000,000 bytes without the n-gram table (genesis takes 9,662,812,672) |
+| Largest upload | 7,300,000,000 bytes | 4,150,000,000 bytes | 21,500,000,000 bytes |
 | Win margin | 1.5% of the king's KL | 3% of the king's KL | 6% of the king's KL |
 | Share of the emission | a third: its newest king | a third: its newest king | a third: its newest king |
 | King name | `Ingot-<N>-27B` | `Ingot-<N>-Affine-9B` | `Ingot-<N>-35B` |
@@ -36,10 +36,15 @@ is that competition's genesis.
 
 ## What a submission must be
 
-The rule in one line: **your competition's genesis model, stored the way you choose, within the
-memory limit.** The metadata, the tensor names and the shapes are genesis's, compared against
-genesis's header pinned in the repo (`src/model_validation/families/<family>/genesis_q2.json`).
-How each weight matrix is stored is yours.
+The rule in one line: **your competition's model under its header, stored the way you choose,
+within the memory limit.** The metadata, the tensor names and the shapes are compared against
+the competition's header, pinned in the repo
+(`src/model_validation/families/<family>/genesis_<quant>.json`). How each weight matrix is
+stored is yours.
+
+"Genesis's" below means that pinned header: the header of the file each competition started
+from (ternary PQ2_0, stored rotated, for the 27B and the 35B). The genesis file to beat today is
+itself a submission under it: a stock quantization stored plain, without the rotation keys.
 
 - **One file.** Exactly one `*.gguf` at the top level (any name not starting with `.`), nothing
   else: no tokenizer, README, `config.json`, `mmproj` or split GGUF. The upload is at most the
@@ -73,14 +78,14 @@ How each weight matrix is stored is yours.
   weights are read as stored, as llama.cpp's converter writes the teacher. Either all of
   genesis's rotation keys or none.
 - **PQ2_0.** Each weight is a 2-bit code times its block's fp16 scale (128 weights per block);
-  the codes decode to −1, 0, +1 and +2. All four are yours to use; genesis uses the first three.
+  the codes decode to −1, 0, +1 and +2. All four are yours to use.
 - **PT3_0 (the 35B's n-gram table).** 128 values per 50-byte block: an fp16 scale d, then 128
   3-bit symbols t, eight to three bytes, little-endian. Value i is d × LUT[(t_i << 9) |
   (t_{i+1} << 6) | (t_{i+2} << 3) | t_{i+3}], the indices wrapping round inside the block; LUT is
   a fixed table of 4096 float32 codes (`src/common/gguf/pt3.py`, sha256 `6ec51b9a…`), the largest
   3.6689 in size. Any symbols are valid.
 - **Sane values.** Every value is finite (no NaN, no infinity), and every weight is at most
-  10,000 in size once dequantized. The 27B genesis peaks at 0.44 and 139; the cap only stops
+  10,000 in size once dequantized. The cap only stops
   values the fork's fp16 paths would overflow on.
 
 Your weight values are yours too: retrain the codes, re-fit the scales, tune the norm gains and
@@ -101,7 +106,11 @@ their own metadata and, for a teacher with a drafting head, one block genesis do
 (`blk.32.*`). `scripts/conform_gguf.py --family <family> --quant <quant> --src yours.gguf --out
 sub.gguf` writes your tensors under genesis's header: genesis's metadata, your storage types,
 tensors genesis lacks dropped, unquantized tensors cast to genesis's type. Add `--plain` when
-your weights are not rotated (a quantization of the teacher made with llama.cpp). For a very
+your weights are not rotated (a quantization of the teacher made with llama.cpp). A 35B file
+in llama.cpp's own layout (Unsloth's, bartowski's) is taken as it is: its merged
+`attn_qkv_gate` weights are split into the header's `attn_qkv` and `attn_gate`, block for block,
+and with `--genesis <the genesis file>` the n-gram table is copied from genesis, since it keeps
+the header's type (a split file's first part is enough then). For a very
 low-bit type with an importance matrix, conform the BF16 file first, quantize that, and conform
 the result again: `llama-quantize` stops at a block the matrix has no data for. The fork's
 `llama-quantize --allow-requantize` also re-quantizes genesis or a king directly; it keeps the
@@ -187,10 +196,10 @@ mostly the king's (a fine-tune moves it by a few percent, a correlation of about
 
 ## The file format
 
-Every tensor genesis stores as PQ2_0 is ternary codes times one fp16 scale per 128 inputs of an
-output row. `miner/ternary` works with the file in PyTorch: codes, scales and the unquantized
+In a ternary file (Bonsai 2, where the 27B started, and the kings made from it) every tensor the
+header stores as PQ2_0 is ternary codes times one fp16 scale per 128 inputs of an output row. `miner/ternary` works with the file in PyTorch: codes, scales and the unquantized
 tensors alike. What it relies on, each verifiable with `python -m miner.ternary.basis_check`
-against the teacher's own weights (the figures below were measured on the 27B genesis; run the
+against the teacher's own weights (the figures below were measured on Bonsai 2 27B; run the
 check on a 9B file before relying on them there):
 
 - **The weights are stored in a rotated basis.** For a stored row z, the row transformers would
@@ -429,8 +438,8 @@ becomes public if it wins.
    queues the submission for validation and evaluation.
 
 Budgets: `UPLOAD_WINDOW_S` (24 h) from activate to ready; an upload is at most the
-`upload_limit` of the pair you declared (10.1 GB for `qwen38_27b.q2`, 6.1 GB for `affine_9b.6gb`,
-20.1 GB for `qwen4_35b.q2`, 35 GB for `qwen38_27b.fp8`);
+`upload_limit` of the pair you declared (7.3 GB for `qwen38_27b.q2`, 4.15 GB for `affine_9b.6gb`,
+21.5 GB for `qwen4_35b.q2`, 35 GB for `qwen38_27b.fp8`);
 going over it closes the upload and deletes it; bytes are kept `RETENTION_HOURS` (72) after they
 are no longer needed. Your status, including attempts left and the reason for any rejection, is
 published as plaintext at `<mailbox_url>/mailbox/v1/<registration_id>/status.json`; the CLI reads
@@ -447,7 +456,7 @@ its winning duel's scores (its KL and the KL of the king it beat, on the same sa
 run it with the fork at the commit Ingot scored it with (`llama-server -m <file> -ngl 99 -fa on
 --jinja`).
 
-The file's name says what it is. A king that is ternary PQ2_0 in genesis's storage types is
+The file's name says what it is. A king that is ternary PQ2_0 in the header's storage types is
 `Ingot-<N>-<king name>-PQ2_0.gguf`, and for the 27B it has `Ingot-<N>-27B-PTQ1_0.gguf` beside it, the
 same weights repacked at 1.75 bits per weight (`scripts/pq2_to_ptq1.py` makes it from any such
 file), and an MLX pack in its own repo. A king stored any other way is one file named for its
