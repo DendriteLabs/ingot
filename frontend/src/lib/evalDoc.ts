@@ -21,6 +21,8 @@ export interface EvalSample {
 
 export interface EvalRow {
   id: number;
+  batch_round?: number | null;
+  batch_rank?: number | null;
   submission_id: string;
   king_id: number;
   teacher: string;

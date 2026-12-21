@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import zlib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from concurrent.futures import Future
 from dataclasses import replace
 from pathlib import Path
@@ -61,8 +61,11 @@ def rules(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
-def worker(conn) -> None:
+def worker(conn) -> Iterator[None]:
     conn.execute("INSERT INTO workers (name, service) VALUES (%s, %s)", (WORKER, "test"))
+    yield
+    if eval_service._claiming is not None:
+        eval_service._claiming.join()
 
 
 def fetch(uri: str, _cache: Path) -> Path:
@@ -975,6 +978,7 @@ def test_a_mixed_queue_runs_in_order_each_with_its_own_teacher_and_margin(conn, 
     spec = replace(
         spec,
         open_pairs=(("qwen38_27b", "q2"), small),
+        interval_seconds=0,
         quants={**spec.quants, small: replace(spec.pair(*small), kl_margin=0.04)},
     )
     teachers = {
@@ -1045,6 +1049,145 @@ def test_a_mixed_queue_runs_in_order_each_with_its_own_teacher_and_margin(conn, 
     assert [e["margin"] for e in evals] == pytest.approx([0.015, 0.04, 0.015])
     assert [e["family"] for e in evals] == ["qwen38_27b", "qwen35_9b", "qwen38_27b"]
     assert [e["king_sid"] for e in evals] == [None, None, sids[0]], "each faces its own king"
+
+
+def batch_eval(conn, s, scorer, fetcher=fetch):
+    return eval_service.run_once(
+        db.Link(conn),
+        worker=WORKER,
+        teachers=TEACHERS,
+        data=DATA,
+        s=s,
+        spec=replace(fp8_spec(), interval_seconds=86_400),
+        fetch=fetcher,
+        scorer=scorer,
+        upload=no_upload,
+    )
+
+
+def test_king_of_the_batch(conn, s):
+    crown_genesis(conn)
+    ids = [submit(conn, hotkey=f"hk-{i}", uid=i) for i in range(5)]
+    conn.execute("UPDATE submissions SET state = 'UNIQUE'")
+    assert not batch_eval(conn, s, duel(1, 2))
+    conn.execute(
+        "UPDATE submissions SET created_at = date_trunc('day', now(), 'UTC')"
+        " - interval '12 hours' + uid * interval '1 minute' WHERE uid < 4"
+    )
+    conn.execute("UPDATE submissions SET state = 'VALIDATING' WHERE uid = 3")
+    assert not batch_eval(conn, s, duel(1, 2))
+    conn.execute("UPDATE submissions SET state = 'UNIQUE' WHERE uid = 3")
+    rounds = []
+    scores = iter([8, 9.9, 10, 11, 9, 7])
+
+    def score(t, c, k, samples, *, shared, on_progress, **kwargs):
+        assert k == Path("org/genesis@main")
+        rounds.append((samples, shared))
+        assert not db.one(conn, "SELECT count(*) AS n FROM submissions WHERE state='WON'")["n"]
+        assert not batch_eval(conn, s, duel(1, 2))
+        on_progress(len(samples))
+        return duel(next(scores), 10)(t, c, k, samples)
+
+    assert batch_eval(conn, s, score)
+    assert len(rounds) == 6
+    for group in (rounds[:4], rounds[4:]):
+        assert all(draw is group[0][0] and cache is group[0][1] for draw, cache in group)
+    assert rounds[0][1] is not rounds[4][1]
+    assert [state(conn, sid) for sid in ids] == [
+        states.LOST,
+        states.WON,
+        states.LOST,
+        states.LOST,
+        states.UNIQUE,
+    ]
+    rows = conn.execute("SELECT * FROM evals ORDER BY id").fetchall()
+    assert len({r["seed"] for r in rows}) == 2
+    assert [r["batch_round"] for r in rows] == [1, 1, 1, 1, 2, 2]
+    assert [r["batch_rank"] for r in rows] == [1, 2, 3, 4, 2, 1]
+    assert [r["won"] for r in rows] == [None, None, False, False, False, True]
+    assert not batch_eval(conn, s, duel(1, 2))
+    assert promoter.run_once(
+        conn, worker=WORKER, s=s, spec=fp8_spec(), fetch=fetch, publish=lambda *_: "url"
+    )
+    assert db.current_king(conn, "qwen38_27b", "fp8")["submission_id"] == ids[1]
+    assert not batch_eval(conn, s, duel(1, 2))
+
+
+@pytest.mark.parametrize(
+    ("scores", "outcome"),
+    [
+        ([10], states.LOST),
+        ([11], states.LOST),
+        ([float("nan")], states.LOST),
+        ([9, 9.51], states.LOST),
+        ([9, 9.5], states.WON),
+        ([9, 11], states.LOST),
+    ],
+)
+def test_batch_margin_only_applies_in_final(conn, s, scores, outcome):
+    crown_genesis(conn)
+    sid = submit(conn)
+    conn.execute("UPDATE submissions SET state='UNIQUE', created_at=now()-interval '25 hours'")
+
+    def score(t, c, k, samples, **kwargs):
+        return duel(scores.pop(0), 10)(t, c, k, samples)
+
+    assert batch_eval(conn, s, score)
+    assert not scores and state(conn, sid) == outcome
+
+
+def test_missing_upload_does_not_spend_others_attempts(conn, s):
+    crown_genesis(conn)
+    missing = submit(conn, hotkey="gone")
+    other = submit(conn, hotkey="other", uid=8)
+    conn.execute("UPDATE submissions SET state='UNIQUE', created_at=now()-interval '25 hours'")
+
+    def fetcher(uri, cache):
+        if "gone" in uri:
+            raise FileNotFoundError(uri)
+        return fetch(uri, cache)
+
+    for _ in range(eval_config.MAX_ATTEMPTS):
+        assert not batch_eval(conn, s, duel(1, 2), fetcher)
+    assert state(conn, missing) == states.FAILED
+    assert state(conn, other) == states.UNIQUE
+    assert batch_eval(conn, s, duel(1, 2), fetcher)
+    assert state(conn, other) == states.WON
+
+
+def test_expired_batch_cannot_overwrite_its_replacement(conn, s):
+    crown_genesis(conn)
+    sid = submit(conn)
+    conn.execute("UPDATE submissions SET state='UNIQUE', created_at=now()-interval '25 hours'")
+
+    def stale(t, c, k, samples, **kwargs):
+        conn.execute("UPDATE submissions SET lease_until=now()-interval '1 second'")
+        assert batch_eval(conn, s, duel(1, 2))
+        return duel(3, 2)(t, c, k, samples)
+
+    with pytest.raises(RuntimeError, match="batch lease superseded"):
+        batch_eval(conn, s, stale)
+    assert state(conn, sid) == states.WON
+    assert db.one(conn, "SELECT count(*) AS n FROM evals WHERE won")["n"] == 1
+
+
+def test_failed_final_cannot_promote_a_partial_result(conn, s):
+    crown_genesis(conn)
+    ids = [submit(conn, hotkey=f"hk-{i}", uid=i) for i in range(2)]
+    conn.execute(
+        "UPDATE submissions SET state='UNIQUE', created_at=date_trunc('day', now(), 'UTC')"
+        " - interval '12 hours' + uid * interval '1 minute'"
+    )
+    scores = iter([8, 9, 7])
+
+    def score(t, c, k, samples, **kwargs):
+        return duel(next(scores), 10)(t, c, k, samples)
+
+    assert not batch_eval(conn, s, score)
+    assert all(state(conn, sid) == states.UNIQUE for sid in ids)
+    assert not conn.execute("SELECT 1 FROM evals WHERE won IS NOT NULL OR error IS NULL").fetchone()
+    assert batch_eval(conn, s, duel(7, 10))
+    assert [state(conn, sid) for sid in ids] == [states.WON, states.LOST]
 
 
 def test_the_newest_king_of_each_competition_earns_a_third(conn, s, spec):

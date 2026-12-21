@@ -7,6 +7,7 @@ together wraps them in `with conn.transaction():`.
 from __future__ import annotations
 
 import socket
+import uuid
 from typing import Any, LiteralString
 
 import psycopg
@@ -149,6 +150,67 @@ def claim(
     return row
 
 
+def claim_batch(conn: Conn, worker: str, interval: int, lease_s: int) -> list[Row]:
+    """Lease one closed competition window, including uploads still in validation at cutoff."""
+    with conn.transaction():
+        # Serialize selection, not GPU work. Never skip a locked member of the field.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext('ingot.eval_batch'))")
+        window = conn.execute(
+            """
+            WITH pending AS (
+                SELECT family, quant, state, created_at,
+                    date_bin(make_interval(secs => %(span)s), created_at, 'epoch') AS start
+                FROM submissions
+                WHERE state IN ('SUBMITTED','VALIDATING','VALID','DEDUPING','UNIQUE','EVALUATING')
+            ), oldest AS (
+                SELECT DISTINCT ON (family, quant) family, quant, start, min(created_at) AS first,
+                       bool_and(state IN ('UNIQUE','EVALUATING')) AS ready
+                FROM pending GROUP BY family, quant, start ORDER BY family, quant, start
+            )
+            SELECT family, quant, start, start + make_interval(secs => %(span)s) AS stop
+            FROM oldest
+            WHERE ready AND start + make_interval(secs => %(span)s) <= now()
+              AND EXISTS (SELECT 1 FROM workers WHERE name = %(worker)s AND state = 'ACTIVE')
+              AND NOT EXISTS (SELECT 1 FROM submissions WHERE state IN ('WON','CROWNING')
+                              OR (state = 'EVALUATING' AND lease_until > now()))
+            ORDER BY first, family, quant LIMIT 1
+            """,
+            {"span": interval, "worker": worker},
+        ).fetchone()
+        if not window:
+            return []
+        rows = conn.execute(
+            """
+            SELECT *, lease_until > now() AS leased FROM submissions
+            WHERE family = %(family)s AND quant = %(quant)s
+              AND created_at >= %(start)s AND created_at < %(stop)s
+              AND state IN ('SUBMITTED','VALIDATING','VALID','DEDUPING','UNIQUE','EVALUATING')
+            ORDER BY created_at, id FOR UPDATE
+            """,
+            window,
+        ).fetchall()
+        if not rows or any(
+            r["leased"] or r["state"] not in (states.UNIQUE, states.EVALUATING) for r in rows
+        ):
+            return []
+        claim = uuid.uuid4()
+        ids = [r["id"] for r in rows]
+        conn.execute(
+            "UPDATE evals SET finished_at = now(), error = 'batch lease expired'"
+            " WHERE submission_id = ANY(%s) AND finished_at IS NULL",
+            (ids,),
+        )
+        conn.execute(
+            "UPDATE submissions SET state = 'EVALUATING', eval_claim = %s, updated_at = now(),"
+            " lease_until = now() + make_interval(secs => %s) WHERE id = ANY(%s)",
+            (claim, lease_s, ids),
+        )
+        for row in rows:
+            row.update(eval_claim=claim, batch_start=window["start"])
+            event(conn, row["id"], states.EVALUATING, worker=worker)
+        return rows
+
+
 def finish(
     conn: Conn, submission_id: Any, state: str, error: str | None = None, *, retry: bool = False
 ) -> None:
@@ -156,7 +218,8 @@ def finish(
     own max_attempts. A `retry` keeps the count."""
     with conn.transaction():
         conn.execute(
-            "UPDATE submissions SET state = %s, error = %s, lease_until = NULL, updated_at = now(),"
+            "UPDATE submissions SET state = %s, error = %s, lease_until = NULL,"
+            " eval_claim = NULL, updated_at = now(),"
             " attempts = CASE WHEN %s THEN attempts ELSE 0 END WHERE id = %s",
             (state, error, retry, submission_id),
         )

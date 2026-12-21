@@ -23,6 +23,12 @@ export function EvalHeadline({ doc }: { doc: EvalDoc }) {
     </>
   ) : !e.finished_at ? (
     page.evalPage.running
+  ) : e.batch_round ? (
+    <>
+      <b>uid {doc.uid ?? "?"}</b> ranked #{e.batch_rank} in the {e.batch_round === 1 ? "qualifier" : "final"}
+      {won ? " and won the crown" : e.won == null ? " and advanced to the final" : " and was eliminated"}.
+      {" "}KL {kl(e.score_challenger)} against {king}’s {kl(e.score_king)}.
+    </>
   ) : (
     <>
       <b>uid {doc.uid ?? "?"}</b> {won ? "took the crown from" : "lost to"} <span className="ink">{king}</span>

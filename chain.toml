@@ -1,6 +1,7 @@
 # What miners and the validator must agree on. Read by common.config.chain_spec().
 
 [competition]
+interval_seconds = 86_400
 # model_validation/families/<family> pins the architecture
 # The one quantization open to miners. Activations for any other get no credentials; its kings
 # keep their reign until newer kings push them out of the paid slots.

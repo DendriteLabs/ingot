@@ -242,9 +242,21 @@ kit, and its Hadamard blocks are 512 wide.
 
 ## How a submission is judged
 
-One queue serves every competition: submissions are validated, deduplicated and evaluated in the
-order their `r2ready` commitments were verified, whichever competition they are for. Each is
-judged against its own competition's teacher and king.
+**King of the batch.** Each competition collects verified uploads in fixed windows of
+`[competition] interval_seconds` in `chain.toml`, aligned to the Unix epoch (currently midnight
+to midnight UTC). Verification time counts, not activation time. An upload at the boundary goes
+in the next window. Validation and dedup continue during collection. Once the window closes and
+those checks finish, all eligible submissions face the same incumbent and teacher revision.
+
+1. The qualifier ranks challengers by KL, lowest first. Only those strictly below the king's KL
+   advance. A tie with the king is not enough.
+2. The finalists and incumbent get a fresh draw. Only the best finalist can win, and only by
+   meeting the competition's margin on this draw alone. Exact challenger ties go to the earlier
+   verified submission, then the lower submission UUID. Otherwise the incumbent stays.
+
+Models can run in waves. Within each round they read identical prompts and teacher answers;
+the teacher states and king scores are reused. No one is crowned between waves. A failed
+batch retries as a whole; no partial ranking can produce a winner.
 
 The evaluation dataset is the same for every competition: the Hugging Face Parquet dataset named
 in `chain.toml` `[dataset]` at the revision pinned there (today
@@ -256,8 +268,9 @@ validator converts into terminal rows itself before drawing (`eval_service/datas
 where a file has one, names the one competition that draws it (`27b`, `9b` or `35b`, `LINE`); a row
 without a value is drawn by all.
 
-Each competition has its own mix (`src/eval_service/config.py`): `DRAW_SIZE` samples per eval,
-split over the domains by `DOMAIN_SHARES`, seeded by the block hash of your `r2ready` commitment.
+Each competition has its own mix (`src/eval_service/config.py`): `DRAW_SIZE` samples per round,
+split over the domains by `DOMAIN_SHARES`. The evaluator generates a random 256-bit seed at
+the start of each round and records it in every eval of that round.
 
 | Domain | `qwen38_27b` (800 samples) | `affine_9b` (1,760 samples) | `qwen4_35b` (800 samples) | Answer budget (tokens) |
 | --- | --- | --- | --- | --- |
@@ -317,8 +330,8 @@ KL(teacher ‖ model) between the next-token distributions. Within a domain ever
 weighs the same: the domain's KL is the total KL over its total answer tokens, so a long answer
 counts for its length and its well-predicted tail does not dilute the tokens that are hard. The
 eval's score weighs the domains by their shares of the samples scored. The per-sample KL the site
-shows is that sample's per-token mean. A sample that fails (a server error, a prompt without
-room) is left out; more than `MAX_FAILED_SHARE` (1.25%) of the draw failing ends the eval.
+shows is that sample's per-token mean. A sample failure aborts the batch rather than comparing
+models on different subsets.
 
 Lower is better. Batching alone makes two runs of the same model differ by a KL of about
 0.00015 (the teacher rereading its own answers, measured over earlier evals), far below the
@@ -362,12 +375,12 @@ logits processor that forces the teacher's tokens and hidden-state extraction at
 (`src/eval_service/servers.py`). The evaluator applies the final norm (float32) and `lm_head`
 (BF16 weights, logits kept in float32) itself from your own tensors.
 
-You win if your KL is lower than the king's by at least your competition's `kl_margin` share of
+The top finalist wins if its KL is lower than the king's by at least the competition's `kl_margin` share of
 the king's KL, measured in the same eval: 1.5% for `qwen38_27b:q2`, 3% for `affine_9b:6gb`, 6% for
 `qwen4_35b:q2`. The
 margin is a share of the king's score, so the absolute bar shrinks as kings near the teacher. The
 margins are in `chain.toml`, the mixes in `src/eval_service/config.py`.
-A win makes you the new king immediately; a loss is final for that hotkey.
+The promoter crowns the winner after the final; a loss is final for that hotkey.
 
 A model that diverges loses: one that leaves the teacher's answer while reading it, or whose score
 comes out NaN or infinite on any sample. A diverged king loses to any challenger that did not
