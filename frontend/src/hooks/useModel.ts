@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { benchSpec, kingBench, roundRuns, scoreOf, teacherRunFor } from "../lib/bench";
 import { chaptersOf, roundStart } from "../lib/datasets";
-import { currentCrowns, reigning, standingOf, withGains } from "../lib/kings";
+import { currentCrowns, currentSince, reigning, standingOf, withGains } from "../lib/kings";
 import type { Quant } from "../types/feed";
 import { useFeed } from "./useFeed";
 
@@ -16,7 +16,7 @@ export function useModel(round: Quant = "q2") {
     const kings = feed ? withGains(feed.kings, round, feed.datasets) : [];
     const chapters = chaptersOf(feed?.datasets, round, roundStart(kings));
     const standing = standingOf(kings, round, feed?.datasets);
-    const runs = results && roundSpec ? roundRuns(results, roundSpec) : [];
+    const runs = results && roundSpec ? roundRuns(results, roundSpec, currentSince(round)) : [];
     const spec = roundSpec && { ...roundSpec, teacherRun: teacherRunFor(roundSpec, runs, null, null) };
     const suite = spec
       ? spec.benchmarks

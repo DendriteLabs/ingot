@@ -35,10 +35,15 @@ export const benchSpec = (round: Quant): BenchSpec | null => SPECS[round] ?? nul
 export const complete = (r: BenchRun) =>
   r.status === "complete" && typeof r.score === "number" && Number.isFinite(r.score);
 
-// a round's runs: its protocol only, a stopped run left out, plus its carried reference runs under their new name
-export const roundRuns = (results: BenchRun[], { protocol, carried }: BenchSpec) =>
+// a king's name is used again when its competition is set back to genesis
+const KING = /^Ingot-[IVXLCDM]+-/;
+
+// a round's runs: its protocol only, a stopped run left out, plus its carried reference runs under their new name.
+// `since`: a king's run from before the round's kings start is an earlier king's of the same name, and is left out
+export const roundRuns = (results: BenchRun[], { protocol, carried }: BenchSpec, since = -Infinity) =>
   results.flatMap((r) => {
     if (r.status === "stopped") return [];
+    if (since > -Infinity && KING.test(r.model) && !(Date.parse(r.evaluated_at ?? "") >= since)) return [];
     if (r.protocol?.id?.startsWith(`${protocol}-`)) return [r];
     const as = carried && r.protocol?.id?.startsWith(`${carried.protocol}-`) ? carried.runs[r.model] : undefined;
     return as ? [{ ...r, model: as }] : [];
