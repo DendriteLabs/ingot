@@ -248,10 +248,10 @@ to midnight UTC). Verification time counts, not activation time. An upload at th
 in the next window. Validation and dedup continue during collection. Once the window closes and
 those checks finish, all eligible submissions face the same incumbent and teacher revision.
 
-1. The qualifier ranks challengers by KL, lowest first. Only those strictly below the king's KL
-   advance. A tie with the king is not enough.
+1. The qualifier ranks challengers by KL, lowest first. Only those that beat the king by at
+   least the competition's `kl_margin` advance.
 2. The finalists and incumbent get a fresh draw. Only the best finalist can win, and only by
-   meeting the competition's margin on this draw alone. Exact challenger ties go to the earlier
+   meeting the same margin again on this draw alone. Exact challenger ties go to the earlier
    verified submission, then the lower submission UUID. Otherwise the incumbent stays.
 
 Models can run in waves. Within each round they read identical prompts and teacher answers;

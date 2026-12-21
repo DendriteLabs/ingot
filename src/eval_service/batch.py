@@ -214,12 +214,13 @@ def run_once(
     try:
         king = db.current_king(link.conn(), family, quant)
         teacher = teachers[family]
-        first = batch.play(rows, teacher, king, 1, 0)
+        margin = spec.kl_margin(family, quant)
+        first = batch.play(rows, teacher, king, 1, margin)
         qualified = {r.row["id"] for r in first if r.beats_king()}
         finalists = [row for row in rows if row["id"] in qualified]
         final = []
         if finalists:
-            final = batch.play(finalists, teacher, king, 2, spec.kl_margin(family, quant))
+            final = batch.play(finalists, teacher, king, 2, margin)
         winner = final[0] if final and final[0].beats_king() else None
         batch.finish(first + final, winner)
     except Exception as exc:

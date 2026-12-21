@@ -1078,7 +1078,7 @@ def test_king_of_the_batch(conn, s):
     assert not batch_eval(conn, s, duel(1, 2))
     conn.execute("UPDATE submissions SET state = 'UNIQUE' WHERE uid = 3")
     rounds = []
-    scores = iter([8, 9.9, 10, 11, 9, 7])
+    scores = iter([8, 9.5, 9.51, 11, 9, 7])
 
     def score(t, c, k, samples, *, shared, on_progress, **kwargs):
         assert k == Path("org/genesis@main")
@@ -1103,6 +1103,7 @@ def test_king_of_the_batch(conn, s):
     rows = conn.execute("SELECT * FROM evals ORDER BY id").fetchall()
     assert len({r["seed"] for r in rows}) == 2
     assert [r["batch_round"] for r in rows] == [1, 1, 1, 1, 2, 2]
+    assert [r["margin"] for r in rows] == [0.5] * 6
     assert [r["batch_rank"] for r in rows] == [1, 2, 3, 4, 2, 1]
     assert [r["won"] for r in rows] == [None, None, False, False, False, True]
     assert not batch_eval(conn, s, duel(1, 2))
@@ -1119,12 +1120,13 @@ def test_king_of_the_batch(conn, s):
         ([10], states.LOST),
         ([11], states.LOST),
         ([float("nan")], states.LOST),
+        ([9.51], states.LOST),
         ([9, 9.51], states.LOST),
         ([9, 9.5], states.WON),
         ([9, 11], states.LOST),
     ],
 )
-def test_batch_margin_only_applies_in_final(conn, s, scores, outcome):
+def test_batch_margin_applies_in_both_rounds(conn, s, scores, outcome):
     crown_genesis(conn)
     sid = submit(conn)
     conn.execute("UPDATE submissions SET state='UNIQUE', created_at=now()-interval '25 hours'")
