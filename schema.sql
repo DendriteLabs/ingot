@@ -103,6 +103,8 @@ CREATE TABLE IF NOT EXISTS private_registrations (
 
 ALTER TABLE private_registrations ADD COLUMN IF NOT EXISTS family TEXT;
 ALTER TABLE private_registrations ADD COLUMN IF NOT EXISTS quant TEXT;
+ALTER TABLE private_registrations ADD COLUMN IF NOT EXISTS upload_bytes BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE private_registrations ADD COLUMN IF NOT EXISTS upload_progress_at TIMESTAMPTZ;
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS family TEXT;
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS quant TEXT;
 ALTER TABLE private_registrations DROP COLUMN IF EXISTS manifest_sha256;

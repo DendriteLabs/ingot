@@ -34,6 +34,7 @@ ingot-chain-reader = "chain_reader.main:main"
 ingot-model-validation = "model_validation.main:main"
 ingot-model-dedup = "model_dedup.main:main"
 ingot-eval-service = "eval_service.main:main"
+ingot-eval-shadow = "eval_shadow.main:main"
 ingot-teacher-server = "eval_service.teacher_server:main"
 ingot-promoter = "promoter.main:main"
 ingot-weight-setter = "weight_setter.main:main"
@@ -52,6 +53,7 @@ packages = [
     "src/model_validation",
     "src/model_dedup",
     "src/eval_service",
+    "src/eval_shadow",
     "src/promoter",
     "src/weight_setter",
     "src/teacher_mirror",

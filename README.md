@@ -22,6 +22,58 @@ uv run pre-commit install     # ruff and ty on the python, prettier on web/, eve
 `schema.sql` is idempotent: apply it on every deploy (`psql -f schema.sql`). Kings carry their
 quantization; a model digest is unique only among submissions that have not failed.
 
+## Eval demand shadow (central box)
+
+Apply `schema.sql` before updating the chain reader. Its existing R2 quota scan records the
+high-water byte count and last increase per upload attempt, without extending the deadline.
+Run `uv run ingot-eval-shadow` or use `pm2/ecosystem.eval-shadow.config.js` (one instance).
+The observer only reads Postgres. It has no provider client and never claims or drains work.
+
+Increasing bytes count as demand for two minutes. Ready uploads, queued work and running
+validation, dedup and evaluation count independently. Five minutes without demand releases
+the simulated box. Decisions sample the real pipeline, not a replay with delayed verdicts.
+Restarting the observer or missing more than three polling intervals resets the simulation.
+
+The local log contains JSON batches. To also send them to an Axiom **events** dataset, set
+`INGOT_AXIOM_DATASET` and `INGOT_AXIOM_TOKEN` (ingest only) in the central environment.
+Delivery is best effort; check coverage before comparing costs. Pipeline events start at
+observer startup. They omit miner identities, storage paths, payloads and error messages.
+
+### Axiom dashboard queries
+
+Replace `ingot-shadow` with the dataset name. Use the dashboard time picker. Both costs
+are estimates at the same hourly rate, **not invoices**. The shadow series prices sampled
+on-time; it excludes any extra work time caused by cold starts. Actual spend requires
+provider billing data. Cooldown measures simulated idle time after demand disappears,
+not GPU utilization. Rates, boot estimate and timeouts live in `src/eval_shadow/config.py`.
+
+```apl
+['ingot-shadow'] | where event == "shadow"
+| summarize baseline=sum(baseline_usd), simulated=sum(shadow_usd) by bin_auto(_time)
+```
+
+```apl
+['ingot-shadow'] | where event == "shadow"
+| summarize observed_seconds=sum(observed_s), idle_seconds=sum(cooldown_s),
+    starts=countif(action == "rent"), gaps=countif(gap)
+```
+
+```apl
+['ingot-shadow'] | where event == "pipeline" and state == "SUBMITTED"
+| summarize overlap_seconds=percentiles_array(boot_overlap_s, 50, 95) by family
+```
+
+```apl
+['ingot-shadow'] | where event == "pipeline" and state in ("WON", "LOST")
+| summarize ready_to_verdict_seconds=percentiles_array(since_ready_s, 50, 95) by family
+```
+
+```apl
+['ingot-shadow'] | where event == "shadow"
+| project _time, action, uploading, upload_bytes, ready, work
+| top 100 by _time desc
+```
+
 ## Eval box (8 GPUs)
 
 ```bash

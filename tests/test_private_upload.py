@@ -18,6 +18,7 @@ from chain_reader import controller, signals
 from common import db, states
 from common.chain import PrivateSignal
 from common.config import R2Settings, chain_spec
+from eval_shadow.main import Shadow
 from private_store.cloudflare import ParentToken
 from private_store.contracts import (
     activation_signal_payload,
@@ -305,6 +306,52 @@ def test_a_spent_hotkey_is_refused_at_verification(conn):
     assert registration(conn)["state"] == "FAILED"
     assert s3.status(RID)["blocked"] == "hotkey_used"
     assert conn.execute("SELECT count(*) AS n FROM submissions").fetchone()["n"] == 0
+
+
+def test_shadow_uses_progress_not_parked_bytes_or_credentials(conn):
+    s3 = FakeS3()
+    deps = make_deps(s3, FakeGateway())
+    signals.handle(conn, [activate(block=100)])
+    controller.tick(conn, deps)
+    deadline_anchor = registration(conn)["updated_at"]
+    shadow = Shadow()
+    assert shadow.run_once(conn)[0]["action"] == "off"
+    s3.multipart.append(
+        {"Key": model_prefix(RID) + "a.safetensors", "UploadId": "u", "PartBytes": "50"}
+    )
+    controller.sweep_credentialed(conn, deps)
+    sample = shadow.run_once(conn)[0]
+    assert (sample["action"], sample["upload_bytes"]) == ("rent", 50)
+    conn.execute("UPDATE private_registrations SET upload_progress_at = now() - interval '1 hour'")
+    controller.sweep_credentialed(conn, deps)
+    assert shadow.run_once(conn)[0]["action"] == "cooldown"
+    s3.multipart[0]["PartBytes"] = "100"
+    controller.sweep_credentialed(conn, deps)
+    assert shadow.run_once(conn)[0]["action"] == "retain"
+    assert registration(conn)["updated_at"] == deadline_anchor
+
+
+def test_shadow_falls_back_to_ready_and_observes_without_claiming(conn):
+    s3 = FakeS3()
+    deps = make_deps(s3, FakeGateway())
+    shadow = Shadow()
+    shadow.run_once(conn)
+    signals.handle(conn, [activate(block=100)])
+    controller.tick(conn, deps)
+    digest = upload(s3, model_prefix(RID))
+    signals.handle(conn, [ready(digest, block=200)])
+    assert shadow.run_once(conn)[0]["action"] == "rent"
+    controller.tick(conn, deps)
+    controller.tick(conn, deps)
+    decision, event = shadow.run_once(conn)
+    assert decision["work"] == 1 and decision["action"] == "retain"
+    assert event["state"] == "SUBMITTED" and event["boot_overlap_s"] == 0
+    assert len(shadow.run_once(conn)) == 1
+    sub = db.one(conn, "SELECT state, attempts, lease_until FROM submissions")
+    assert sub == {"state": "SUBMITTED", "attempts": 0, "lease_until": None}
+    db.finish(conn, event["submission_id"], states.INVALID)
+    decision, event = shadow.run_once(conn)
+    assert decision["action"] == "cooldown" and event["state"] == "INVALID"
 
 
 def test_parked_multipart_bytes_over_the_limit_close_and_purge_the_upload(conn):

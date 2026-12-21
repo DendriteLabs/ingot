@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     postgres_db: str = "ingot"
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
+    axiom_dataset: str = ""
+    axiom_token: str = Field(default="", repr=False, exclude=True)
     netuid: int = 97
     network: str = "finney"
     start_block: int = 0
