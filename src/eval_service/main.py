@@ -5,7 +5,9 @@ otherwise idle through the current eval's last long answers."""
 
 from __future__ import annotations
 
+import argparse
 import json
+import signal
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
@@ -70,8 +72,6 @@ class Teachers(Mapping[str, Teacher]):
         self._held: dict[str, tuple[str, Teacher]] = {}
         self._looked: dict[str, float] = {}
         self._lock = threading.Lock()
-        for family in families:
-            self[family]
 
     def __getitem__(self, family: str) -> Teacher:
         source = self._sources[family]
@@ -146,7 +146,11 @@ def run_once(
             return False
         started = time.monotonic()
         family = row["family"]
-        teacher = teachers[family]
+        try:
+            teacher = teachers[family]
+        except Exception:
+            _return_claim(conn, row, "teacher setup failed")
+            raise
         drawn = data.draw(_seed(row), data.mix(family), teacher.fits)
         drew = f"drawn in {time.monotonic() - started:.0f}s"
     else:
@@ -295,6 +299,18 @@ def _wait_for_crowning(conn: db.Conn) -> None:
         time.sleep(config.IDLE_S)
 
 
+def _return_claim(conn: db.Conn, row: db.Row, reason: str) -> None:
+    """Undo just this claim if cold setup failed before the duel, preserving earlier retries."""
+    with conn.transaction():
+        owned = conn.execute(
+            "UPDATE submissions SET attempts = attempts - 1"
+            " WHERE id = %s AND state = 'EVALUATING' AND lease_until = %s",
+            (row["id"], row["lease_until"]),
+        )
+        if owned.rowcount:
+            db.finish(conn, row["id"], states.UNIQUE, reason, retry=True)
+
+
 def _claim_ahead(
     worker: str,
     data: Dataset,
@@ -352,7 +368,7 @@ def _claim_ahead(
         except Exception:
             log.exception("claiming the next eval ahead failed")
             if row is not None:
-                db.finish(conn, row["id"], states.UNIQUE, "claimed ahead and dropped; queued again")
+                _return_claim(conn, row, "claimed ahead and dropped; queued again")
         finally:
             conn.close()
         if _pending is not None and _pending.row is row:
@@ -451,9 +467,51 @@ def _upload_summary(conn: db.Conn, upload: Upload, hotkey: str, eval_id: int) ->
     upload(f"evals/{hotkey}/{eval_id}/summary.json", doc.encode())
 
 
+def _queue(conn: db.Conn) -> list[db.Row]:
+    return conn.execute(
+        "SELECT family, quant, state, count(*) AS jobs, min(created_at) AS oldest,"
+        " count(*) FILTER (WHERE lease_until > now()) AS leased"
+        " FROM submissions WHERE state <> ALL(%s::text[])"
+        " GROUP BY family, quant, state ORDER BY oldest, family, quant, state",
+        (list(states.TERMINAL),),
+    ).fetchall()
+
+
+def _check_leases(waiting: list[db.Row]) -> None:
+    if any(row["state"] == states.EVALUATING and row["leased"] for row in waiting):
+        raise RuntimeError("another evaluation lease is outstanding")
+
+
+def _drain(link: db.Link, worker: str, tick: Callable[[], bool]) -> None:
+    """Keep the ordinary claim loop through prefetch, upstream work and the last promotion."""
+    while True:
+        if tick():
+            continue
+        conn = link.conn()
+        waiting = _queue(conn)
+        if not waiting:
+            return
+        status = db.one(conn, "SELECT state FROM workers WHERE name = %s", (worker,))
+        if status["state"] != "ACTIVE":
+            raise RuntimeError(f"{worker} is {status['state']} with work outstanding")
+        # run_once joins the claim-ahead thread and consumes its pending row before returning idle.
+        _check_leases(waiting)
+        time.sleep(config.IDLE_S)
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--drain", action="store_true", help="exit when the pipeline empties")
+    args = parser.parse_args()
     s, spec = settings(), chain_spec()
     link = db.Link(db.connect())  # first, so a database that is down fails before the slow setup
+    if args.drain:
+        waiting = _queue(link.conn())
+        if not waiting:
+            log.info("nothing to drain")
+            link.close()
+            return
+        _check_leases(waiting)
     families = list(dict.fromkeys(family for family, _ in spec.open_pairs))
     if s.teacher_url and len(families) > 1:
         raise SystemExit(
@@ -463,12 +521,14 @@ def main() -> None:
     data = dataset.fetch(spec, s.dataset_path)  # the whole corpus into memory, once
     log.info("dataset {} read in {:.0f}s", data.sha256[:12], time.monotonic() - started)
     teachers = Teachers(spec, families)
+    # A short rental fetches teachers on first claim. The daemon warms every family at startup.
+    names = families if args.drain else [teacher.uri for teacher in teachers.values()]
     # The teacher loads with the first eval, not now: the GPUs are this service's only while a
     # submission is in the pipeline, and a restart must not take them from a guest for nothing.
     worker = db.register_worker(link.conn(), "eval_service")
     log.info(
         "eval service started — teacher {} dataset {} ({} samples); {} orphaned state files swept",
-        ", ".join(teacher.uri for teacher in teachers.values()),
+        ", ".join(names),
         data.sha256[:12],
         data.row_count,
         servers.sweep(),
@@ -479,11 +539,17 @@ def main() -> None:
         db.release_closed(link.conn(), spec)
         return run_once(link, worker=worker, teachers=teachers, data=data, s=s, spec=spec)
 
-    forever(
-        tick,
-        idle_s=config.IDLE_S,
-        on_stop=lambda: stop(link, worker),
-    )
+    if args.drain:
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+        try:
+            _drain(link, worker, tick)
+        finally:
+            servers.stop_all()
+            db.offline(link.conn(), worker, keep_draining=True)
+            link.close()
+        log.info("evaluation queue drained")
+    else:
+        forever(tick, idle_s=config.IDLE_S, on_stop=lambda: stop(link, worker))
 
 
 def _sweep_abandoned() -> None:

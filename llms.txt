@@ -128,7 +128,9 @@ keeps training it. Every head this competition has used is a commit of
 that repo lists them: `{"heads": [{"revision": "<commit>", "active_from": "<UTC time>", ...}]}`.
 
 - The head in force is the latest whose `active_from` has passed. An eval is scored against the
-  head in force when the eval starts.
+  head in force when the eval starts, which is in the day's batch (from 10:00 UTC, see "How a
+  submission is judged"), not when you submit: on a Monday or Thursday the evals of that batch
+  that start after 12:00 UTC are scored against the new head.
 - A new head may come into force on Mondays and Thursdays at 12:00 UTC, and is in the schedule
   24 hours before: that day is yours to prepare a quantization of it.
 - A rotation crowns nobody and ends no reign. The king stays the model to beat, now measured
@@ -255,6 +257,16 @@ One queue serves every competition: submissions are validated, deduplicated and 
 order their `r2ready` commitments were verified, whichever competition they are for. Each is
 judged against its own competition's teacher and king.
 
+The eval machine is rented once a day. At 10:00 UTC, if a submission that arrived before then
+is waiting, the validator rents it; the machine validates, deduplicates and evaluates the whole
+queue, what arrives while it works included, and is given back when the queue is empty. What
+arrives after that waits for the next day's 10:00 UTC, a rejection at validation or dedup
+included. The wait changes nothing about the judging: the order, your samples (seeded by your
+`r2ready` block), the margin and the king you face (the newest when your eval starts) are what
+they would be on a machine that never stops. Each win is crowned before the next eval starts, so
+one day's batch can crown several kings of a competition one after another; the last of them
+holds the paid place until a later batch crowns another.
+
 The evaluation dataset is the same for every competition: the Hugging Face Parquet dataset named
 in `chain.toml` `[dataset]` at the revision pinned there (today
 [`dendriteholdings/ingot_dataset`](https://huggingface.co/datasets/dendriteholdings/ingot_dataset),
@@ -333,10 +345,12 @@ Lower is better. Batching alone makes two runs of the same model differ by a KL 
 0.00015 (the teacher rereading its own answers, measured over earlier evals), far below the
 margin.
 
-Every eval runs on one machine with eight NVIDIA RTX PRO 6000 Blackwell Server Edition GPUs
-(96 GB each, driver 595.91, CUDA 13.2), two AMD EPYC 9575F (128 cores), 1 TB of RAM and Ubuntu
-24.04: the teacher in vLLM on four GPUs (one server each), the king read on two and the
-challenger on two. The teacher answers the samples longest answer budget first and longest prompt
+Every eval runs on a machine with eight NVIDIA RTX PRO 6000 Blackwell Server Edition GPUs
+(96 GB each) and Ubuntu 24.04, rented for the day's batch and built the same way each time: the
+packages at the versions `scripts/eval_box_constraints.txt` pins (torch on CUDA 13.2), the fork
+at its pinned commit. Its CPUs, RAM and driver are those of the node rented that day. The
+teacher runs in vLLM on four GPUs (one server each), the king is read on two and the challenger
+on two. The teacher answers the samples longest answer budget first and longest prompt
 first within a budget; each request books its prompt plus the domain's mean answer × 1.2 in its
 server's KV cache, and the whole budget once it has generated for longer than that booking could
 take, so a cache never fills and vLLM never preempts a request (a preempted request would be

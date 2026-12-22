@@ -14,10 +14,14 @@ command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 PY=.venv/bin/python
 VLLM_COMMIT=937ab3837e9b19af5e79681c800e3c2edd3920e5
 VLLM_VERSION=0.35.0rc1.dev267+g937ab3837
+# Every package at the version the lock names, torch in the lock's CUDA build rather than the
+# newest this box's driver takes: evals are compared across boxes and days.
+LOCK=scripts/eval_box_constraints.txt
+BACKEND=$(sed -n 's/^torch==.*+//p' $LOCK)
 # --link-mode=copy: the patch below edits vLLM in place, which must not reach uv's cache or other venvs
-uv pip install --python $PY --link-mode=copy "vllm==$VLLM_VERSION" --torch-backend=auto \
+uv pip install --python $PY --link-mode=copy -c $LOCK "vllm==$VLLM_VERSION" --torch-backend="$BACKEND" \
   --extra-index-url "https://wheels.vllm.ai/$VLLM_COMMIT" flash-linear-attention ninja
-uv pip install --python $PY --link-mode=copy -e ".[eval]"
+uv pip install --python $PY --link-mode=copy -c $LOCK -e ".[eval]"
 
 SP=$($PY -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
 # PR #56822 bills hidden-state extraction at its own width: 0.72 instead of 12.6 MiB per token
