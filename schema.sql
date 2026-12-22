@@ -103,6 +103,8 @@ CREATE TABLE IF NOT EXISTS private_registrations (
 
 ALTER TABLE private_registrations ADD COLUMN IF NOT EXISTS family TEXT;
 ALTER TABLE private_registrations ADD COLUMN IF NOT EXISTS quant TEXT;
+ALTER TABLE private_registrations ADD COLUMN IF NOT EXISTS upload_bytes BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE private_registrations ADD COLUMN IF NOT EXISTS upload_progress_at TIMESTAMPTZ;
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS family TEXT;
 ALTER TABLE submissions ADD COLUMN IF NOT EXISTS quant TEXT;
 ALTER TABLE private_registrations DROP COLUMN IF EXISTS manifest_sha256;
@@ -208,7 +210,28 @@ CREATE TABLE IF NOT EXISTS weight_sets (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- one row per service instance; only ACTIVE claims. DRAINING finishes its row, OFFLINE is stopped
+CREATE TABLE IF NOT EXISTS eval_control (
+    singleton BOOLEAN PRIMARY KEY DEFAULT true CHECK (singleton),
+    maintenance BOOLEAN NOT NULL DEFAULT true
+);
+INSERT INTO eval_control DEFAULT VALUES ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS eval_rentals (
+    pod TEXT PRIMARY KEY,
+    provider_id UUID UNIQUE,
+    family TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('RENTING','RUNNING','DRAINING','REMOVING','CLOSED')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    idle_since TIMESTAMPTZ,
+    missing_since TIMESTAMPTZ,
+    removed_at TIMESTAMPTZ,
+    error TEXT,
+    price DOUBLE PRECISION,
+    billed_seconds BIGINT,
+    charged_usd NUMERIC
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_eval_rental ON eval_rentals ((true)) WHERE removed_at IS NULL;
+
 -- one row per submission state change; keeps every error, submissions.error only the last
 CREATE TABLE IF NOT EXISTS events (
     id BIGSERIAL PRIMARY KEY,
@@ -221,6 +244,7 @@ CREATE TABLE IF NOT EXISTS events (
 
 CREATE INDEX IF NOT EXISTS events_submission_idx ON events (submission_id, id);
 
+-- Only ACTIVE claims. DRAINING finishes existing work, OFFLINE is stopped.
 CREATE TABLE IF NOT EXISTS workers (
     name TEXT PRIMARY KEY,
     service TEXT NOT NULL,

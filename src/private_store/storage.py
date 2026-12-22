@@ -132,10 +132,10 @@ class R2UploadController:
                     "truncated multipart listing omitted its continuation marker"
                 )
 
-    def quota_breach(
+    def upload_usage(
         self, model_prefix: str, max_bytes: int, allowed: Callable[[str], bool]
-    ) -> str | None:
-        """Cheap over-quota probe for the live-upload window (early-exit).
+    ) -> int | str:
+        """Return observed bytes or the first quota violation.
 
         Returns a reason string once the prefix crosses the byte or object cap,
         else None. Bounded cost: stops paging the moment a cap is exceeded, so
@@ -172,10 +172,10 @@ class R2UploadController:
                 if count > MAX_MINER_UPLOAD_OBJECTS:
                     return f"more than {MAX_MINER_UPLOAD_OBJECTS} objects"
             if not response.get("IsTruncated"):
-                return None
+                return total
             continuation = response.get("NextContinuationToken")
             if not continuation:
-                return None
+                return total
 
     def _part_bytes(self, key: str, upload_id: str) -> int:
         total = 0

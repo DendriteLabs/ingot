@@ -24,6 +24,18 @@ class Settings(BaseSettings):
     postgres_db: str = "ingot"
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
+    axiom_dataset: str = ""
+    axiom_token: str = Field(default="", repr=False, exclude=True)
+    lium_bin: str = "lium"
+    lium_api_key: str = Field("", validation_alias="LIUM_API_KEY", repr=False, exclude=True)
+    rental_live: bool = False
+    rental_postgres_user: str = ""
+    rental_postgres_password: str = Field("", repr=False, exclude=True)
+    rental_r2_access_key_id: str = ""
+    rental_r2_secret_access_key: str = Field("", repr=False, exclude=True)
+    rental_hf_token: str = Field("", repr=False, exclude=True)
+    rental_pod: str = ""
+    warm_family: str = ""
     netuid: int = 97
     network: str = "finney"
     start_block: int = 0

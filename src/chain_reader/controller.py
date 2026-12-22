@@ -175,7 +175,7 @@ def _credential(conn: Conn, row: Row, deps: Deps) -> None:
         """
         UPDATE private_registrations
         SET state = 'CREDENTIALED', parent_token_id = %s, credential_expires_at = to_timestamp(%s),
-            model_prefix = %s, updated_at = now()
+            model_prefix = %s, upload_bytes = 0, upload_progress_at = NULL, updated_at = now()
         WHERE id = %s
         """,
         (parent.token_id, temp.expires_at_unix, prefix, row["id"]),
@@ -322,7 +322,8 @@ def sweep_credentialed(conn: Conn, deps: Deps) -> int:
     rows = conn.execute(
         """
         SELECT id, registration_id, hotkey, parent_token_id, attempt_count, extra_attempts,
-               model_prefix, family, quant, EXTRACT(EPOCH FROM (now() - updated_at)) AS age_s
+               model_prefix, family, quant, upload_bytes,
+               EXTRACT(EPOCH FROM (now() - updated_at)) AS age_s
         FROM private_registrations WHERE state = 'CREDENTIALED'
         """
     ).fetchall()
@@ -337,14 +338,24 @@ def sweep_credentialed(conn: Conn, deps: Deps) -> int:
             reason = f"upload window expired ({int(row['age_s'])}s with no ready signal)"
         else:
             pair = deps.spec.pair(row["family"], row["quant"])
-            breach = deps.uploads.quota_breach(
+            usage = deps.uploads.upload_usage(
                 _prefix_of(row),
                 pair.upload_limit,
                 partial(deps.spec.allows_file, fmt=pair.format),
             )
-            reason = f"upload quota abused: {breach}" if breach else None
-        if reason is None:
-            continue
+            if isinstance(usage, int):
+                # updated_at anchors the upload deadline, even when bytes are still arriving.
+                if usage > row["upload_bytes"]:
+                    conn.execute(
+                        "UPDATE private_registrations"
+                        " SET upload_bytes = %s, upload_progress_at = now()"
+                        " WHERE id = %s AND state = 'CREDENTIALED' AND model_prefix = %s"
+                        " AND upload_bytes < %s",
+                        (usage, row["id"], row["model_prefix"], usage),
+                    )
+                continue
+            breach = usage
+            reason = f"upload quota abused: {breach}"
         _close_upload_window(conn, deps, row, reason)
         if breach:
             # R2 cannot cap a prefix, so over-quota bytes are removed as soon as they are seen.

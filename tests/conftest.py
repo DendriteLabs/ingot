@@ -62,9 +62,10 @@ def conn(s: Settings) -> Iterator[db.Conn]:
     yield conn
     conn.execute(
         "TRUNCATE submissions, private_registrations, evals, dedups, kings, weight_sets,"
-        " used_hotkeys, neurons, workers, events, commits, registration_prices"
+        " used_hotkeys, neurons, workers, events, commits, registration_prices, eval_rentals"
         " RESTART IDENTITY CASCADE"
     )
+    conn.execute("UPDATE eval_control SET maintenance = true")
     conn.close()
 
 
