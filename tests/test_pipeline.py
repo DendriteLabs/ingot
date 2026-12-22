@@ -1047,7 +1047,8 @@ def test_a_mixed_queue_runs_in_order_each_with_its_own_teacher_and_margin(conn, 
     assert [e["king_sid"] for e in evals] == [None, None, sids[0]], "each faces its own king"
 
 
-def test_the_newest_king_of_each_competition_earns_a_third(conn, s, spec):
+def test_the_newest_king_of_each_open_competition_earns_half(conn, s, spec):
+    """qwen35_9b.q2 stands in for affine_9b.6gb: its king is paid until that pair crowns one."""
     for family in ("qwen38_27b", "qwen35_9b", "qwen4_35b"):
         conn.execute(
             "INSERT INTO kings (model_uri, family, quant) VALUES ('g', %s, 'q2')", (family,)
@@ -1068,19 +1069,22 @@ def test_the_newest_king_of_each_competition_earns_a_third(conn, s, spec):
         crowned.append(i + 1)
     chain = FakeChain(block=1000, hotkeys={uid: f"hk-{uid - 1}" for uid in crowned})
     assert weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=spec)
-    third = 0.3333333333
-    assert chain.calls == [([3, 5, 6], [third, third, third])], "nothing burns"
+    assert chain.calls == [([5, 6], [0.5, 0.5])], "nothing burns, nothing for the closed 27B"
     paid = [(r["family"], r["uid"]) for r in db.paid_kings(conn, spec)]
-    assert sorted(paid) == [("qwen35_9b", 5), ("qwen38_27b", 3), ("qwen4_35b", 6)]
+    assert sorted(paid) == [("qwen35_9b", 5), ("qwen4_35b", 6)]
 
 
 def test_a_closed_pairs_king_is_paid_until_its_successor_crowns(conn, s, spec):
     """qwen4_35b.q2 stands in for a new competition here; qwen35_9b.q2 is the pair it replaces."""
-    old, new = ("qwen35_9b", "q2"), ("qwen4_35b", "q2")
+    beside, old, new = ("qwen38_27b", "q2"), ("qwen35_9b", "q2"), ("qwen4_35b", "q2")
     replaced = replace(
         spec,
-        open_pairs=tuple(p for p in spec.open_pairs if p != old),
-        quants={**spec.quants, new: replace(spec.pair(*new), succeeds=old)},
+        open_pairs=(beside, new),
+        quants={
+            **spec.quants,
+            beside: replace(spec.pair(*beside), emission_share=0.5),
+            new: replace(spec.pair(*new), succeeds=old),
+        },
     )
 
     def crown(family: str, uid: int) -> None:
@@ -1103,9 +1107,8 @@ def test_a_closed_pairs_king_is_paid_until_its_successor_crowns(conn, s, spec):
     crown("qwen35_9b", 3)
     paid = lambda: sorted((r["family"], r["uid"]) for r in db.paid_kings(conn, replaced))  # noqa: E731
     assert paid() == [("qwen35_9b", 3), ("qwen38_27b", 1)], "the old pair's newest king stays paid"
-    third = 0.3333333333
     chain = FakeChain(block=1000, hotkeys={1: "hk-1", 3: "hk-3"})
     assert weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=replaced)
-    assert chain.calls == [([0, 1, 3], [pytest.approx(third, abs=1e-9)] * 3)]
+    assert chain.calls == [([1, 3], [0.5, 0.5])]
     crown("qwen4_35b", 4)
     assert paid() == [("qwen38_27b", 1), ("qwen4_35b", 4)], "its first king takes the slot"

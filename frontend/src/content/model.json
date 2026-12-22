@@ -1,5 +1,5 @@
 {
-  "round": "q2",
+  "round": "affine_6gb",
   "rounds": {
     "q2_9b": {
       "label": "9B ternary",
@@ -60,7 +60,7 @@
       "originalGb": 18.85,
       "announced": {
         "margin": 0.03,
-        "share": 0.3333333333,
+        "share": 0.5,
         "slots": 1,
         "label": "Affine-9B",
         "genesisRepo": "dendriteholdings/Ingot-genesis-Affine-9B-4GB"
@@ -93,7 +93,7 @@
     },
     "q2": {
       "label": "27B",
-      "open": true,
+      "open": false,
       "genesis": "",
       "versus": "Genesis 27B",
       "versusRepo": "dendriteholdings/Ingot-genesis-27B-7GB",
@@ -152,7 +152,7 @@
       "opens": "2026-12-07T00:00:00+00:00",
       "announced": {
         "margin": 0.06,
-        "share": 0.3333333333,
+        "share": 0.5,
         "slots": 1,
         "label": "35B",
         "genesisRepo": "dendriteholdings/Ingot-genesis-35B-10GB"

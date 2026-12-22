@@ -61,7 +61,7 @@
     "earningRounds": "{n} newest kings per competition · {share} each · up to {days} days",
     "burns": "no king earning",
     "earlier": "Earlier payout",
-    "earningOne": "the newest king of each competition · {share} each · up to {days} days",
+    "earningOne": "the newest king of each competition · {share} of Ingot's portion each · up to {days} days",
     "noKing": "No king crowned yet.",
     "noKingTarget": "beats genesis: {value}",
     "payEnded": "King {king}'s {days} days ended {date}",

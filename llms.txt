@@ -5,33 +5,33 @@ Miners submit quantized copies of it with the same architecture, within a memory
 validator measures how far each copy drifts from the teacher, token by token and layer by layer,
 and crowns the copy that beats the current king by a margin.
 
-The subnet runs three competitions at once, the open pairs of `chain.toml` `[competition] open`. A
+Ingot runs two competitions at once, the open pairs of `chain.toml` `[competition] open`. A
 competition is a model family and a quantization. Each has its own teacher, its own genesis, its
 own rules, its own win margin and its own line of kings, mirrored to Hugging Face under
 https://huggingface.co/dendriteholdings as `Ingot-<roman numeral>-<king_name>`, numbered per
-competition: `27B`, `Affine-9B` and `35B` today (`Ingot-LIII-27B`); kings crowned before names were
-shortened keep theirs (`Ingot-L-27B-Q2`), as do the closed `9B-Q2` and `27B-FP8` lines. The reigning king of
-each open competition earns a third of the emission for up to five days; whatever is not assigned
-burns to uid 0.
+competition: `Affine-9B` and `35B` today (`Ingot-III-Affine-9B`). The kings of the closed `27B`,
+`9B-Q2` and `27B-FP8` lines stay published under their names (`Ingot-LIII-27B`). The two open
+competitions split Ingot's portion of the emission equally: the reigning king of each earns half
+of it for up to five days; whatever is not assigned burns to uid 0.
 
 The model to beat is always the newest king of your competition. Before its first coronation it
 is that competition's genesis.
 
-| | `qwen38_27b:q2` | `affine_9b:6gb` | `qwen4_35b:q2` |
-| --- | --- | --- | --- |
-| Teacher (BF16) | `Qwen/Qwen3.8-27B` | Affine's head (Bittensor subnet 120, a further-trained Qwen3.5-9B), mirrored as `dendriteholdings/Affine-9B-head`; it moves on, see "A teacher that rotates" | `Qwen/Qwen4-35B-A3B` at `c06f0c19d9411aba77f8d5948f69ae825c7161cb` |
-| Quantization | yours, one GGUF file within the memory limit | the same | the same; the n-gram table stays a 3-bit trellis (PT3_0) |
-| Genesis | `dendriteholdings/Ingot-genesis-27B-7GB`, file `Ingot-genesis-27B-7GB.gguf` (Unsloth's `Qwen3.8-27B-UD-IQ1_M.gguf`, conformed) | `dendriteholdings/Ingot-genesis-Affine-9B-4GB`, file `Ingot-genesis-Affine-9B-4GB.gguf` (Unsloth's `Qwen3.5-9B-UD-IQ3_XXS.gguf`, conformed: the base model, not a quantization of the head) | `dendriteholdings/Ingot-genesis-35B-10GB`, file `Ingot-genesis-35B-10GB.gguf` (Unsloth's `UD-IQ1_S` weights, conformed, with the competition's n-gram table) |
-| Memory limit (tensor bytes held in memory) | 7,200,000,000 bytes (genesis takes 6,740,289,536) | 4,050,000,000 bytes (genesis takes 4,005,267,456) | 9,800,000,000 bytes without the n-gram table (genesis takes 9,662,812,672) |
-| Largest upload | 7,300,000,000 bytes | 4,150,000,000 bytes | 21,500,000,000 bytes |
-| Win margin | 1.5% of the king's KL | 3% of the king's KL | 6% of the king's KL |
-| Share of the emission | a third: its newest king | a third: its newest king | a third: its newest king |
-| King name | `Ingot-<N>-27B` | `Ingot-<N>-Affine-9B` | `Ingot-<N>-35B` |
+| | `affine_9b:6gb` | `qwen4_35b:q2` |
+| --- | --- | --- |
+| Teacher (BF16) | Affine's head (Bittensor subnet 120, a further-trained Qwen3.5-9B), mirrored as `dendriteholdings/Affine-9B-head`; it moves on, see "A teacher that rotates" | `Qwen/Qwen4-35B-A3B` at `c06f0c19d9411aba77f8d5948f69ae825c7161cb` |
+| Quantization | yours, one GGUF file within the memory limit | the same; the n-gram table stays a 3-bit trellis (PT3_0) |
+| Genesis | `dendriteholdings/Ingot-genesis-Affine-9B-4GB`, file `Ingot-genesis-Affine-9B-4GB.gguf` (Unsloth's `Qwen3.5-9B-UD-IQ3_XXS.gguf`, conformed: the base model, not a quantization of the head) | `dendriteholdings/Ingot-genesis-35B-10GB`, file `Ingot-genesis-35B-10GB.gguf` (Unsloth's `UD-IQ1_S` weights, conformed, with the competition's n-gram table) |
+| Memory limit (tensor bytes held in memory) | 4,050,000,000 bytes (genesis takes 4,005,267,456) | 9,800,000,000 bytes without the n-gram table (genesis takes 9,662,812,672) |
+| Largest upload | 4,150,000,000 bytes | 21,500,000,000 bytes |
+| Win margin | 3% of the king's KL | 6% of the king's KL |
+| Share of Ingot's portion | half: its newest king | half: its newest king |
+| King name | `Ingot-<N>-Affine-9B` | `Ingot-<N>-35B` |
 
 | | |
 | --- | --- |
 | q2 runtime | the Dendrite llama.cpp fork (`DendriteLabs/llama.cpp`, PrismML's fork plus our changes, among them `qwen4exp` and PT3_0) at `40e201887` (its `dendrite` branch), the `llama-prism` submodule |
-| Closed | `qwen38_27b:fp8`, genesis `dendriteholdings/Ingot-genesis-27B-FP8` (rules kept below) |
+| Closed | `qwen38_27b:q2`, `qwen35_9b:q2`, and `qwen38_27b:fp8`, genesis `dendriteholdings/Ingot-genesis-27B-FP8` (rules kept below) |
 | Source of truth | `chain.toml` in this repo |
 
 ## What a submission must be
@@ -43,7 +43,7 @@ the competition's header, pinned in the repo
 stored is yours.
 
 "Genesis's" below means that pinned header: the header of the file each competition started
-from (ternary PQ2_0, stored rotated, for the 27B and the 35B). The genesis file to beat today is
+from (ternary PQ2_0, stored rotated, for the 35B). The genesis file to beat today is
 itself a submission under it: a stock quantization stored plain, without the rotation keys.
 
 - **One file.** Exactly one `*.gguf` at the top level (any name not starting with `.`), nothing
@@ -54,11 +54,11 @@ itself a submission under it: a stock quantization stored plain, without the rot
   type and shape need (a row is a whole number of its type's blocks); nothing after the last
   tensor.
 - **Genesis's metadata.** Every key with the same type and value, no key added: the
-  architecture (`qwen35` for the 27B and the Affine 9B, `qwen4exp` for the 35B), the tokenizer and chat
+  architecture (`qwen35` for the Affine 9B, `qwen4exp` for the 35B), the tokenizer and chat
   template, and the `prism.hadamard.*` rotation (which weights are stored rotated, block size,
   signs). One key is yours: the value of `general.file_type`, a label of the storage types. And
   the `prism.hadamard.*` keys may be left out, all of them together: see the rotation below.
-- **Genesis's tensors.** The same names and shapes (851 in the 27B, 912 in the 35B), nothing
+- **Genesis's tensors.** The same names and shapes (912 in the 35B), nothing
   added or missing.
 - **The memory limit.** The bytes of all tensors together are at most your competition's memory
   limit. That is what the model's weights take in GPU memory; context and the runtime's own
@@ -174,7 +174,7 @@ competition's genesis and with every earlier submission of other miners of the s
 that passed this check; your own earlier models (same hotkey or coldkey) are never held against
 you. A submission rejected as a duplicate spends its hotkey.
 
-**All three open q2 competitions use `dedup = "hash"`.** The validator hashes your weight file (the
+**Both open competitions use `dedup = "hash"`.** The validator hashes your weight file (the
 sha256 of its bytes; the file's name does not matter). You are a duplicate only when your file is
 byte for byte genesis's or one of those earlier submissions'. A model you trained on from a king
 is yours: any file that differs passes, and the eval then holds it to the same bar as any model,
@@ -196,7 +196,7 @@ mostly the king's (a fine-tune moves it by a few percent, a correlation of about
 
 ## The file format
 
-In a ternary file (Bonsai 2, where the 27B started, and the kings made from it) every tensor the
+In a ternary file (Bonsai 2, where the closed 27B started, and the kings made from it) every tensor the
 header stores as PQ2_0 is ternary codes times one fp16 scale per 128 inputs of an output row. `miner/ternary` works with the file in PyTorch: codes, scales and the unquantized
 tensors alike. What it relies on, each verifiable with `python -m miner.ternary.basis_check`
 against the teacher's own weights (the figures below were measured on Bonsai 2 27B; run the
@@ -268,20 +268,20 @@ without a value is drawn by all.
 Each competition has its own mix (`src/eval_service/config.py`): `DRAW_SIZE` samples per eval,
 split over the domains by `DOMAIN_SHARES`, seeded by the block hash of your `r2ready` commitment.
 
-| Domain | `qwen38_27b` (800 samples) | `affine_9b` (1,760 samples) | `qwen4_35b` (800 samples) | Answer budget (tokens) |
-| --- | --- | --- | --- | --- |
-| function_calling | 17.5% (140) | 17.5% (308) | 17.5% (140) | 4,096 |
-| policy_tool_use | 27.5% (220) | 12.5% (220) | 25% (200) | 4,096 |
-| terminal | 12.5% (100) | 7.5% (132) | 10% (80) | 4,096 |
-| long_context | 7.5% (60) | 10% (176) | 10% (80) | 4,096 |
-| reasoning | 7.5% (60) | 7.5% (132) | 7.5% (60) | 12,288 |
-| science_hard | 7.5% (60) | 5% (88) | 5% (40) | 12,288 |
-| instruction_following | 5% (40) | 10% (176) | 10% (80) | 12,288 |
-| knowledge | 5% (40) | 8.75% (154) | 5% (40) | 8,192 |
-| swe | 5% (40) | 5% (88) | 5% (40) | 4,096 |
-| math | 2.5% (20) | 8.75% (154) | 2.5% (20) | 8,192 |
-| date_time | 2.5% (20) | 5% (88) | 2.5% (20) | 8,192 |
-| competitive_coding | none | 2.5% (44) | none | 8,192 |
+| Domain | `affine_9b` (1,760 samples) | `qwen4_35b` (800 samples) | Answer budget (tokens) |
+| --- | --- | --- | --- |
+| function_calling | 17.5% (308) | 17.5% (140) | 4,096 |
+| policy_tool_use | 12.5% (220) | 25% (200) | 4,096 |
+| terminal | 7.5% (132) | 10% (80) | 4,096 |
+| long_context | 10% (176) | 10% (80) | 4,096 |
+| reasoning | 7.5% (132) | 7.5% (60) | 12,288 |
+| science_hard | 5% (88) | 5% (40) | 12,288 |
+| instruction_following | 10% (176) | 10% (80) | 12,288 |
+| knowledge | 8.75% (154) | 5% (40) | 8,192 |
+| swe | 5% (88) | 5% (40) | 4,096 |
+| math | 8.75% (154) | 2.5% (20) | 8,192 |
+| date_time | 5% (88) | 2.5% (20) | 8,192 |
+| competitive_coding | 2.5% (44) | none | 8,192 |
 
 A domain the corpus holds and a competition's table does not name is not drawn. Inside a domain
 the draw is spread over its strata, the row's `language` column (a swe row's language, a terminal
@@ -307,7 +307,7 @@ teacher answers it:
   states of long runs are drawn more often;
 - a prompt fits when it leaves its domain's whole answer budget in `MAX_MODEL_LEN` (36864)
   tokens. A competition may name long strata (`LONG_STRATA`) whose rows may run to its
-  `LONG_MODEL_LEN` instead (65536 for the 27B: its `*_long` strata of long_context and
+  `LONG_MODEL_LEN` instead (65536 for the closed 27B: its `*_long` strata of long_context and
   policy_tool_use, rows of the 27B's line only). A row that does not fit
   anywhere is passed over for the next one of its stratum.
 
@@ -345,8 +345,8 @@ per teacher and domain (`EXPECTED_ANSWER_TOKENS`); a domain not measured yet, an
 the 35B teacher, books its whole budget from the start. The
 box holds one teacher at a time: when the next submission in the queue is of another family,
 the teacher's servers are stopped and that family's teacher is loaded before that eval starts. An
-eval of 800 samples takes about 45 minutes for the 27B; the Affine 9B's 1,760 and the 35B's 800 are
-not timed on this dataset yet. The
+eval's time is not measured on this dataset yet, for the Affine 9B's 1,760 samples or the 35B's
+800. The
 fork is built on the box (`scripts/build_llama.sh`) with CUDA 13.0 and GCC 13.3, its kernels for
 `sm_120a` only: a q2 model is read with the fork's PQ2_0 CUDA kernels as they compile for
 Blackwell.
@@ -372,8 +372,7 @@ logits processor that forces the teacher's tokens and hidden-state extraction at
 (BF16 weights, logits kept in float32) itself from your own tensors.
 
 You win if your KL is lower than the king's by at least your competition's `kl_margin` share of
-the king's KL, measured in the same eval: 1.5% for `qwen38_27b:q2`, 3% for `affine_9b:6gb`, 6% for
-`qwen4_35b:q2`. The
+the king's KL, measured in the same eval: 3% for `affine_9b:6gb`, 6% for `qwen4_35b:q2`. The
 margin is a share of the king's score, so the absolute bar shrinks as kings near the teacher. The
 margins are in `chain.toml`, the mixes in `src/eval_service/config.py`.
 A win makes you the new king immediately; a loss is final for that hotkey.
@@ -386,22 +385,23 @@ run"; when it is the king's that fails, the challenger is queued again without l
 ## Who gets paid
 
 `src/common/reign.py` and `chain.toml`: each open competition has `slots` (1) paid place and an
-`emission_share` (a third, 0.3333333333). Its newest crowned king receives `emission_share /
-slots` (a third) for `REIGN_DAYS` (5) after its coronation. A king stops earning when a newer king
+`emission_share` (0.5: the two open competitions split Ingot's portion of the emission equally).
+Its newest crowned king receives `emission_share / slots` (half of Ingot's portion) for
+`REIGN_DAYS` (5) after its coronation. A king stops earning when a newer king
 of its competition is crowned or when its five days are over, whichever comes first. Whatever is
-not assigned goes to uid 0: a competition no crowned king holds burns its third (genesis is never
-paid), and so does a king's third after its five days. With all three thirds paid nothing burns:
-the shares go on chain normalized, and three equal shares are an equal third each.
+not assigned goes to uid 0: a competition no crowned king holds burns its half (genesis is never
+paid), and so does a king's half after its five days. With both halves paid nothing of Ingot's
+portion burns.
 
-| | 27B king | Affine 9B king | 35B king | uid 0 |
-| --- | --- | --- | --- | --- |
-| a fresh king in each competition | a third | a third | a third | 0% |
-| the 35B still on genesis | a third | a third | — | a third |
-| the Affine 9B king crowned six days ago | a third | 0% | a third | a third |
+| of Ingot's portion | Affine 9B king | 35B king | uid 0 |
+| --- | --- | --- | --- |
+| a fresh king in each competition | half | half | 0% |
+| the 35B still on genesis | half | — | half |
+| the Affine 9B king crowned six days ago | 0% | half | half |
 
 Only an open competition crowns and pays kings; a closed one's kings earn nothing. One exception:
 `affine_9b:6gb` replaced `qwen35_9b:q2`, and until it crowns its first king the last `9B-Q2`
-king keeps that third for what is left of its five days.
+king keeps that half for what is left of its five days.
 
 A king whose uid is re-registered by another hotkey loses its share.
 
@@ -425,7 +425,7 @@ becomes public if it wins.
 
 1. `r2activate:v2:<family>:<quant>:<base64url pubkey>` — you declare the model family and
    quantization you upload: a pair listed in `chain.toml` `[quants]`, and only the open ones
-   (`qwen38_27b:q2`, `affine_9b:6gb` and `qwen4_35b:q2` today) get credentials. The CLI takes `--family` and
+   (`affine_9b:6gb` and `qwen4_35b:q2` today) get credentials. The CLI takes `--family` and
    `--quant`; with more than one competition open both are required. It generates a one-time Ed25519 key and commits its public half on chain. Your
    upload limit and the validation rules are those of the declared pair. The validator mints
    storage credentials scoped to your own folder, encrypts them to that key and publishes them in
@@ -438,8 +438,8 @@ becomes public if it wins.
    queues the submission for validation and evaluation.
 
 Budgets: `UPLOAD_WINDOW_S` (24 h) from activate to ready; an upload is at most the
-`upload_limit` of the pair you declared (7.3 GB for `qwen38_27b.q2`, 4.15 GB for `affine_9b.6gb`,
-21.5 GB for `qwen4_35b.q2`, 35 GB for `qwen38_27b.fp8`);
+`upload_limit` of the pair you declared (4.15 GB for `affine_9b.6gb`, 21.5 GB for `qwen4_35b.q2`,
+35 GB for the closed `qwen38_27b.fp8`);
 going over it closes the upload and deletes it; bytes are kept `RETENTION_HOURS` (72) after they
 are no longer needed. Your status, including attempts left and the reason for any rejection, is
 published as plaintext at `<mailbox_url>/mailbox/v1/<registration_id>/status.json`; the CLI reads
@@ -450,8 +450,8 @@ activate to ready on the same machine; `upload-auth.json` is removed at ready.
 
 ## A king
 
-A crowned king is published as `Ingot-<N>-<king name>` (`Ingot-<N>-27B`,
-`Ingot-<N>-Affine-9B`, `Ingot-<N>-35B`): the miner's file, byte for byte, and a card with
+A crowned king is published as `Ingot-<N>-<king name>` (`Ingot-<N>-Affine-9B`,
+`Ingot-<N>-35B`, and `Ingot-<N>-27B` before that one closed): the miner's file, byte for byte, and a card with
 its winning duel's scores (its KL and the KL of the king it beat, on the same samples) and how to
 run it with the fork at the commit Ingot scored it with (`llama-server -m <file> -ngl 99 -fa on
 --jinja`).
@@ -483,7 +483,7 @@ uv run ingot ready --model-digest <hash>
 ```
 
 The wallet and network flags default to the matching `INGOT_*` value in `.env`; `--family` and
-`--quant` name your competition (`qwen38_27b:q2`, `affine_9b:6gb` or `qwen4_35b:q2`). `--yes` skips the confirm
+`--quant` name your competition (`affine_9b:6gb` or `qwen4_35b:q2`). `--yes` skips the confirm
 prompts. The mailbox URL, the chain generation and the open pairs come from `chain.toml`; nothing
 else needs configuring. To run a model as the eval does, build the fork pinned in `llama-prism`
 (`bash scripts/build_llama.sh`).
