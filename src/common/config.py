@@ -184,6 +184,7 @@ class ChainSpec:
     mailbox_url: str
     required_files: tuple[str, ...]
     quants: dict[tuple[str, str], Quant]
+    interval_seconds: int = 0
     dataset_extra_repo: str = ""
     dataset_extra_revision: str = ""
     dataset_extra_models: tuple[str, ...] = ()
@@ -254,7 +255,11 @@ def r2_settings() -> R2Settings:
 def chain_spec(path: Path = REPO_ROOT / "chain.toml") -> ChainSpec:
     raw = tomllib.loads(path.read_text())
     files = raw["files"]
+    interval = raw["competition"].get("interval_seconds", 0)
+    if type(interval) is not int or interval < 0:
+        raise ValueError("competition.interval_seconds must be a nonnegative integer")
     return ChainSpec(
+        interval_seconds=interval,
         open_pairs=_open_pairs(raw),
         teachers={
             family: Teacher(t["repo"], t["revision"], t.get("schedule"))

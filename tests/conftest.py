@@ -79,7 +79,7 @@ FP8 = ("qwen38_27b", "fp8")
 def fp8_spec() -> ChainSpec:
     spec = chain_spec()
     fp8 = replace(spec.pair(*FP8), kl_margin=0.05, emission_share=0.5)
-    return replace(spec, open_pairs=(FP8,), quants={**spec.quants, FP8: fp8})
+    return replace(spec, open_pairs=(FP8,), quants={**spec.quants, FP8: fp8}, interval_seconds=0)
 
 
 @pytest.fixture

@@ -13,6 +13,7 @@ import threading
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -99,6 +100,41 @@ class Words:
 
     def encode(self, text, add_special_tokens):
         return text.split()
+
+
+def test_round_reuses_exact_teacher_states_and_king_scores(tmp_path, monkeypatch):
+    calls = []
+
+    class Reader:
+        def __init__(self, role):
+            self.role = role
+
+        def complete(self, prompt, budget, seed, force=None, **kwargs):
+            calls.append(self.role)
+            path = tmp_path / self.role
+            path.write_bytes(b"trace")
+            return [42] if force is None else force[len(prompt) :], str(path)
+
+    def compare(prompt, answer, paths):
+        assert answer == [42] and Path(paths["teacher"]).read_bytes() == b"trace"
+        return {role: SimpleNamespace(kl=0.1, summary=lambda: {}) for role in paths}
+
+    shared = run.Round(tmp_path)
+    sample = Sample("one", [{"role": "user", "content": "question"}])
+    kings = []
+    for _ in range(3):
+        ev = _Evaluation.__new__(_Evaluation)
+        ev.shared, ev.prefetched, ev.tokenizer = shared, {}, Words()
+        ev.family, ev.state_bytes, ev.eos = "qwen38_27b", 1, set()
+        groups = {role: Reader(role) for role in ("teacher", "king", "challenger")}
+        monkeypatch.setattr(ev, "groups", groups, raising=False)
+        monkeypatch.setattr(ev, "_compare", compare)
+        monkeypatch.setattr(ev, "_count", lambda: None)
+        sums, _ = ev._sample(0, sample)
+        kings.append(sums["king"])
+    assert kings[0] is kings[1] is kings[2]
+    assert calls.count("teacher") == calls.count("king") == 1
+    assert calls.count("challenger") == 3
 
 
 def test_fits_keeps_the_whole_answer_budget(monkeypatch):

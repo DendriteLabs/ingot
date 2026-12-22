@@ -149,6 +149,22 @@ def _work(sample: Sample) -> float:
     return answer_budget(sample) + _size(sample) / 32
 
 
+@dataclass
+class Round:
+    """Keep one teacher trace and one king measurement per prompt, outside /dev/shm."""
+
+    directory: Path
+    retain: bool = True
+    traces: dict[int, tuple[list[int], str, Sums]] = field(default_factory=dict)
+
+    def save(self, i: int, answer: list[int], path: str, king: Sums) -> None:
+        # Called after load_states has waited for the server's writer lock.
+        target = self.directory / str(i)
+        shutil.copyfile(path, target)
+        target.with_suffix(".lock").touch()
+        self.traces[i] = answer, str(target), king
+
+
 def duel(
     teacher_dir: Path,
     challenger_dir: Path,
@@ -159,11 +175,13 @@ def duel(
     on_progress: Progress | None = None,
     prefetched: Prefetched | None = None,
     budget: Budget | None = None,
+    shared: Round | None = None,
 ) -> Duel:
     """`prefetched` answers (a Prefetch's) are taken instead of asking the teacher; `budget` is
     told the duel's progress."""
     models = {"teacher": teacher_dir, "king": king_dir, "challenger": challenger_dir}
     evaluation = _Evaluation(models, len(samples), family, on_progress, prefetched, budget)
+    evaluation.shared = shared
     try:
         results = evaluation.run(samples)
     finally:
@@ -189,6 +207,8 @@ class _Evaluation:
     # metrics needs torch, which only the GPU box installs, so it is imported where it is used
 
     budget: Budget | None = None
+
+    shared: Round | None = None
 
     def __init__(
         self,
@@ -270,6 +290,9 @@ class _Evaluation:
                 except servers.ServerExited:
                     raise  # a dead model server ends the eval; main.py blames its GPU's model
                 except Exception as exc:
+                    if self.shared is not None:
+                        # Never rank challengers on different subsets of a round.
+                        raise
                     failed += 1
                     if isinstance(exc, LeftAnswer) and exc.role in ("king", "challenger"):
                         self.diverged.add(exc.role)
@@ -307,6 +330,7 @@ class _Evaluation:
 
     def _sample(self, i: int, sample: Sample) -> Result:
         paths: dict[str, str] = {}  # role -> the hidden-state file its server wrote
+        trace = self.shared.traces.get(i) if self.shared else None
         stack = contextlib.ExitStack()  # the sample's room in /dev/shm, given back last
         started = time.monotonic()
         try:
@@ -319,7 +343,10 @@ class _Evaluation:
                 except Exception as exc:
                     log.warning("the answer taken ahead for {} failed: {}", sample.id, exc)
                     ahead = None
-            if ahead is None:
+            if trace is not None:
+                answer, paths["teacher"], _ = trace
+                stack.enter_context(ROOM.reserve(len(prompt) * self.state_bytes))
+            elif ahead is None:
                 with timing.stages.timed("shm wait"):
                     stack.enter_context(ROOM.reserve(self._teacher_room(prompt, sample)))
                 with timing.stages.timed("teacher"):
@@ -337,10 +364,23 @@ class _Evaluation:
                 self._read_along(i, sample, prompt, answer, paths)
             with timing.stages.timed("compare"):
                 sums = self._compare(prompt, answer, paths)
+            if trace is not None:
+                sums["king"] = trace[2]
+            if self.shared is not None:
+                # A reader that diverges loses without discarding the other models' sample.
+                for role in ("king", "challenger"):
+                    if role not in sums:
+                        from eval_service.metrics import Sums
+
+                        sums[role] = Sums(len(answer), kl=math.inf)
+                if trace is None and self.shared.retain:
+                    self.shared.save(i, answer, paths["teacher"], sums["king"])
             timing.stages.sample(sample.id, time.monotonic() - started, len(prompt), len(answer))
             return sums, self._record(sample, prompt, answer, sums)
         finally:
             self._count()  # a failed sample counts too, so progress reaches the total
+            if trace is not None:
+                paths.pop("teacher", None)
             for path in paths.values():
                 servers.discard(path)
             stack.close()
@@ -351,6 +391,8 @@ class _Evaluation:
         """The king and the challenger read the answer, forced; each must reproduce it token for
         token."""
         readers = {"king": self.groups["king"], "challenger": self.groups["challenger"]}
+        if self.shared and i in self.shared.traces:
+            del readers["king"]
         with ThreadPoolExecutor(len(readers)) as pool:
             futures = {
                 role: pool.submit(group.complete, prompt, len(answer), i, prompt + answer)
@@ -368,6 +410,9 @@ class _Evaluation:
             raise errors[0]
         for role, read in reads.items():
             if read != answer:
+                if self.shared:
+                    servers.discard(paths.pop(role))
+                    continue
                 raise LeftAnswer(role, f"{sample.id}: the {role} left the teacher's answer")
 
     def _compare(

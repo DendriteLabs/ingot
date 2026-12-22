@@ -49,6 +49,7 @@ ALTER TABLE submissions ADD CONSTRAINT submissions_state_check CHECK (state IN (
 ));
 
 CREATE INDEX IF NOT EXISTS submissions_state_created_idx ON submissions (state, created_at);
+ALTER TABLE submissions ADD COLUMN IF NOT EXISTS eval_claim UUID;
 
 -- The committed digest is the miner's claim until validation re-hashes the bytes: a row that
 -- failed (INVALID, FAILED) no longer holds it, so a squatter who copied someone's digest from the
@@ -160,6 +161,9 @@ CREATE TABLE IF NOT EXISTS evals (
 );
 
 ALTER TABLE evals ADD COLUMN IF NOT EXISTS dist_challenger DOUBLE PRECISION;
+ALTER TABLE evals ADD COLUMN IF NOT EXISTS batch_start TIMESTAMPTZ;
+ALTER TABLE evals ADD COLUMN IF NOT EXISTS batch_round INT;
+ALTER TABLE evals ADD COLUMN IF NOT EXISTS batch_rank INT;
 ALTER TABLE evals ADD COLUMN IF NOT EXISTS dist_king DOUBLE PRECISION;
 ALTER TABLE evals ADD COLUMN IF NOT EXISTS dist_margin DOUBLE PRECISION;
 ALTER TABLE evals ALTER COLUMN margin DROP NOT NULL;

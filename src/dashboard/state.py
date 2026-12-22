@@ -208,7 +208,10 @@ def eval_detail(conn: db.Conn, eval_id: int, *, s: Settings, spec: ChainSpec) ->
         return None
     kings = _kings(conn, spec)
     names = {k["id"]: k["name"] for k in kings}
-    crowned = next((k["name"] for k in kings if k["submission_id"] == row["submission_id"]), None)
+    crowned = next(
+        (k["name"] for k in kings if row["won"] and k["submission_id"] == row["submission_id"]),
+        None,
+    )
     folder = artifact_dir(s, row["hotkey"], eval_id)
     samples = folder / "samples.jsonl"
     records = (
@@ -346,7 +349,8 @@ def _history(conn: db.Conn, names: dict[int, str]) -> list[dict[str, Any]]:
         """
         SELECT e.id, e.started_at, e.finished_at, e.king_id, e.sample_count, e.margin,
                e.dist_margin, e.score_challenger, e.score_king, e.dist_challenger, e.dist_king,
-               e.won, e.error, s.hotkey, s.uid, s.family, s.quant
+               e.won, e.error, e.batch_start, e.batch_round, e.batch_rank,
+               s.hotkey, s.uid, s.family, s.quant
         FROM evals e JOIN submissions s ON s.id = e.submission_id
         ORDER BY e.id DESC LIMIT %s
         """,

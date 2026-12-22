@@ -1,7 +1,5 @@
-"""Runs on the GPU box against the shared Postgres. One eval at a time, none while a win is
-being crowned, so every eval faces the newest king. The next eval is claimed, drawn and partly
-answered by the teacher while the current one drains (run.Prefetch): the teacher's servers would
-otherwise idle through the current eval's last long answers."""
+"""Runs closed competition windows on the GPU box. With batching disabled the evaluator
+prefetches the next duel while the current one drains."""
 
 from __future__ import annotations
 
@@ -19,7 +17,7 @@ from common import cache, db, guard, models, states
 from common import teachers as teacher_schedule
 from common.config import ChainSpec, Settings, chain_spec, settings
 from common.loop import forever
-from eval_service import config, dataset, run, servers
+from eval_service import batch, config, dataset, run, servers
 from eval_service.dataset import Dataset, Sample
 
 Fetch = Callable[[str, Path], Path]
@@ -129,6 +127,8 @@ def run_once(
     conn = link.conn()
     db.heartbeat(conn, worker, queued=states.UNIQUE)
     cache.sweep(conn, s.model_cache_dir)
+    if spec.interval_seconds:
+        return batch.run_once(link, worker, teachers, data, s, spec, fetch, scorer, upload)
     if _claiming is not None:
         _claiming.join()
         _claiming = None

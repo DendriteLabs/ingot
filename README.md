@@ -32,9 +32,13 @@ bash scripts/build_llama.sh                   # llama-prism with CUDA, and llama
 pm2 start pm2/ecosystem.eval-service.config.js
 ```
 
-Each family has its own teacher, on vLLM for every quantization. The queue is one for all
-competitions, oldest first; when the next submission is of another family, the eval service
-stops the teacher and loads that family's. A gguf king and challenger each run `llama-states` on
+Each family has its own teacher, on vLLM for every quantization. Apply `schema.sql` before
+starting the evaluator. `chain.toml` sets `competition.interval_seconds` (86400 for UTC days,
+0 for immediate duels). Drain existing evaluations before changing the interval. Each competition
+runs a qualifier and, if anyone clears the win margin, a fresh final with the same margin.
+Allow local disk under
+`INGOT_EVAL_WORK_DIR` for one round of teacher hidden states when comparing multiple models.
+A gguf king and challenger each run `llama-states` on
 the GPUs of their role (`INGOT_KING_GPUS`, `INGOT_CHALLENGER_GPUS`).
 
 The validator's dedup bank, one OpenSearch index per competition
