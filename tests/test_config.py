@@ -41,10 +41,10 @@ def repr_(value: object) -> str:
 
 def test_the_real_chain_toml_opens_q2():
     spec = chain_spec()
-    assert spec.open_pairs == (("qwen38_27b", "q2"), ("affine_9b", "6gb"), ("qwen4_35b", "q2"))
-    big, small, q4 = spec.open_quants
-    assert big == spec.pair("qwen38_27b", "q2") and small == spec.pair("affine_9b", "6gb")
-    assert q4 == spec.pair("qwen4_35b", "q2")
+    assert spec.open_pairs == (("affine_9b", "6gb"), ("qwen4_35b", "q2"))
+    small, q4 = spec.open_quants
+    assert small == spec.pair("affine_9b", "6gb") and q4 == spec.pair("qwen4_35b", "q2")
+    big = spec.pair("qwen38_27b", "q2")
     old = spec.pair("qwen35_9b", "q2")
     assert spec.closed("qwen35_9b", "q2") and small.succeeds == ("qwen35_9b", "q2")
     assert (old.memory_limit, old.upload_limit) == (2_410_000_000, 2_700_000_000)
@@ -69,9 +69,7 @@ def test_the_real_chain_toml_opens_q2():
     )
     assert q4.upstream is None and q4.publish_files == ("LICENSE",)
     assert (big.kl_margin, small.kl_margin, q4.kl_margin) == (0.015, 0.03, 0.06)
-    shares = [p.emission_share for p in (big, small, q4)]
-    assert shares == [0.3333333333] * 3 and sum(shares) <= 1
-    assert [(p.slots, p.slot_share) for p in (big, small, q4)] == [(1, 0.3333333333)] * 3
+    assert [(p.slots, p.slot_share) for p in (small, q4)] == [(1, 0.5)] * 2
     assert spec.teacher("qwen38_27b").repo == "Qwen/Qwen3.8-27B"
     assert spec.teacher("qwen35_9b").uri == (
         "Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a"
@@ -84,7 +82,7 @@ def test_the_real_chain_toml_opens_q2():
     assert spec.king_name("affine_9b", "6gb") == "Affine-9B"
     fp8 = spec.pair("qwen38_27b", "fp8")
     assert (fp8.format, fp8.weight_limit, fp8.genesis_file) == ("safetensors", None, None)
-    assert spec.closed("qwen38_27b", "fp8") and not spec.closed("qwen38_27b", "q2")
+    assert spec.closed("qwen38_27b", "fp8") and spec.closed("qwen38_27b", "q2")
     assert spec.upload_limit("qwen38_27b", "fp8") == 35_000_000_000
     assert (spec.king_name("qwen38_27b", "fp8"), spec.king_name("qwen38_27b", "q2")) == (
         "27B-FP8",
@@ -119,7 +117,7 @@ def test_a_copy_of_the_real_chain_toml_loads(tmp_path: Path):
         (lambda r: r["competition"].update(open=["qwen38_27b.fp8"]), "needs a kl_margin"),
         (lambda r: r["teachers"].pop("qwen4_35b"), "without \\[teachers.qwen4_35b\\]"),
         (lambda r: r["quants"]["qwen38_27b"]["q2"].update(kl_margin=1.5), "kl_margin"),
-        (lambda r: r["quants"]["qwen38_27b"]["q2"].update(emission_share=0.6), "exceeds 1"),
+        (lambda r: r["quants"]["qwen4_35b"]["q2"].update(emission_share=0.6), "exceeds 1"),
         (lambda r: r["quants"]["qwen38_27b"]["q2"].update(slots=0), "slots"),
     ],
 )
@@ -139,12 +137,12 @@ def test_allows_file_per_format():
 
 def test_a_pair_may_succeed_a_closed_one_and_a_teacher_may_have_a_schedule(tmp_path: Path):
     def change(raw):
-        raw["quants"]["qwen38_27b"]["q2"].update(succeeds="qwen38_27b.fp8")
+        raw["quants"]["qwen4_35b"]["q2"].update(succeeds="qwen38_27b.fp8")
         raw["teachers"]["qwen38_27b"].update(schedule="schedule.json")
 
     spec = load(tmp_path, change)
-    assert spec.pair("qwen38_27b", "q2").succeeds == ("qwen38_27b", "fp8")
-    assert spec.paid_share("qwen38_27b", "fp8") == spec.pair("qwen38_27b", "q2").slot_share
-    assert spec.paid_share("qwen4_35b", "q2") == spec.pair("qwen4_35b", "q2").slot_share
+    assert spec.pair("qwen4_35b", "q2").succeeds == ("qwen38_27b", "fp8")
+    assert spec.paid_share("qwen38_27b", "fp8") == spec.pair("qwen4_35b", "q2").slot_share
+    assert spec.paid_share("affine_9b", "6gb") == spec.pair("affine_9b", "6gb").slot_share
     assert spec.teacher("qwen38_27b").schedule == "schedule.json"
     assert spec.teacher("qwen35_9b").schedule is None

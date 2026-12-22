@@ -160,8 +160,13 @@ def make_deps(s3: FakeS3, gateway: FakeGateway | None = None) -> controller.Deps
     )
 
 
-def activate(block: int, key: SigningKey = SUBMISSION_KEY, quant: str = "fp8") -> PrivateSignal:
-    payload = activation_signal_payload(bytes(key.verify_key), family="qwen38_27b", quant=quant)
+def activate(
+    block: int,
+    key: SigningKey = SUBMISSION_KEY,
+    quant: str = "fp8",
+    family: str = "qwen38_27b",
+) -> PrivateSignal:
+    payload = activation_signal_payload(bytes(key.verify_key), family=family, quant=quant)
     return PrivateSignal("activate", netuid=97, block=block, uid=5, hotkey=HOTKEY, payload=payload)
 
 
@@ -380,20 +385,21 @@ def test_the_committed_digest_is_what_the_validator_rehashes_at_download(tmp_pat
 
 
 def test_an_activate_for_a_closed_pair_gets_no_credentials(conn, monkeypatch):
-    monkeypatch.setattr(signals, "chain_spec", chain_spec)  # fp8 closed, q2 open
+    monkeypatch.setattr(signals, "chain_spec", chain_spec)  # both 27B pairs closed
     s3 = FakeS3()
     deps = make_deps(s3)
     assert signals.handle(conn, [activate(block=100)]) == 0
+    assert signals.handle(conn, [activate(block=101, quant="q2")]) == 0
     assert conn.execute("SELECT count(*) AS n FROM private_registrations").fetchone()["n"] == 0
     assert not controller.tick(conn, deps)
     assert (MAILBOX, mailbox_object_key(RID, 1)) not in s3.objects
 
 
 def test_a_gguf_registration_accepts_one_gguf_and_refuses_config_json(conn, monkeypatch):
-    monkeypatch.setattr(signals, "chain_spec", chain_spec)  # q2 open
+    monkeypatch.setattr(signals, "chain_spec", chain_spec)  # the 35B's q2 open
     s3 = FakeS3()
     deps = make_deps(s3)
-    assert signals.handle(conn, [activate(block=100, quant="q2")]) == 1
+    assert signals.handle(conn, [activate(block=100, quant="q2", family="qwen4_35b")]) == 1
     controller.tick(conn, deps)
     prefix = registration(conn)["model_prefix"]
     digest = upload(s3, prefix, {"model.gguf": b"GGUF-bytes"})
@@ -402,11 +408,11 @@ def test_a_gguf_registration_accepts_one_gguf_and_refuses_config_json(conn, monk
     controller.tick(conn, deps)
     assert registration(conn)["state"] == "SUBMITTED"
     sub = db.one(conn, "SELECT family, quant FROM submissions")
-    assert (sub["family"], sub["quant"]) == ("qwen38_27b", "q2")
+    assert (sub["family"], sub["quant"]) == ("qwen4_35b", "q2")
 
     conn.execute("UPDATE submissions SET state = 'INVALID', error = 'x'")
     controller.sweep(conn, deps)
-    assert signals.handle(conn, [activate(block=300, quant="q2")]) == 1
+    assert signals.handle(conn, [activate(block=300, quant="q2", family="qwen4_35b")]) == 1
     controller.tick(conn, deps)
     prefix = registration(conn)["model_prefix"]
     digest = upload(s3, prefix, {"model.gguf": b"GGUF-other", "config.json": b"{}"})

@@ -1,8 +1,8 @@
 # Ingot
 
 A Bittensor subnet where miners quantize a fixed teacher model and the validator crowns the
-copy that stays closest to it. Kings are published; the newest king of each of the three open
-competitions earns a third of the emission.
+copy that stays closest to it. Kings are published. Two competitions are open and split Ingot's
+portion of the emission equally: the newest king of each earns half of it.
 
 - `llms.txt` — how the network works and how to mine.
 - `AGENTS.md` — how the code is organised and how we work on it.
