@@ -2,6 +2,9 @@ import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { hubUrl, kl, pct } from "../../lib/format";
 import { releaseProgress, type Release } from "../../lib/releases";
 
+// a release on the axis: its numeral alone (the chart's heading names the model), the whole name when it has none
+const numeral = (name: string) => name.match(/^Ingot-([IVXLCDM]+)-/)?.[1] ?? name.replaceAll("-", " ");
+
 export function ReleaseChart({ releases, selected, progress }: {
   releases: Release[];
   selected: Release;
@@ -45,7 +48,7 @@ export function ReleaseChart({ releases, selected, progress }: {
                   <span className={value == null ? "pending num" : "num"} style={{ top: `${points[i].y ?? 100}%` }}>
                     {reading}
                   </span>
-                  <span className="plot-name">{king.name.replaceAll("-", " ")} ↗</span>
+                  <span className="plot-name">{numeral(king.name)} ↗</span>
                   <span className="plot-track" aria-hidden="true">
                     {value != null && <i style={{ width: `${100 * value / top}%` }} />}
                   </span>
