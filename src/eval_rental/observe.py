@@ -35,6 +35,8 @@ class Observer:
         self.previous: datetime | None = None
         self.started: datetime | None = None
         self.seen: set[int] = set()
+        self.rented_pod: str | None = None
+        self.ready_pod: str | None = None
 
     def run_once(self, conn: db.Conn) -> list[db.Row]:
         # Demand and transitions must describe the same snapshot, even during a claim.
@@ -91,13 +93,15 @@ class Observer:
         # Don't bill an unobserved database outage to either scenario.
         gap = elapsed > 3 * config.POLL_S or elapsed < 0
         decision = dict(sample, _time=now.isoformat(), event="demand", gap=gap)
-        if not settings().rental_live:
+        events = []
+        if settings().rental_live:
+            events.extend(self._milestones(conn))
+        else:
             if gap:
                 self.rental = Rental()
             decision.update(
                 event="dry_run", action=self.rental.decide(now, sample["family"] is not None)
             )
-        events = []
         for row in rows:
             if row["event_id"] in self.seen:
                 continue
@@ -107,3 +111,40 @@ class Observer:
         self.seen = {row["event_id"] for row in rows}
         self.previous = now
         return [decision, *events]
+
+    def _milestones(self, conn: db.Conn) -> list[db.Row]:
+        # A provider-confirmed rent can outlive a failed launch. The worker registers after warmup.
+        row = conn.execute(
+            "SELECT r.pod, r.family, r.price AS hourly_usd, r.created_at, r.provider_created_at,"
+            " w.started_at"
+            " FROM eval_rentals r LEFT JOIN workers w ON w.name = 'eval_service@' || r.pod"
+            " WHERE r.removed_at IS NULL AND r.provider_id IS NOT NULL"
+        ).fetchone()
+        if not row:
+            return []
+        created, ready = row.pop("created_at"), row.pop("started_at")
+        rented = row.pop("provider_created_at")
+        events = []
+        if row["pod"] != self.rented_pod:
+            self.rented_pod = row["pod"]
+            events.append(
+                dict(
+                    row,
+                    event="rental",
+                    action="rented",
+                    _time=(rented or created).isoformat(),
+                    time_source="lium" if rented else "request",
+                )
+            )
+        if ready and row["pod"] != self.ready_pod:
+            self.ready_pod = row["pod"]
+            events.append(
+                dict(
+                    row,
+                    event="rental",
+                    action="ready",
+                    _time=ready.isoformat(),
+                    ready_s=(ready - created).total_seconds(),
+                )
+            )
+        return events

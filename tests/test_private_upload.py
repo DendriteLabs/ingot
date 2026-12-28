@@ -351,6 +351,9 @@ def test_shadow_falls_back_to_ready_and_observes_without_claiming(conn):
     decision, event = shadow.run_once(conn)
     assert decision["work"] == 1 and decision["action"] == "retain"
     assert event["state"] == "SUBMITTED" and event["since_ready_s"] >= 0
+    at = db.one(conn, "SELECT created_at FROM events WHERE id=%s", (event["event_id"],))
+    assert datetime.fromisoformat(event["_time"]) == at["created_at"]
+    assert event["_time"] != decision["_time"]
     assert len(shadow.run_once(conn)) == 1
     sub = db.one(conn, "SELECT state, attempts, lease_until FROM submissions")
     assert sub == {"state": "SUBMITTED", "attempts": 0, "lease_until": None}

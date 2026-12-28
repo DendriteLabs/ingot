@@ -52,9 +52,12 @@ family. A warmup never claims a submission. There is no batch cutoff.
    refuses divergent documents or truncated reads and checks each open genesis. Do not seed
    over an existing bank. Stop on any mismatch. Full fingerprint banks are unsupported.
 4. Configure Lium CLI (0.41.10 command format, direct SSH, `INGOT_LIUM_BIN` if needed),
-   `LIUM_API_KEY` with rent, remove and record access, and the worker-only settings in
-   `.env.example`. The dedicated worker role needs normal validation/dedup/eval rights,
-   plus SELECT on `eval_control` and `eval_rentals` and row-lock privileges for `FOR SHARE`
+   `LIUM_API_KEY` with Rent and visibility limited to its own pods, and the worker-only
+   settings in `.env.example`. CUDA 13.0 and 13.1 hosts must be Server Edition: the pod
+   loads NVIDIA's 13.2 compatibility libraries for the pinned FlashAttention PTX. Native
+   13.2+ hosts use their own driver. Setup runs the attention kernel before starting workers.
+   The dedicated worker role needs normal validation, dedup and eval rights, plus SELECT
+   on `eval_control` and `eval_rentals` and row-lock privileges for `FOR SHARE`
    (e.g. UPDATE on just `singleton` and `idle_since`, respectively). Use R2 credentials
    scoped to private model reads and artifact writes and a read-only HF token. These workers
    can access private models, the bank and the database; use only trusted dedicated nodes.
@@ -63,6 +66,11 @@ family. A warmup never claims a submission. There is no batch cutoff.
    Inspect `eval_rentals` and worker heartbeats. The controller refuses competing workers,
    caps attempts per hour, requests provider termination at 36h and begins draining at 32h.
    See `src/eval_rental/config.py` for limits.
+
+A family whose last three rentals all ended with an error is not rented for again for six
+hours after the last of them (the controller logs `failure_hold` with the error; another
+family's waiting work still gets a box). Once the cause is fixed,
+`UPDATE eval_control SET failures_cleared_at=now()` lifts the hold at once.
 
 For maintenance set `UPDATE eval_control SET maintenance=true` and **keep the controller
 running**. This fences new managed claims including prefetch. Wait for no open rental
@@ -79,14 +87,50 @@ controller startup. They omit miner identities, storage paths, payloads and raw 
 
 ### Axiom dashboard queries
 
-Replace `ingot-shadow` with the dataset name. Billing is attributed to the time Lium's
-removed-pod record is collected, not split across billing days. A missing charge is unknown,
-not zero: reconcile against `eval_rentals` and the ledger. GPU busy samples are the mean
-across eight devices. Teacher startup includes fetching the snapshot and loading the model.
+Replace `ingot-shadow` with the dataset name. `_time` is the event time, not the delivery
+time. Pipeline transitions use `events.created_at`, demand and GPU samples use observation
+time, and readiness uses the evaluator's registration time. Lium's creation and removal
+times timestamp the rental and its end. For own-pod keys that lose access to a removed
+pod's record, closure requires repeated successful listings without the pod plus either
+an exact removal receipt or an elapsed provider deadline. Use the first absence as the
+observed end, not the time spent confirming it. `time_source` identifies the fallback.
+`billing_source` distinguishes ledger charges from estimates. Estimates use the original
+node rate times elapsed hours from provider creation (or request time if unavailable).
+Never add running samples together or treat a missing price as zero.
+GPU busy samples are the mean across eight devices. Teacher startup includes fetching the
+snapshot and loading the model.
+
+`rented` is a provider-confirmed pod, not a dry-run decision. `ready_s` runs from the rent
+request to evaluator registration after warmup, not SSH availability. Count each
+pod once per milestone: a controller restart can replay them with the same timestamps.
+`closed` with `removed` counts releases; `removal_source` distinguishes the evidence and
+`lost` flags unexpected losses.
+
+```apl
+['ingot-shadow'] | where event == "rental"
+| where action in ("rented", "ready") or (action == "closed" and removed == true)
+| summarize at=min(_time) by pod, action
+| summarize pods=count() by action, bin_auto(at)
+```
+
+```apl
+['ingot-shadow'] | where event == "rental" and action == "launch"
+| project _time, pod, family, node, gpu_count, gpu_model, template_id, hourly_usd
+| top 50 by _time desc
+```
 
 ```apl
 ['ingot-shadow'] | where event == "billing"
-| summarize usd=sum(charged_usd), seconds=sum(billed_seconds) by bin_auto(_time)
+| summarize usd=sum(coalesce(column_ifexists("charged_usd",real(null)),estimated_usd))
+    by billing_source, bin_auto(_time)
+```
+
+```apl
+['ingot-shadow'] | where event == "billing"
+| project _time, pod, billing_source, estimated_seconds, estimated_usd,
+    billed_seconds=column_ifexists("billed_seconds",long(null)),
+    charged_usd=column_ifexists("charged_usd",real(null))
+| top 50 by _time desc
 ```
 
 ```apl
@@ -96,7 +140,8 @@ across eight devices. Teacher startup includes fetching the snapshot and loading
 
 ```apl
 ['ingot-shadow'] | where event == "rental" and isnotnull(pod)
-| summarize provision=max(provision_s), teacher=max(teacher_start_s), last_seen=max(_time) by pod
+| summarize provision=max(provision_s), teacher=max(teacher_start_s),
+            request_to_ready=max(ready_s), last_seen=max(_time) by pod
 | top 50 by last_seen desc
 ```
 

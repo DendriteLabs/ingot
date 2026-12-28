@@ -11,6 +11,19 @@ status=$1
     apt-get update -qq && apt-get install -y -qq git curl patch build-essential cmake
     break
   done
+  # The wheel's FA2 kernels ship PTX 9.2, newer than the R580/R590 host JIT.
+  driver=$(nvidia-smi -i 0 --query-gpu=driver_version --format=csv,noheader)
+  case "$driver" in
+    580.*|590.*)
+      pkg=cuda-compat-13-2_595.91.07-1ubuntu1_amd64.deb
+      sha=3f66ee7dfad78a7e8bc5ea30eb1517535b96b082a7f230a3a76651fdcfc9f35c
+      dir=$(mktemp -d)
+      curl -fsSL --retry 3 "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/$pkg" -o "$dir/$pkg"
+      echo "$sha  $dir/$pkg" | sha256sum -c -
+      dpkg-deb -x "$dir/$pkg" "$dir"
+      export LD_LIBRARY_PATH="$dir/usr/local/cuda-13.2/compat${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      ;;
+  esac
   bash scripts/setup_eval_box.sh
   echo compile > "$status"
   bash scripts/build_llama.sh

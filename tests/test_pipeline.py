@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import zlib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from concurrent.futures import Future
 from dataclasses import replace
 from pathlib import Path
@@ -61,8 +61,12 @@ def rules(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
-def worker(conn) -> None:
+def worker(conn) -> Iterator[None]:
     conn.execute("INSERT INTO workers (name, service) VALUES (%s, %s)", (WORKER, "test"))
+    yield
+    # The prefetch connection can otherwise deadlock with the fixture's TRUNCATE.
+    if eval_service._claiming is not None:
+        eval_service._claiming.join()
 
 
 def fetch(uri: str, _cache: Path) -> Path:

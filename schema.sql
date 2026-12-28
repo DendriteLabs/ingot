@@ -214,6 +214,7 @@ CREATE TABLE IF NOT EXISTS eval_control (
     singleton BOOLEAN PRIMARY KEY DEFAULT true CHECK (singleton),
     maintenance BOOLEAN NOT NULL DEFAULT true
 );
+ALTER TABLE eval_control ADD COLUMN IF NOT EXISTS failures_cleared_at TIMESTAMPTZ;
 INSERT INTO eval_control DEFAULT VALUES ON CONFLICT DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS eval_rentals (
@@ -230,6 +231,11 @@ CREATE TABLE IF NOT EXISTS eval_rentals (
     billed_seconds BIGINT,
     charged_usd NUMERIC
 );
+ALTER TABLE eval_rentals ADD COLUMN IF NOT EXISTS provider_created_at TIMESTAMPTZ;
+ALTER TABLE eval_rentals ADD COLUMN IF NOT EXISTS provider_deadline TIMESTAMPTZ;
+ALTER TABLE eval_rentals ADD COLUMN IF NOT EXISTS removal_ack_at TIMESTAMPTZ;
+ALTER TABLE eval_rentals ADD COLUMN IF NOT EXISTS estimated_seconds DOUBLE PRECISION;
+ALTER TABLE eval_rentals ADD COLUMN IF NOT EXISTS estimated_usd NUMERIC;
 CREATE UNIQUE INDEX IF NOT EXISTS one_eval_rental ON eval_rentals ((true)) WHERE removed_at IS NULL;
 
 -- one row per submission state change; keeps every error, submissions.error only the last

@@ -65,7 +65,7 @@ def conn(s: Settings) -> Iterator[db.Conn]:
         " used_hotkeys, neurons, workers, events, commits, registration_prices, eval_rentals"
         " RESTART IDENTITY CASCADE"
     )
-    conn.execute("UPDATE eval_control SET maintenance = true")
+    conn.execute("UPDATE eval_control SET maintenance = true, failures_cleared_at = NULL")
     conn.close()
 
 

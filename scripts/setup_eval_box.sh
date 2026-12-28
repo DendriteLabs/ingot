@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build .venv on the GPU box: vLLM 0.31.0 (CUDA 13 wheels) with PR #56822, ingot with the eval
+# Build .venv on the GPU box: pinned vLLM (CUDA 13 wheels) with PR #56822, ingot with the eval
 # extra, and the links FlashInfer's kernel compiler needs. Use it instead of `uv sync` there: a
 # sync drops vLLM, which is not in the lock file. Idempotent.
 #   bash scripts/setup_eval_box.sh
@@ -51,8 +51,14 @@ rm -rf "$probe"
 $PY -c "
 import torch, vllm
 from vllm.v1.core import kv_cache_planning
+from vllm.vllm_flash_attn.flash_attn_interface import flash_attn_varlen_func
 import eval_service.forcer
 x = torch.randn(4096, 4096, device='cuda', dtype=torch.bfloat16)
 assert (x @ x).abs().sum() > 0 and hasattr(kv_cache_planning, '_split_kv_cache_groups_to_single_layer')
+# A successful matmul does not exercise the PTX JIT used by the teacher.
+q = torch.ones((16, 2, 128), device='cuda', dtype=torch.bfloat16)
+cu = torch.tensor([0, 16], device='cuda', dtype=torch.int32)
+y = flash_attn_varlen_func(q, q, q, 16, cu, 16, cu, causal=True, fa_version=2)
+torch.testing.assert_close(y, q)
 print('vllm', vllm.__version__, 'torch', torch.__version__, torch.cuda.device_count(), 'GPUs')"
 echo "EVAL BOX OK"

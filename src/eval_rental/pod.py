@@ -9,6 +9,7 @@ import shlex
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from uuid import UUID
 
 from common.config import REPO_ROOT, R2Settings, Settings
@@ -37,7 +38,23 @@ class Pod:
     ssh: tuple[str, ...]
     price: float  # $ per hour
     id: UUID
-    scheduled: bool
+    created_at: datetime | None
+    deadline: datetime | None
+
+
+def provider_time(value: str | None) -> datetime | None:
+    """Lium CLI timestamps without an offset are UTC. Bad metadata must not block removal."""
+    if not value:
+        return None
+    try:
+        at = datetime.fromisoformat(value)
+    except (ValueError, TypeError):
+        return None
+    return at.astimezone(UTC) if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+class RecordUnavailable(RuntimeError):
+    """Own-pod keys can lose access to a pod's record after removal."""
 
 
 class Box:
@@ -51,19 +68,32 @@ class Box:
         done = subprocess.run(
             [self._lium, *args], env=self._env, capture_output=True, text=True, timeout=timeout
         )
+        if args[0] == "record" and done.returncode in (3, 6):
+            error = json.loads(done.stderr).get("error", {})
+            if error.get("code") in ("pod_not_found", "missing_scope"):
+                raise RecordUnavailable
         if done.returncode:
             raise RuntimeError(f"lium {args[0]} failed ({done.returncode})")
         return done.stdout
 
-    def find(self, name: str) -> Pod | None:
+    def find(self, name: str, provider_id: UUID | None = None) -> Pod | None:
         rows = json.loads(self._run("ps", "--format", "json"))
-        matches = [row for row in rows if row["name"] == name]
+        if not isinstance(rows, list):
+            raise ValueError("invalid pod listing")
+        matches = [
+            row
+            for row in rows
+            if row["name"] == name or (provider_id and UUID(row["id"]) == provider_id)
+        ]
         if len(matches) > 1:
             raise RuntimeError("ambiguous rental name")
         return _pod(matches[0]) if matches else None
 
-    def record(self, provider_id: UUID) -> dict:
-        record = json.loads(self._run("record", str(provider_id), "--format", "json"))
+    def record(self, provider_id: UUID) -> dict | None:
+        try:
+            record = json.loads(self._run("record", str(provider_id), "--format", "json"))
+        except RecordUnavailable:
+            return None
         if UUID(record["pod_id"]) != provider_id:
             raise ValueError("unexpected billing record")
         return record
@@ -74,6 +104,7 @@ class Box:
             self._run(
                 *("ls", "--gpu", config.GPU, "--count", str(config.GPU_COUNT)),
                 *("--tier", config.TIER, "--max-price", str(config.MAX_PRICE_PER_GPU_HOUR)),
+                *("--min-cuda", str(config.MIN_CUDA)),
                 *("--min-download", str(config.MIN_DOWNLOAD_MBPS), "--format", "json"),
             )
         )
@@ -81,6 +112,11 @@ class Box:
             n
             for n in offers
             if (n.get("disk_gb") or 0) >= config.MIN_DISK_GB
+            and (n.get("max_cuda_version") or 0) >= config.MIN_CUDA
+            and (
+                n["max_cuda_version"] >= config.WHEEL_CUDA
+                or n.get("machine_name") == config.SERVER_GPU
+            )
             and 0 < (n.get("price_per_hour") or 0) <= config.MAX_HOURLY_USD
         ]
         return min(nodes, key=lambda n: n["price_per_hour"])["huid"] if nodes else None
@@ -95,10 +131,14 @@ class Box:
             timeout=config.RENT_S,
         )
         result = json.loads(out)
-        return _pod(result["pod"], scheduled=bool(result.get("termination_time")))
+        return _pod(result["pod"], termination_time=result.get("termination_time"))
 
     def remove(self, pod: Pod) -> None:
-        self._run("rm", str(pod.id), "--name-only", "--yes", "--format", "json")
+        result = json.loads(
+            self._run("rm", str(pod.id), "--name-only", "--yes", "--format", "json")
+        )
+        if result.get("failed") or [UUID(p["id"]) for p in result["removed"]] != [pod.id]:
+            raise RuntimeError("provider did not acknowledge removal of the expected pod")
 
     def sh(
         self, pod: Pod, command: str, *, stdin: bytes | None = None, timeout: float = 600
@@ -157,10 +197,15 @@ class Box:
             stdin=env.encode(),
         )
 
-    def gpu_count(self, pod: Pod) -> int:
+    def gpu_models(self, pod: Pod) -> list[str]:
         # A recovered rent may have lost the CLI's strict GPU check.
-        output = self.sh(pod, "nvidia-smi --query-gpu=uuid --format=csv,noheader", timeout=30)
-        return len({line for line in output.splitlines() if line.startswith("GPU-")})
+        output = self.sh(pod, "nvidia-smi --query-gpu=uuid,name --format=csv,noheader", timeout=30)
+        devices = {}
+        for line in output.splitlines():
+            uuid, _, model = line.partition(",")
+            if uuid.startswith("GPU-") and model.strip():
+                devices[uuid] = model.strip()
+        return list(devices.values())
 
 
 def _ssh(command: str) -> tuple[str, ...]:
@@ -186,7 +231,7 @@ def _ssh(command: str) -> tuple[str, ...]:
     return tuple(ssh)
 
 
-def _pod(row: dict, *, scheduled: bool = False) -> Pod:
+def _pod(row: dict, *, termination_time: str | None = None) -> Pod:
     # An unusable SSH command must never prevent removal by provider UUID.
     try:
         ssh = _ssh(row.get("ssh_command") or "")
@@ -198,5 +243,6 @@ def _pod(row: dict, *, scheduled: bool = False) -> Pod:
         ssh,
         row.get("price_per_hour") or 0.0,
         UUID(row["id"]),
-        scheduled or bool(row.get("removal_scheduled_at")),
+        provider_time(row.get("created_at")),
+        provider_time(termination_time or row.get("removal_scheduled_at")),
     )
