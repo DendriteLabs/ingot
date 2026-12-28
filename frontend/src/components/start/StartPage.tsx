@@ -39,16 +39,19 @@ function ModelOverview({ round }: { round: Quant }) {
     ? { ...spec, teacherRun: head ? spec.teacherPrefix + head.name : "" }
     : spec;
   const rows = useBenchRows(runs, king?.name ?? null, matched, king?.crowned_at ?? null);
-  const picker = selected && <ReleasePicker releases={releases} selected={selected} onPick={setPicked} />;
+  const latest = releases[0];
   return (
     <>
-      <Hero round={round} king={king} picker={picker} />
+      <Hero round={round} king={latest?.king ?? null} />
       {(state.error && state.data || bench.error && bench.data) && <p role="status">{h.stale}</p>}
       {king && selected && (
         <Fragment key={king.id}>
-          <BenchSection rows={rows} king={king} original={original} head={head?.name} waitingForHead={!!spec?.teacherPrefix && !head} />
-          <DistanceSection round={round} releases={releases} selected={selected} />
-          <RunIt round={round} king={king} />
+          <BenchSection
+            rows={rows} king={king} original={original} head={head?.name} waitingForHead={!!spec?.teacherPrefix && !head}
+            picker={<ReleasePicker releases={releases} selected={selected} onPick={setPicked} />}
+          />
+          <DistanceSection round={round} releases={releases} selected={latest} />
+          <RunIt round={round} king={latest.king} />
         </Fragment>
       )}
     </>

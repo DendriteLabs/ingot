@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import model from "../../content/model.json";
 import start from "../../content/start.json";
 import { useFeed } from "../../hooks/useFeed";
@@ -11,7 +11,7 @@ import { KingIngot } from "./KingIngot";
 
 const h = start.hero;
 
-export function Hero({ round, king, picker }: { round: Quant; king: King | null; picker: ReactNode }) {
+export function Hero({ round, king }: { round: Quant; king: King | null }) {
   const { state } = useFeed();
   const r = model.rounds[round];
   const name = roundModel(round);
@@ -24,10 +24,6 @@ export function Hero({ round, king, picker }: { round: Quant; king: King | null;
   return (
     <header className="model-hero">
       <div className="model-intro">
-        <div className="release-line">
-          <span className="label">{h.eyebrow}</span>
-          {picker}
-        </div>
         <h1>
           {name}
           {smaller && (
@@ -61,7 +57,6 @@ export function Hero({ round, king, picker }: { round: Quant; king: King | null;
             inert
           />
         ) : null}
-        {"diskGb" in r && <p className="model-cast-note">{fill(h.disk, { gb: r.diskGb })}</p>}
       </div>
     </header>
   );

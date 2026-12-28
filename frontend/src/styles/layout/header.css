@@ -90,7 +90,7 @@
   font-weight: 600;
   border-bottom-color: var(--accent);
 }
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .elsewhere {
     display: none;
   }
@@ -125,6 +125,14 @@
   }
   .header-end .round-menu {
     display: none;
+  }
+}
+@media (max-width: 368px) {
+  /* Keep the ingot mark visible beside all three page links. */
+  .logo {
+    width: 25px;
+    object-fit: cover;
+    object-position: left;
   }
 }
 @media (pointer: coarse) {

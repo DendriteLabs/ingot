@@ -44,7 +44,11 @@ export function BenchFigure({
       <tbody>
         {rows.map((row) => (
           <tr key={row.name}>
-            <th scope="row">{row.kind}<small>{row.name}</small></th>
+            <th scope="row">
+              {row.kind}
+              {row.spread != null && <span className="spread num" title={start.bench.spread}>± {row.spread.toFixed(1)}</span>}
+              <small>{row.name}</small>
+            </th>
             <Score row={row} which="teacher" />
             <Score row={row} which="king" />
           </tr>

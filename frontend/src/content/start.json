@@ -1,9 +1,7 @@
 {
   "hero": {
-    "disk": "Sizes are the model's weights. The {gb} GB n-gram table stays on disk on both sides, outside the memory cap.",
-    "eyebrow": "GGUF release",
     "smaller": "{times}× smaller",
-    "intro": "Big open models, on your own device.",
+    "intro": "Open models, cast small.",
     "primary": "View on Hugging Face",
     "download": "Download GGUF",
     "none": "No release is available under this memory limit yet.",
@@ -62,9 +60,18 @@
   },
   "bench": {
     "title": "Benchmark scores",
-    "caption": "Each test ran once. Higher scores for Ingot reflect normal variation between runs.",
     "headPending": "Waiting for the Affine version used for this release. Original scores will appear once it’s confirmed.",
-    "none": "This model has no published benchmarks yet."
+    "none": "This model has no published benchmarks yet.",
+    "infoLabel": "How the benchmarks were run",
+    "info": [
+      "One run per benchmark",
+      "± is how much a score moves between runs of the same model, in points",
+      "Temperature 1.0, top-p 0.95, top-k 20, min-p 0.05",
+      "Up to 32,768 output tokens per reply",
+      "Up to 150 agent steps per task",
+      "Same settings for the original and Ingot"
+    ],
+    "spread": "How much a score moves between two runs of the same model, in points (one standard deviation)"
   },
   "tokens": {
     "caption": "The validator scores a model by the KL divergence of its next-token guesses from the original's, at every token of the original's answers. These are agent steps the validator never scores on: cut from Terminal-Bench 2.1 and SWE-bench Multilingual runs, and from sessions of Bitts, our personal agent, kept out of the dataset. The original answers each one and every model reads the same answers. Each new king is scored on them after its crowning.",

@@ -1,6 +1,7 @@
 {
   "titles": {
     "dashboard": "Ingot · Miner dashboard",
+    "models": "Ingot · Models",
     "archive": "Ingot · Archive"
   },
   "nav": [
@@ -8,6 +9,11 @@
       "page": "start",
       "href": "/",
       "label": "Overview"
+    },
+    {
+      "page": "models",
+      "href": "/models",
+      "label": "Models"
     },
     {
       "page": "dashboard",

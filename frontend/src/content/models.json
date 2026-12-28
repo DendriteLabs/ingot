@@ -1,0 +1,43 @@
+{
+  "title": "Model highlights",
+  "kl": {
+    "held": "Held-out KL",
+    "duel": "Duel KL",
+    "explanation": "Lower KL means closer next-token predictions. Held-out tests and duels use different samples."
+  },
+  "bench": {
+    "label": "Benchmarks",
+    "count": "{n} tests",
+    "some": "{n} of {total} tests",
+    "error": "± {points}",
+    "same": "Score change within run-to-run variation.",
+    "details": "Benchmark results",
+    "original": "Original",
+    "king": "Ingot",
+    "explanation": "Change is measured in percentage points against the original. The ± value estimates run-to-run variation."
+  },
+  "finding": "{reduction} lower KL than the {gb} GB {other}.",
+  "models": [
+    {
+      "name": "Qwen3.8 27B",
+      "round": "q2",
+      "king": "dendriteholdings/Ingot-L-27B-Q2",
+      "gb": 5.95,
+      "start": "dendriteholdings/Ingot-genesis-27B-Q2"
+    },
+    {
+      "name": "Qwen3.5 9B",
+      "round": "q2_9b",
+      "king": "dendriteholdings/Ingot-XXIII-9B-Q2",
+      "gb": 2.42,
+      "start": "dendriteholdings/Ingot-genesis-9B-Q2"
+    },
+    {
+      "name": "Affine 9B",
+      "round": "affine_6gb",
+      "king": "dendriteholdings/Ingot-XVII-Affine-9B",
+      "gb": 4.06,
+      "first": ["Affine's model", "First quantization"]
+    }
+  ]
+}

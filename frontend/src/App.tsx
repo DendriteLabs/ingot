@@ -9,6 +9,7 @@ import { Footer } from "./components/shell/Footer";
 import { Header } from "./components/shell/Header";
 import { RoundHead } from "./components/shell/RoundHead";
 import { ArchivePage } from "./components/archive/ArchivePage";
+import { ModelsPage } from "./components/models/ModelsPage";
 import { StartPage } from "./components/start/StartPage";
 import page from "./content/page.json";
 import { useFeed } from "./hooks/useFeed";
@@ -17,9 +18,9 @@ import { useRound } from "./hooks/useRound";
 import { useRoute } from "./hooks/useRoute";
 import { rotationOf } from "./lib/teacher";
 
-// four pages: the start page, the dashboard, one eval at /eval/<id>, and a closed round at /archive/<round>;
+// five pages: the start page, the finished models, the dashboard, one eval at /eval/<id>, and a closed round at /archive/<round>;
 // the start page takes its title from its hero (the live round), an eval from the eval
-const TITLES: Record<string, string> = { dashboard: page.titles.dashboard, archive: page.titles.archive };
+const TITLES: Record<string, string> = { dashboard: page.titles.dashboard, models: page.titles.models, archive: page.titles.archive };
 
 function Dashboard() {
   const { state } = useFeed();
@@ -54,6 +55,8 @@ export function App() {
         <EvalPage key={path} id={route.id} />
       ) : route.page === "dashboard" ? (
         <Dashboard />
+      ) : route.page === "models" ? (
+        <ModelsPage />
       ) : route.page === "archive" ? (
         <ArchivePage key={path} round={route.round} />
       ) : (

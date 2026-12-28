@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { runningOf, scoreOf, suiteFor, type BenchSpec } from "../lib/bench";
+import { errorOf, runningOf, runOf, scoreOf, suiteFor, type BenchSpec } from "../lib/bench";
+import { useFeed } from "./useFeed";
 import type { BenchRun } from "../types/feed";
 
 // the models a benchmark compares: the original and a king. Genesis is left out: a competition's genesis can be
@@ -11,6 +12,8 @@ export interface BenchRow {
   kind: string;
   teacher: number | null;
   king: number | null;
+  // the larger error of the two scores, in points: a difference inside it is no difference
+  spread: number | null;
   // a model with no score yet whose run is still going, and how far it has got
   running: Partial<Record<Which, string>>;
 }
@@ -23,6 +26,7 @@ export function useBenchRows(
   // when the picked release was crowned: it decides which tests it gets
   crownedAt: string | null = null,
 ) {
+  const noise = useFeed().noise.data;
   return useMemo<BenchRow[]>(() => {
     if (!spec || !picked) return [];
     return suiteFor(runs, picked, spec, crownedAt).map(({ name, kind }) => {
@@ -35,7 +39,8 @@ export function useBenchRows(
       };
       pending("teacher", spec.teacherRun, teacher);
       pending("king", picked, king);
-      return { name, kind, teacher, king, running };
+      const errors = [spec.teacherRun, picked].flatMap((m) => errorOf(noise ?? {}, name, runOf(runs, m, name)) ?? []);
+      return { name, kind, teacher, king, running, spread: errors.length ? Math.max(...errors) : null };
     });
-  }, [runs, picked, spec, crownedAt]);
+  }, [runs, picked, spec, crownedAt, noise]);
 }

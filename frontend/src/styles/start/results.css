@@ -3,11 +3,49 @@
   border-top: 1px solid var(--line);
 }
 .comparison-head {
+  position: relative;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 10px 16px;
+  margin-bottom: 20px;
+}
+.comparison-head h2 {
+  margin-right: auto;
+}
+/* how the runs were made: a small "i" that opens the settings under the heading's right end */
+.bench-info summary {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--fg-2);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font: italic 600 14px/1 Georgia, serif;
+  list-style: none;
+  cursor: pointer;
+}
+.bench-info summary::-webkit-details-marker {
+  display: none;
+}
+.bench-info summary:hover, .bench-info[open] summary {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+.bench-info ul {
+  z-index: 5;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(360px, 100%);
+  margin: 0;
+  padding: 12px 16px 12px 30px;
+  color: var(--fg-2);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: var(--t-label);
+  line-height: 1.7;
 }
 .comparison h2 {
   font-size: var(--t-value);
@@ -45,6 +83,11 @@
   font-weight: 400;
   font-size: var(--t-small);
   color: var(--muted);
+}
+.scores .spread {
+  margin-left: 10px;
+  color: var(--muted);
+  font: 500 var(--t-label)/1 var(--mono);
 }
 .scores tbody th small {
   display: block;

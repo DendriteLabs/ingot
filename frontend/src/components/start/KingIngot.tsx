@@ -242,45 +242,40 @@ export function KingIngot({
   };
 
   // the line names what is pointed at, or the king being cast; a bar at rest says nothing
-  const shown = hover ?? (scan > 0 && scan < n ? Math.floor(scan - 1e-9) : null);
+  // an inert bar says nothing while it fills in: only what is pointed at
+  const shown = hover ?? (!inert && scan > 0 && scan < n ? Math.floor(scan - 1e-9) : null);
   return (
     <div className={settled ? "king-ingot settled" : "king-ingot"} data-span={span}>
       <div
-        className={`ingot${!inert && hover != null ? " pointing" : ""}`}
+        className={`ingot${hover != null ? " pointing" : ""}`}
         ref={box}
-        role={inert ? "img" : "group"}
+        role="group"
         aria-label={fill(closedAt ? start.ingot.ariaClosed : start.ingot.aria, { n })}
-        {...(inert
-          ? {}
-          : {
-              tabIndex: 0,
-              onPointerMove: onMove,
-              onPointerDown: onDown,
-              onPointerLeave: (e: PointerEvent<HTMLDivElement>) => e.pointerType !== "touch" && point(null),
-              onClick: () => {
-                if (tapped.current) tapped.current = false;
-                else open(hover);
-              },
-              onKeyDown: onKey,
-              onBlur: () => point(null),
-            })}
+        tabIndex={0}
+        onPointerMove={onMove}
+        onPointerDown={onDown}
+        onPointerLeave={(e: PointerEvent<HTMLDivElement>) => e.pointerType !== "touch" && point(null)}
+        onClick={() => {
+          if (tapped.current) tapped.current = false;
+          else open(hover);
+        }}
+        onKeyDown={onKey}
+        onBlur={() => point(null)}
       >
         <canvas ref={canvas} aria-hidden="true" />
       </div>
       <div className="ingot-under">
-        {inert ? null : (
-          <span className="ingot-line" aria-live="polite">
-            <IngotLine
-              slice={shown != null && shown < n ? slices[shown] : null}
-              place={shown === n ? "next" : shown === n + 1 ? "original" : "king"}
-              writing={hover == null && scan < n}
-              margin={margin}
-              closedAt={closedAt}
-              genesis={genesisTag(quant)}
-              scale={scale}
-            />
-          </span>
-        )}
+        <span className="ingot-line" aria-live="polite">
+          <IngotLine
+            slice={shown != null && shown < n ? slices[shown] : null}
+            place={shown === n ? "next" : shown === n + 1 ? "original" : "king"}
+            writing={hover == null && scan < n}
+            margin={margin}
+            closedAt={closedAt}
+            genesis={genesisTag(quant)}
+            scale={scale}
+          />
+        </span>
         <span className="ingot-key">
           {(era ? LEGEND_ERA : LEGEND).map((k) => (
             <span key={k}>

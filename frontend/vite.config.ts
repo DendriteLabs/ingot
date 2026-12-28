@@ -6,10 +6,11 @@ import react from "@vitejs/plugin-react";
 
 // in dev, a feed file under .preview/ (not in git, not built) answers before the live site does: a feed not
 // published yet, such as .preview/api/heldout.json, can be looked at on the page first
+// (INGOT_PREVIEW_DIR names another folder, to look at two states side by side on two ports)
 const preview = (): Plugin => ({
   name: "ingot-preview-feeds",
   configureServer(server) {
-    const root = path.resolve(".preview");
+    const root = path.resolve(process.env.INGOT_PREVIEW_DIR || ".preview");
     server.middlewares.use((req, res, next) => {
       const file = path.join(root, decodeURIComponent((req.url ?? "").split("?")[0]));
       if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next();

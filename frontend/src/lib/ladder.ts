@@ -71,3 +71,7 @@ export function placeLabels(marks: LadderMark[], minGap: number): LabelSlot[] {
     return slot;
   });
 }
+
+// the largest quantization that a file is both smaller than and closer to the original than
+export const beaten = (ladder: KlLadder | undefined, gb: number, kl: number) =>
+  ladder?.models.filter((m) => m.gb > gb && m.kl > kl).sort((a, b) => b.gb - a.gb)[0] ?? null;

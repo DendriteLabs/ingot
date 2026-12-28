@@ -22,7 +22,7 @@ export function Header({ page: at, round }: { page: string; round: string | null
           ))}
         </nav>
         <div className="header-end">
-          {at !== "start" && (
+          {at !== "start" && at !== "models" && (
             <RoundMenu viewing={at === "archive" ? (round ?? "closed") : "live"} here={page.links.dashboard} />
           )}
           <nav className="elsewhere" aria-label="Elsewhere">

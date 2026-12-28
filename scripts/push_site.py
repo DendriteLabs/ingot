@@ -11,9 +11,10 @@ when it moves on (frontend/public/version.js).
 
 The app is one page for every address. / already serves index.html; /eval/<id> and /archive/<round>
 need a Cloudflare URL rewrite to /index.html on the zone, e.g. for
-    http.request.uri.path eq "/dashboard" or starts_with(http.request.uri.path, "/archive")
+    http.request.uri.path in {"/dashboard" "/models"}
+    or starts_with(http.request.uri.path, "/archive")
     or starts_with(http.request.uri.path, "/eval/")
-Until it is in place, index.html also goes up as the objects `dashboard` and `archive`.
+Until it is in place, index.html also goes up as the objects in APP_KEYS.
 """
 
 from __future__ import annotations
@@ -37,8 +38,8 @@ TYPES = {".js": "text/javascript", ".svg": "image/svg+xml", ".txt": "text/plain"
 # a script or stylesheet index.html loads by a fixed name; the bundles in /assets/ carry a hash
 HTML_REF = re.compile(r'((?:src|href)=")(/(?!assets/)[^"#:?]+\.(?:js|css))(")')
 VERSION_META = '<meta name="site-version" content="" />'
-# index.html under these keys answers /dashboard and /archive without the zone's rewrite
-APP_KEYS = ("dashboard", "archive")
+# index.html under these keys answers /dashboard, /models and /archive without the zone's rewrite
+APP_KEYS = ("dashboard", "models", "archive")
 # the old site's dashboard.html and eval.html?id=<id> send a visitor on to the new addresses
 LEGACY_PAGE = (
     '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Ingot</title>'

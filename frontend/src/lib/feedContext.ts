@@ -11,6 +11,8 @@ export interface Feed {
   // the distance lines by round key, for the rounds that have one
   ladders: Polled<Record<string, KlLadder>>;
   heldout: Polled<HeldoutFeed>;
+  // run-to-run noise per benchmark, in points
+  noise: Polled<Record<string, number>>;
 }
 
 export const FeedContext = createContext<Feed | null>(null);
