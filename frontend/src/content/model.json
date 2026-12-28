@@ -326,12 +326,12 @@
         {
           "name": "τ³-bench Airline",
           "kind": "Tool use",
-          "since": "2026-12-16T07:30:00Z"
+          "when": "milestone"
         },
         {
           "name": "τ³-bench Banking",
           "kind": "Tool use",
-          "since": "2026-12-16T07:30:00Z"
+          "when": "milestone"
         },
         {
           "name": "BFCL v4 Multi-turn",
