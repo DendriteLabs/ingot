@@ -19,6 +19,7 @@ const FAR = -50;
 const MINUS = "−";
 
 const stageOf = (state: string) => STAGES[state] ?? [state.toLowerCase(), "queued"];
+const ORDER = ["coronation", "eval", "dedup", "validation"];
 const newest =
   <T,>(at: (r: T) => string | null) =>
   (a: T, b: T) =>
@@ -76,13 +77,18 @@ function Progress({ row }: { row: QueueRow }) {
 // every submission the validator is working on or has waiting, across the competitions: one queue serves them all
 export function QueueTable({ rows, now, netuid }: { rows: QueueRow[]; now: number; netuid: number }) {
   const working = rows.filter((r) => stageOf(r.state)[1] === "working");
-  const shown = [...working, ...rows.filter((r) => !working.includes(r))];
+  // the furthest stage first, and inside a stage the one being worked on above those waiting for it
+  const rank = (r: QueueRow) => {
+    const [stage, status] = stageOf(r.state);
+    return 2 * ORDER.indexOf(stage) + (status === "working" ? 0 : 1);
+  };
+  const shown = [...rows].sort((a, b) => rank(a) - rank(b));
   const note = rows.length
     ? fill(D.queue.count, { working: working.length, queued: rows.length - working.length })
     : D.queue.idle;
   return (
     <Box id="queue" label={D.queue.label} note={note} scroll>
-      <caption className="sr-only">The queue, the submissions being worked on first</caption>
+      <caption className="sr-only">The queue, the furthest stage first</caption>
       <thead>
         <tr>
           <th>Stage</th>
