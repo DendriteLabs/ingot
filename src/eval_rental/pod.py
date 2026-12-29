@@ -112,6 +112,7 @@ class Box:
             n
             for n in offers
             if (n.get("disk_gb") or 0) >= config.MIN_DISK_GB
+            and n.get("country") not in config.NO_TEACHER_COUNTRIES
             and (n.get("max_cuda_version") or 0) >= config.MIN_CUDA
             and (
                 n["max_cuda_version"] >= config.WHEEL_CUDA
