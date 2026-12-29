@@ -16,7 +16,7 @@ TIER = "secure"
 MAX_PRICE_PER_GPU_HOUR = 2.0
 MAX_HOURLY_USD = MAX_PRICE_PER_GPU_HOUR * GPU_COUNT
 SERVICES = ["model_validation", "model_dedup", "eval_service"]
-MIN_DOWNLOAD_MBPS = 1500
+MIN_DOWNLOAD_MBPS = 900
 MIN_DISK_GB = 600
 # how long `lium up` may take to hand over a pod that answers ssh
 RENT_S = 5400
