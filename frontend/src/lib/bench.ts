@@ -69,14 +69,14 @@ export const isRunning = (runs: BenchRun[], model: string) =>
 export function teacherRunFor(
   spec: BenchSpec,
   runs: BenchRun[],
-  heads: { name: string; from: number }[] | null,
+  heads: { run: string; from: number }[] | null,
   crownedAt: string | null | undefined,
 ): string {
   const prefix = spec.teacherPrefix;
   if (!prefix) return spec.teacherRun;
   const at = Date.parse(crownedAt ?? "");
   const head = heads && Number.isFinite(at) ? heads.filter((h) => h.from <= at).at(-1) : undefined;
-  if (head) return `${prefix}${head.name}`;
+  if (head) return `${prefix}${head.run}`;
   const newest = runs
     .filter((r) => r.model.startsWith(prefix))
     .sort((a, b) => (b.evaluated_at ?? "").localeCompare(a.evaluated_at ?? ""))[0];

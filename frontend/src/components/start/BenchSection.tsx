@@ -2,9 +2,8 @@ import type { ReactNode } from "react";
 import start from "../../content/start.json";
 import { useFeed } from "../../hooks/useFeed";
 import type { BenchRow } from "../../hooks/useBenchRows";
-import type { King } from "../../types/feed";
 import { Loading } from "../ui/Loading";
-import { BenchFigure } from "./BenchFigure";
+import { BenchFigure, type Compared } from "./BenchFigure";
 
 const b = start.bench;
 
@@ -12,11 +11,11 @@ export function BenchSection({
   rows, king, original, head, waitingForHead, picker,
 }: {
   rows: BenchRow[];
-  king: King;
+  king: Compared;
   original: string;
   head?: string;
-  waitingForHead: boolean;
-  picker: ReactNode;
+  waitingForHead?: boolean;
+  picker?: ReactNode;
 }) {
   const { bench } = useFeed();
   return (

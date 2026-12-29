@@ -2,6 +2,9 @@
   padding-top: 30px;
   border-top: 1px solid var(--line);
 }
+.comparison + .comparison {
+  margin-top: 40px;
+}
 .comparison-head {
   position: relative;
   display: flex;
@@ -106,6 +109,8 @@
 .scores thead small {
   margin-left: 8px;
   font: inherit;
+  /* a commit is written in lower case */
+  text-transform: none;
 }
 .scores thead a:hover {
   text-decoration: underline;
@@ -113,6 +118,10 @@
 }
 .scores .king {
   --bar-color: var(--accent);
+}
+/* the genesis's grey, as in the ingot's key: the starting file is not an Ingot king */
+.scores .genesis {
+  --bar-color: #6b675f;
 }
 .scores .teacher {
   --bar-color: var(--original);

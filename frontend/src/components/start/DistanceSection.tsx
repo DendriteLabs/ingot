@@ -3,10 +3,12 @@ import model from "../../content/model.json";
 import page from "../../content/page.json";
 import { useFeed } from "../../hooks/useFeed";
 import { kl } from "../../lib/format";
+import { workOf } from "../../lib/heldout";
 import { numeral } from "../../lib/kings";
 import type { Release } from "../../lib/releases";
 import type { Quant } from "../../types/feed";
 import { DistanceLine } from "../charts/DistanceLine";
+import { QuantChart } from "../charts/QuantChart";
 import { ReleaseChart } from "../charts/ReleaseChart";
 import { Seg, type SegOption } from "../ui/Seg";
 
@@ -17,7 +19,7 @@ export function DistanceSection({ round, releases, selected }: {
   releases: Release[];
   selected: Release;
 }) {
-  const { ladders } = useFeed();
+  const { ladders, heldout } = useFeed();
   const [picked, setPicked] = useState<View | null>(null);
   const r = model.rounds[round];
   if (!("originalGb" in r)) return null;
@@ -30,6 +32,8 @@ export function DistanceSection({ round, releases, selected }: {
   // the progress across releases opens first, where there is more than one release to show
   const opening = options.find((o) => o.value === "progress") ?? options[0];
   const view = options.find((o) => o.value === picked)?.value ?? opening?.value;
+  const quants = view === "formats" ? ladder?.quants : undefined;
+  const work = quants && heldout.data ? workOf(heldout.data, king) : null;
   const first = numeral(releases[releases.length - 1].king.name);
   return (
     <section className="comparison distance" id="distance" aria-labelledby="distance-title">
@@ -39,13 +43,13 @@ export function DistanceSection({ round, releases, selected }: {
       </div>
       {view === "progress" ? (
         <p>Lower KL means closer predictions. The chart shows the cumulative drop in KL since Ingot {first}, calculated from each winning margin.</p>
-      ) : view === "formats" ? (
+      ) : quants ? null : view === "formats" ? (
         <p>Lower KL means closer predictions. These formats were tested on the same SWE-bench and Terminal-Bench examples.</p>
       ) : (
         <p>Lower KL means predictions closer to the original’s.{view && " All scores use the same held-out examples."}</p>
       )}
       <div className="distance-panel">
-        <div className="distance-reading">
+        {!quants && <div className="distance-reading">
           <span>{king.name.replaceAll("-", " ")}</span>
           {view === "progress" || !view ? (
             <a className="num" href={king.eval_id != null ? `${page.links.evalPage}${king.eval_id}` : undefined}>
@@ -54,8 +58,10 @@ export function DistanceSection({ round, releases, selected }: {
           ) : (
             <span className="num">{heldKL == null ? "Held-out KL pending" : `Held-out KL ${kl(heldKL)}`}</span>
           )}
-        </div>
-        {view === "formats" && ladder ? (
+        </div>}
+        {quants ? (
+          <QuantChart quants={quants} limit={r.gb} king={work && { name: king.name, repo: king.hf_repo, ...work }} />
+        ) : view === "formats" && ladder ? (
           <DistanceLine
             ladder={{
               ...ladder,
@@ -67,6 +73,23 @@ export function DistanceSection({ round, releases, selected }: {
         ) : view ? (
           <ReleaseChart releases={releases} selected={selected} progress={view === "progress"} />
         ) : null}
+      </div>
+    </section>
+  );
+}
+
+// before a competition has a king: the public files, and the one of them the first king has to beat
+export function StartingChart({ round }: { round: Quant }) {
+  const quants = useFeed().ladders.data?.[round]?.quants;
+  const r = model.rounds[round];
+  if (!quants) return null;
+  return (
+    <section className="comparison distance" id="distance" aria-labelledby="distance-title">
+      <div className="comparison-head">
+        <h2 id="distance-title">Distance to the original</h2>
+      </div>
+      <div className="distance-panel">
+        <QuantChart quants={quants} limit={(r as { gb: number }).gb} king={null} />
       </div>
     </section>
   );

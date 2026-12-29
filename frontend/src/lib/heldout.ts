@@ -2,6 +2,7 @@
 
 import type { FeedState, King, Quant } from "../types/feed";
 import { numeral, roundOf } from "./kings";
+import type { Work } from "./ladder";
 import type { DemoSummary, KlDemo } from "./tokens";
 
 export interface HeldoutResult {
@@ -28,6 +29,18 @@ export const resultOf = (held: HeldoutFeed, k: King) => {
   const r = held.models[k.hf_repo];
   return r && (k.submission_id == null || Date.parse(r.measured_at) >= Date.parse(k.crowned_at)) ? r : null;
 };
+
+// a king's KL by kind of work, as the public files' are split: coding is the SWE-bench steps, agentic the terminal and
+// personal-agent steps together, each benchmark weighed by its steps; null until both kinds are measured
+export function workOf(held: HeldoutFeed, k: King): Record<Work, number> | null {
+  const r = resultOf(held, k);
+  if (!r) return null;
+  const { "swe-ml": coding, tb21, assist } = r.benchmarks;
+  if (coding == null || tb21 == null || assist == null) return null;
+  const steps = (id: string) => r.steps?.[id] ?? held.benchmarks[id].steps;
+  const [t, a] = [steps("tb21"), steps("assist")];
+  return { coding, agentic: (tb21 * t + assist * a) / (t + a) };
+}
 
 const kingsOf = (feed: FeedState, round: Quant) => feed.kings.filter((k) => roundOf(k) === round);
 

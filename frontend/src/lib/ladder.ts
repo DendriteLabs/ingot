@@ -4,6 +4,19 @@ export interface KlLadder {
   measured_on: string;
   models: { label: string; repo: string | null; gb: number; kl: number }[];
   kings: Record<string, number>;
+  // the public files by size and KL on two kinds of work, for the size chart; a ladder without it has the line only
+  quants?: { steps: Record<Work, number>; files: QuantFile[] };
+}
+
+export type Work = "agentic" | "coding";
+export interface QuantFile extends Record<Work, number> {
+  label: string;
+  // who published it
+  source: string;
+  repo: string;
+  gb: number;
+  // the file the competition started from
+  genesis?: boolean;
 }
 
 export interface LadderMark {

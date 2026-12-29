@@ -1,0 +1,264 @@
+/* The public files of a model by size and KL. A publisher's colour goes with its shape (QuantChart's SHAPES): three
+   hues that colour-blind readers can tell apart on either ground, the rest in the page's inks; brass is Ingot's. */
+.quant-chart {
+  --unsloth: #00957a;
+  --bartowski: #2563c9;
+  --ista: #d4500f;
+  /* brass that reads as text on this ground */
+  --brass-ink: #855800;
+}
+:root[data-theme="dark"] .quant-chart {
+  --unsloth: #00a888;
+  --bartowski: #338ced;
+  --ista: #e76624;
+  --brass-ink: var(--brass);
+}
+.quant-chart [data-source] {
+  --own: var(--muted);
+}
+.quant-chart [data-source="Unsloth"] {
+  --own: var(--unsloth);
+}
+.quant-chart [data-source="bartowski"] {
+  --own: var(--bartowski);
+}
+.quant-chart [data-source="ISTA-DASLab"] {
+  --own: var(--ista);
+}
+.quant-chart [data-source="Meta"] {
+  --own: var(--fg);
+}
+.quant-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s-3) var(--s-5);
+}
+.quant-head p {
+  font-size: var(--t-body);
+  color: var(--fg-2);
+}
+.quant-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-5);
+  margin: var(--s-4) 0 var(--s-3);
+  font-size: var(--t-small);
+  color: var(--fg-2);
+}
+.quant-chart figcaption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.quant-plot {
+  position: relative;
+  touch-action: pan-y;
+}
+.quant-plot.pointing {
+  cursor: pointer;
+}
+.quant-plot svg {
+  position: absolute;
+  inset: 0;
+}
+.quant-plot text {
+  font-size: var(--t-label);
+  fill: var(--fg-2);
+}
+.quant-plot .tick {
+  font-family: var(--mono);
+  font-size: 12px;
+  fill: var(--muted);
+}
+.quant-plot .strong {
+  font-weight: 600;
+  fill: var(--fg);
+}
+.quant-plot .grid {
+  stroke: var(--line);
+}
+.quant-plot .floor {
+  stroke: var(--fg-2);
+}
+.quant-plot .limit {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+/* a file's name, on a chip of the panel's colour that keeps the lines behind it clear of the letters */
+.quant-name {
+  position: absolute;
+  padding: 0 3px;
+  margin-left: -3px;
+  font-size: var(--t-label);
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--fg-2);
+  background: var(--panel);
+  transform: translateY(-50%);
+}
+.quant-name.end {
+  margin-left: 3px;
+  transform: translate(-100%, -50%);
+}
+.quant-name.strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fg);
+  background: none;
+}
+/* solid, so the grid does not run behind its title */
+.quant-target {
+  fill: color-mix(in srgb, var(--accent) 22%, var(--panel));
+}
+:root[data-theme="dark"] .quant-target {
+  fill: color-mix(in srgb, var(--accent) 14%, var(--panel));
+}
+/* the target's title, and the callout of the file that sets it */
+.quant-title {
+  position: absolute;
+  transform: translateY(-50%);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  color: var(--brass-ink);
+  pointer-events: none;
+}
+.quant-title small {
+  display: block;
+  margin-top: var(--s-1);
+  font-size: var(--t-label);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--fg-2);
+}
+.quant-callout {
+  position: absolute;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: 0 4px;
+  font-size: var(--t-body);
+  line-height: 22px;
+  white-space: nowrap;
+  background: var(--panel);
+  transform: translate(-100%, -100%);
+  pointer-events: none;
+}
+.quant-callout b {
+  font-weight: 700;
+}
+.quant-callout span {
+  font-weight: 600;
+  color: var(--brass-ink);
+}
+.quant-plot polyline {
+  fill: none;
+  stroke: var(--own);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+.quant-shape {
+  fill: var(--own);
+  stroke: var(--panel);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+.quant-shape[class*="open-"] {
+  fill: none;
+  stroke: var(--own);
+}
+.quant-chart .up {
+  fill: none;
+  stroke: var(--fg-2);
+  stroke-width: 1.5;
+}
+.quant-chart .ring {
+  fill: var(--panel);
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+.quant-hit {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+}
+/* the king: the logo's mark on its own dark tile, so it stands off the brass around it */
+.quant-king {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 20px;
+  background: var(--graphite);
+  border: 1.5px solid var(--accent);
+}
+.quant-hit.king {
+  z-index: 1;
+}
+.quant-hit.on {
+  box-shadow: 0 0 0 1.5px var(--fg);
+}
+.quant-tip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  font-size: var(--t-label);
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  transform: translate(20px, 0);
+}
+.quant-tip.left {
+  transform: translate(calc(-100% - 20px), 0);
+}
+.quant-tip.up {
+  transform: translate(20px, -100%);
+}
+.quant-tip.left.up {
+  transform: translate(calc(-100% - 20px), -100%);
+}
+.quant-tip.under {
+  transform: translate(0, 20px);
+}
+.quant-tip.under.up {
+  transform: translate(0, calc(-100% - 20px));
+}
+.quant-tip div {
+  display: grid;
+}
+.quant-tip span {
+  color: var(--fg-2);
+}
+@media (max-width: 760px) {
+  .quant-title {
+    width: min-content;
+    font-size: 17px;
+  }
+  .quant-callout {
+    display: grid;
+    gap: 0;
+    padding: 0;
+    font-size: var(--t-label);
+    line-height: 16px;
+    text-align: right;
+  }
+  .quant-chart figcaption {
+    gap: 0 var(--s-4);
+    font-size: var(--t-label);
+  }
+  .distance .quant-head p {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+}

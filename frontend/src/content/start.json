@@ -62,6 +62,7 @@
     "title": "Benchmark scores",
     "headPending": "Waiting for the Affine version used for this release. Original scores will appear once it’s confirmed.",
     "none": "This model has no published benchmarks yet.",
+    "starting": "Starting file",
     "infoLabel": "How the benchmarks were run",
     "info": [
       "One run per benchmark",

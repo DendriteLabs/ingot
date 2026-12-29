@@ -186,6 +186,7 @@
       "quant": "11gb",
       "teacher": "meta-models/Muse-Glimmer-1.5-30B",
       "model": "Muse 30B",
+      "ladder": "/data/kl-ladder-muse_30b.json",
       "format": "10.8 GB cap",
       "benchFrom": "2026-12-28T00:00:00Z",
       "genesisFile": "Ingot-genesis-Muse-30B-11GB.gguf",
@@ -558,7 +559,7 @@
       "topK": 20,
       "teacherRun": "",
       "teacherPrefix": "Affine-35B-head-",
-      "genesisRun": "Ingot-genesis-35B-Q2-g2",
+      "genesisRun": "Ingot-genesis-35B-10GB-g2",
       "benchmarks": [
         {
           "name": "τ³-bench Airline",

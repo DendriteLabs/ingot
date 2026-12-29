@@ -18,6 +18,7 @@
 @import "./ui/bars.css";
 @import "./ui/loading.css";
 @import "./charts.css";
+@import "./quant-chart.css";
 @import "./dashboard/kings.css";
 @import "./dashboard/duels.css";
 @import "./dashboard/miner.css";

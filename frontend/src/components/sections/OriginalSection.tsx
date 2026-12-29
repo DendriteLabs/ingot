@@ -32,7 +32,7 @@ function AffineMark({ size = 36 }: { size?: number }) {
 
 // a competition whose original is another subnet's model that keeps improving: whose it is and how it moves on, then
 // the clock to the next slot a new version can take over at, and the versions so far, the one in force marked
-export function OriginalSection({ round, n }: { round: Quant; n: string }) {
+export function OriginalSchedule({ round }: { round: Quant }) {
   const rotation = rotationOf(round);
   const heads = useTeacherHeads(round);
   const clock = useTeacherClock(round, heads);
@@ -40,67 +40,73 @@ export function OriginalSection({ round, n }: { round: Quant; n: string }) {
   if (!rotation) return null;
   const days = rotation.weekdays.map((d) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]);
   const rule = fill(O.rule, { days: days.join(" and "), hour: rotation.hour, hours: rotation.noticeHours });
-  const meta = { id: "original", n, title: O.title };
   const done = clock ? Math.min(1, Math.max(0, (now - clock.since) / (clock.slot - clock.since))) : 0;
   return (
-    <Section compact id="original" meta={meta}>
-      <div className="orig">
-        <div className="orig-about">
-          <a className="orig-brand" href={rotation.sourceUrl} target="_blank" rel="noopener">
-            <AffineMark />
-            <span>{rotation.source}</span>
+    <div className="orig">
+      <div className="orig-about">
+        <a className="orig-brand" href={rotation.sourceUrl} target="_blank" rel="noopener">
+          <AffineMark />
+          <span>{rotation.source}</span>
+        </a>
+        <p className="orig-lede">{O.lede}</p>
+        <p className="orig-rule">{rule}</p>
+        <p className="orig-links">
+          <a href={rotation.sourceUrl} target="_blank" rel="noopener">
+            {O.site} ↗
           </a>
-          <p className="orig-lede">{O.lede}</p>
-          <p className="orig-rule">{rule}</p>
-          <p className="orig-links">
-            <a href={rotation.sourceUrl} target="_blank" rel="noopener">
-              {O.site} ↗
-            </a>
-            <a href={hubUrl(rotation.repo)} target="_blank" rel="noopener">
-              {O.mirror} ↗
-            </a>
-          </p>
-        </div>
-        {!clock ? (
-          <Loading height={220} />
-        ) : (
-          <div className={clock.next ? "orig-clock announced" : "orig-clock"}>
-            <div className="orig-next">
-              <span className="label">{clock.next ? fill(O.nextAnnounced, { name: clock.next.name }) : O.next}</span>
-              <time className="orig-left" dateTime={new Date(clock.slot).toISOString()}>
-                {countdown(clock.slot - now)}
-              </time>
-              <div className="orig-track" role="presentation">
-                <span style={{ width: `${(done * 100).toFixed(2)}%` }} />
-              </div>
-              <span className="orig-when">{fill(O.at, { when: slotLabel(clock.slot) })}</span>
-            </div>
-            <div className="orig-versions">
-              <span className="label">{O.versions}</span>
-              <ol>
-                {[...(heads ?? [])].reverse().map((h) => {
-                  const live = clock.current?.revision === h.revision;
-                  const ahead = h.from > now;
-                  return (
-                    <li key={h.revision} className={live ? "live" : ahead ? "ahead" : undefined}>
-                      <a href={`${hubUrl(rotation.repo)}/tree/${h.revision}`} target="_blank" rel="noopener">
-                        {h.name}
-                      </a>
-                      <span>
-                        {ahead
-                          ? `${fill(O.from, { when: slotLabel(h.from) })} · ${O.announced}`
-                          : live
-                            ? fill(O.now, { date: day(h.from) })
-                            : day(h.from)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          </div>
-        )}
+          <a href={hubUrl(rotation.repo)} target="_blank" rel="noopener">
+            {O.mirror} ↗
+          </a>
+        </p>
       </div>
+      {!clock ? (
+        <Loading height={220} />
+      ) : (
+        <div className={clock.next ? "orig-clock announced" : "orig-clock"}>
+          <div className="orig-next">
+            <span className="label">{clock.next ? fill(O.nextAnnounced, { name: clock.next.name }) : O.next}</span>
+            <time className="orig-left" dateTime={new Date(clock.slot).toISOString()}>
+              {countdown(clock.slot - now)}
+            </time>
+            <div className="orig-track" role="presentation">
+              <span style={{ width: `${(done * 100).toFixed(2)}%` }} />
+            </div>
+            <span className="orig-when">{fill(O.at, { when: slotLabel(clock.slot) })}</span>
+          </div>
+          <div className="orig-versions">
+            <span className="label">{O.versions}</span>
+            <ol>
+              {[...(heads ?? [])].reverse().map((h) => {
+                const live = clock.current?.revision === h.revision;
+                const ahead = h.from > now;
+                return (
+                  <li key={h.revision} className={live ? "live" : ahead ? "ahead" : undefined}>
+                    <a href={`${hubUrl(rotation.repo)}/tree/${h.revision}`} target="_blank" rel="noopener">
+                      {h.name}
+                    </a>
+                    <span>
+                      {ahead
+                        ? `${fill(O.from, { when: slotLabel(h.from) })} · ${O.announced}`
+                        : live
+                          ? fill(O.now, { date: day(h.from) })
+                          : day(h.from)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function OriginalSection({ round, n }: { round: Quant; n: string }) {
+  if (!rotationOf(round)) return null;
+  return (
+    <Section compact id="original" meta={{ id: "original", n, title: O.title }}>
+      <OriginalSchedule round={round} />
     </Section>
   );
 }

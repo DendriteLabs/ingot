@@ -36,15 +36,12 @@ export function EarningSlots({ feed, round, now }: { feed: FeedState; round: Qua
             <li key={key} className={marked ? "current" : undefined}>
               <span className="earn-where">{where}</span>
               <span className="earn-who">
-                {earlier ? (
-                  <span className="muted">{page.kings.earlier}</span>
-                ) : (
-                  <a href={hubUrl(k.hf_repo)} target="_blank" rel="noopener" title={k.name}>
-                    {kingName(k.name)}
-                  </a>
-                )}
+                <a href={hubUrl(k.hf_repo)} target="_blank" rel="noopener" title={k.name}>
+                  {kingName(k.name)}
+                </a>
                 <span className="earn-meta">
-                  {!earlier && <span className="nowrap">UID {k.uid} · </span>}
+                  {earlier && <span className="nowrap">{page.kings.earlier} ·</span>}{" "}
+                  <span className="nowrap">UID {k.uid} ·</span>{" "}
                   <span className="nowrap">ends {until(k.ends_at, now)}</span>
                 </span>
               </span>

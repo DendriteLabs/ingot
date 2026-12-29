@@ -22,8 +22,10 @@ export interface TeacherHead {
   revision: string;
   // ms
   from: number;
-  // the source's own name for it (r000295)
+  // the source's own name for it (r000295), else our commit
   name: string;
+  // how its benchmark runs name it after the prefix: the source's name, else the start of the source's version hash
+  run: string;
 }
 
 export interface TeacherClock {
@@ -41,7 +43,7 @@ const ROUNDS = model.rounds as Record<string, { teacherRotation?: Rotation }>;
 export const rotationOf = (q: Quant): Rotation | null => ROUNDS[q]?.teacherRotation ?? null;
 
 interface ScheduleDoc {
-  heads?: { revision?: string; active_from?: string; source_round?: string }[];
+  heads?: { revision?: string; active_from?: string; source_round?: string; source_version?: string }[];
 }
 
 export function parseSchedule(doc: ScheduleDoc): TeacherHead[] {
@@ -51,6 +53,7 @@ export function parseSchedule(doc: ScheduleDoc): TeacherHead[] {
       revision: h.revision!,
       from: Date.parse(h.active_from!),
       name: h.source_round ?? h.revision!.slice(0, 7),
+      run: h.source_round ?? (h.source_version ?? h.revision!).slice(0, 8),
     }))
     .filter((h) => Number.isFinite(h.from))
     .sort((a, b) => a.from - b.from);

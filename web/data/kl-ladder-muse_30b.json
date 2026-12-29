@@ -1,0 +1,234 @@
+{
+ "measured_on": "the same 224 agent steps for every model, held out from the eval. 172 come from the original's SWE-bench Multilingual runs and 52 from Terminal-Bench 2.1, and the figure is the mean over all 224. Public files are measured under the competition's header",
+ "models": [
+  {
+   "label": "BF16",
+   "repo": null,
+   "gb": 55.73,
+   "kl": 0
+  },
+  {
+   "label": "UD-Q5_K_M",
+   "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+   "gb": 19.19,
+   "kl": 0.0018
+  },
+  {
+   "label": "Q4_K_M",
+   "repo": "bartowski/Muse-Glimmer-1.5-30B-GGUF",
+   "gb": 17.31,
+   "kl": 0.0046
+  },
+  {
+   "label": "UD-Q3_K_XL",
+   "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+   "gb": 14.12,
+   "kl": 0.0062
+  },
+  {
+   "label": "UD-IQ3_XXS",
+   "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+   "gb": 13.12,
+   "kl": 0.0084
+  },
+  {
+   "label": "UD-IQ2_M",
+   "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+   "gb": 12.25,
+   "kl": 0.0108
+  },
+  {
+   "label": "Genesis (UD-IQ2_XXS)",
+   "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+   "gb": 10.74,
+   "kl": 0.0174
+  },
+  {
+   "label": "GSQ-RCO IQ3_S",
+   "repo": "AtomicChat/Muse-Glimmer-1.5-30B-GGUF",
+   "gb": 10.65,
+   "kl": 0.0243
+  }
+ ],
+ "kings": {},
+ "quants": {
+  "steps": {
+   "coding": 172,
+   "agentic": 202
+  },
+  "note": "coding: SWE-bench Multilingual steps; agentic: Terminal-Bench 2.1 and personal-agent steps",
+  "files": [
+   {
+    "label": "AD-IQ2_V2",
+    "source": "AtomicChat",
+    "repo": "AtomicChat/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 7.21,
+    "kl": 0.2328,
+    "coding": 0.2323,
+    "agentic": 0.244,
+    "fits": true
+   },
+   {
+    "label": "IQ2_XXS",
+    "source": "bartowski",
+    "repo": "bartowski/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 8.92,
+    "kl": 0.1579,
+    "coding": 0.1585,
+    "agentic": 0.1676,
+    "fits": true
+   },
+   {
+    "label": "GSQ-RCO IQ3_S",
+    "source": "AtomicChat",
+    "repo": "AtomicChat/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 10.65,
+    "kl": 0.0243,
+    "coding": 0.0248,
+    "agentic": 0.0288,
+    "fits": true
+   },
+   {
+    "label": "IQ2_M",
+    "source": "bartowski",
+    "repo": "bartowski/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 10.66,
+    "kl": 0.0558,
+    "coding": 0.0562,
+    "agentic": 0.0598,
+    "fits": true
+   },
+   {
+    "label": "UD-IQ2_XXS",
+    "source": "Unsloth",
+    "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 10.74,
+    "kl": 0.0174,
+    "coding": 0.0173,
+    "agentic": 0.0207,
+    "fits": true,
+    "genesis": true
+   },
+   {
+    "label": "GSQ-RCO-IQ2_XS",
+    "source": "ISTA-DASLab",
+    "repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+    "gb": 10.99,
+    "kl": 0.051,
+    "coding": 0.0519,
+    "agentic": 0.0484,
+    "fits": false
+   },
+   {
+    "label": "IQ3_XXS",
+    "source": "bartowski",
+    "repo": "bartowski/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 11.55,
+    "kl": 0.0327,
+    "coding": 0.0332,
+    "agentic": 0.0347,
+    "fits": false
+   },
+   {
+    "label": "UD-IQ2_M",
+    "source": "Unsloth",
+    "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 12.25,
+    "kl": 0.0108,
+    "coding": 0.0109,
+    "agentic": 0.0131,
+    "fits": false
+   },
+   {
+    "label": "UD-IQ3_XXS",
+    "source": "Unsloth",
+    "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 13.12,
+    "kl": 0.0084,
+    "coding": 0.0085,
+    "agentic": 0.0107,
+    "fits": false
+   },
+   {
+    "label": "GSQ-RCO-IQ3_S",
+    "source": "ISTA-DASLab",
+    "repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+    "gb": 13.44,
+    "kl": 0.0153,
+    "coding": 0.0155,
+    "agentic": 0.0156,
+    "fits": false
+   },
+   {
+    "label": "UD-Q3_K_XL",
+    "source": "Unsloth",
+    "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 14.12,
+    "kl": 0.0062,
+    "coding": 0.0063,
+    "agentic": 0.0081,
+    "fits": false
+   },
+   {
+    "label": "UD-Q4_K_XL",
+    "source": "Unsloth",
+    "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 15.69,
+    "kl": 0.0117,
+    "coding": 0.0121,
+    "agentic": 0.0141,
+    "fits": false
+   },
+   {
+    "label": "INT4-Q4_K",
+    "source": "Meta",
+    "repo": "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 15.69,
+    "kl": 0.0117,
+    "coding": 0.0121,
+    "agentic": 0.0138,
+    "fits": false
+   },
+   {
+    "label": "Q4_K_M",
+    "source": "bartowski",
+    "repo": "bartowski/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 17.31,
+    "kl": 0.0046,
+    "coding": 0.0047,
+    "agentic": 0.0057,
+    "fits": false
+   },
+   {
+    "label": "UD-Q5_K_M",
+    "source": "Unsloth",
+    "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 19.19,
+    "kl": 0.0018,
+    "coding": 0.0017,
+    "agentic": 0.0024,
+    "fits": false
+   },
+   {
+    "label": "UD-Q6_K_XL",
+    "source": "Unsloth",
+    "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 26.25,
+    "kl": 0.0006,
+    "coding": 0.0005,
+    "agentic": 0.0008,
+    "fits": false
+   },
+   {
+    "label": "Q8_0",
+    "source": "Unsloth",
+    "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+    "gb": 29.61,
+    "kl": 0.0004,
+    "coding": 0.0004,
+    "agentic": 0.0007,
+    "fits": false
+   }
+  ]
+ }
+}
