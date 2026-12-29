@@ -177,6 +177,35 @@ def test_gguf_head_of_a_mixer_model_skips_the_norm(tmp_path):
     np.testing.assert_allclose(head.logprobs(torch.from_numpy(h)).numpy(), want, atol=1e-5)
 
 
+def test_gguf_head_scales_and_caps_the_logits(tmp_path):
+    torch = pytest.importorskip("torch")
+    from eval_service.metrics import GgufHead
+
+    kv = [
+        _kv("general.architecture", STRING, "muse-glimmer"),
+        _kv("muse-glimmer.attention.layer_norm_rms_epsilon", KV_F32, 1e-5),
+        _kv("muse-glimmer.logit_scale", KV_F32, 0.5),
+        _kv("muse-glimmer.final_logit_softcapping", KV_F32, 2.0),
+    ]
+    rng = np.random.default_rng(5)
+    w = rng.standard_normal((3, 8)).astype(np.float32)
+    norm = (1 + rng.random(8)).astype(np.float32)
+    path = write(
+        tmp_path / "model.gguf",
+        kv,
+        [
+            ("output.weight", F32, (8, 3), w.tobytes()),
+            ("output_norm.weight", F32, (8,), norm.tobytes()),
+        ],
+    )
+    h = rng.standard_normal((5, 8)).astype(np.float32)
+    x = h / np.sqrt((h**2).mean(-1, keepdims=True) + 1e-5) * norm
+    logits = 2.0 * np.tanh(x @ w.T * 0.5 / 2.0)
+    want = logits - np.log(np.exp(logits).sum(-1, keepdims=True))
+    got = GgufHead(path.parent, "cpu").logprobs(torch.from_numpy(h)).numpy()
+    np.testing.assert_allclose(got, want, atol=1e-5)
+
+
 def test_llama_states_per_gpu_follows_the_competition():
     from eval_service import config
     from eval_service.servers import llama_per_gpu

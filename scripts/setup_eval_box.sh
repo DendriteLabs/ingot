@@ -34,6 +34,9 @@ grep -q "Ingot KV layout" "$SP/vllm/v1/core/kv_cache_utils.py" \
   || patch --no-backup-if-mismatch -p1 -d "$SP" < scripts/vllm_kv_layout.diff
 grep -q "max_allocated_blocks_per_request(vllm_config)," "$SP/vllm/v1/core/kv_cache_utils.py" \
   || patch --no-backup-if-mismatch -p1 -d "$SP" < scripts/vllm_kv_layout_max.diff
+# a sliding window may start inside a block: its layers book one block more (Muse)
+grep -q '"sliding_window")' "$SP/vllm/v1/core/kv_cache_utils.py" \
+  || patch --no-backup-if-mismatch -p1 -d "$SP" < scripts/vllm_kv_layout_window.diff
 
 # The pip CUDA wheels ship libfoo.so.13 without the libfoo.so that FlashInfer's `-lfoo` links against.
 CU=$SP/nvidia/cu13

@@ -209,8 +209,8 @@ uv run ingot-dashboard-preview                  # local preview on http://127.0.
 ```bash
 uv sync && cp .env.example_miners .env
 uv run ingot register
-uv run ingot check-model --family qwen35_9b --quant q2 --path ./model.gguf
-uv run ingot submit-private --family qwen35_9b --quant q2 --path ./model.gguf
+uv run ingot check-model --family muse_30b --quant 11gb --path ./model.gguf
+uv run ingot submit-private --family muse_30b --quant 11gb --path ./model.gguf
 ```
 
 To work with a q2 model in PyTorch (load, train, pack, measure), see [`miner/ternary`](miner/ternary/README.md).

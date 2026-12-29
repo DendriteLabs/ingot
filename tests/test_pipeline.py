@@ -1051,68 +1051,40 @@ def test_a_mixed_queue_runs_in_order_each_with_its_own_teacher_and_margin(conn, 
     assert [e["king_sid"] for e in evals] == [None, None, sids[0]], "each faces its own king"
 
 
-def test_the_newest_king_of_each_open_competition_earns_half(conn, s, spec):
-    """qwen35_9b.q2 stands in for affine_9b.6gb: its king is paid until that pair crowns one."""
-    for family in ("qwen38_27b", "qwen35_9b", "qwen4_35b"):
-        conn.execute(
-            "INSERT INTO kings (model_uri, family, quant) VALUES ('g', %s, 'q2')", (family,)
-        )
-    crowned = []
-    for i, family in enumerate(
-        ["qwen38_27b", "qwen38_27b", "qwen38_27b", "qwen35_9b", "qwen35_9b", "qwen4_35b"]
-    ):
-        sid = submit(conn, hotkey=f"hk-{i}", uid=i + 1)
-        conn.execute(
-            "UPDATE submissions SET family = %s, quant = 'q2' WHERE id = %s", (family, sid)
-        )
-        conn.execute(
-            "INSERT INTO kings (submission_id, hotkey, uid, model_uri, family, quant)"
-            " VALUES (%s, %s, %s, 'm', %s, 'q2')",
-            (sid, f"hk-{i}", i + 1, family),
-        )
-        crowned.append(i + 1)
-    chain = FakeChain(block=1000, hotkeys={uid: f"hk-{uid - 1}" for uid in crowned})
-    assert weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=spec)
-    assert chain.calls == [([5, 6], [0.5, 0.5])], "nothing burns, nothing for the closed 27B"
-    paid = [(r["family"], r["uid"]) for r in db.paid_kings(conn, spec)]
-    assert sorted(paid) == [("qwen35_9b", 5), ("qwen4_35b", 6)]
-
-
 def test_a_closed_pairs_king_is_paid_until_its_successor_crowns(conn, s, spec):
-    """qwen4_35b.q2 stands in for a new competition here; qwen35_9b.q2 is the pair it replaces."""
-    beside, old, new = ("qwen38_27b", "q2"), ("qwen35_9b", "q2"), ("qwen4_35b", "q2")
-    replaced = replace(
-        spec,
-        open_pairs=(beside, new),
-        quants={
-            **spec.quants,
-            beside: replace(spec.pair(*beside), emission_share=0.5),
-            new: replace(spec.pair(*new), succeeds=old),
-        },
-    )
+    """The real chain.toml: each open pair's half goes to the king of the pair it replaced until
+    its own first coronation."""
+    old_affine, old_qwen = ("affine_9b", "6gb"), ("qwen4_35b", "q2")
+    affine, muse, closed = ("affine_35b", "10gb"), ("muse_30b", "11gb"), ("qwen38_27b", "q2")
+    hotkeys: dict[int, str] = {}
 
-    def crown(family: str, uid: int) -> None:
+    def crown(pair: tuple[str, str], uid: int) -> None:
         sid = submit(conn, hotkey=f"hk-{uid}", uid=uid)
-        conn.execute(
-            "UPDATE submissions SET family = %s, quant = 'q2' WHERE id = %s", (family, sid)
-        )
+        conn.execute("UPDATE submissions SET family = %s, quant = %s WHERE id = %s", (*pair, sid))
         conn.execute(
             "INSERT INTO kings (submission_id, hotkey, uid, model_uri, family, quant)"
-            " VALUES (%s, %s, %s, 'm', %s, 'q2')",
-            (sid, f"hk-{uid}", uid, family),
+            " VALUES (%s, %s, %s, 'm', %s, %s)",
+            (sid, f"hk-{uid}", uid, *pair),
         )
+        hotkeys[uid] = f"hk-{uid}"
 
-    for family in ("qwen38_27b", "qwen35_9b", "qwen4_35b"):
-        conn.execute(
-            "INSERT INTO kings (model_uri, family, quant) VALUES ('g', %s, 'q2')", (family,)
-        )
-    crown("qwen38_27b", 1)
-    crown("qwen35_9b", 2)
-    crown("qwen35_9b", 3)
-    paid = lambda: sorted((r["family"], r["uid"]) for r in db.paid_kings(conn, replaced))  # noqa: E731
-    assert paid() == [("qwen35_9b", 3), ("qwen38_27b", 1)], "the old pair's newest king stays paid"
-    chain = FakeChain(block=1000, hotkeys={1: "hk-1", 3: "hk-3"})
-    assert weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=replaced)
-    assert chain.calls == [([1, 3], [0.5, 0.5])]
-    crown("qwen4_35b", 4)
-    assert paid() == [("qwen38_27b", 1), ("qwen4_35b", 4)], "its first king takes the slot"
+    chain = FakeChain(block=1000, hotkeys=hotkeys)
+
+    def paid() -> tuple[list[int], list[float]]:
+        chain.current += 10 * weight_setter.config.SET_RATE_BLOCKS
+        assert weight_setter.run_once(conn, chain, worker=WORKER, s=s, spec=spec)
+        return chain.calls[-1]
+
+    for pair in (closed, old_affine, old_qwen, affine, muse):
+        conn.execute("INSERT INTO kings (model_uri, family, quant) VALUES ('g', %s, %s)", pair)
+    crown(closed, 1)
+    crown(old_affine, 2)
+    crown(old_affine, 3)
+    crown(old_qwen, 4)
+    assert paid() == ([3, 4], [0.5, 0.5]), "the newest king of each replaced pair, none burnt"
+    crown(affine, 5)
+    assert paid() == ([4, 5], [0.5, 0.5]), "Affine 35B's first king takes the Affine 9B king's"
+    crown(muse, 6)
+    assert paid() == ([5, 6], [0.5, 0.5]), "Muse's first king takes the Qwen4 35B king's"
+    crown(muse, 7)
+    assert paid() == ([5, 7], [0.5, 0.5])

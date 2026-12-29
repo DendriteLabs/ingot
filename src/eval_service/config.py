@@ -24,7 +24,7 @@ LLAMA_GPU_MARGIN_BYTES = 2 * GIB
 # KV cache a teacher's vLLM server holds, by a name in its model's path, pinned instead of what
 # --gpu-memory-utilization leaves: an eval of a large teacher is bound by how many of its answers
 # fit in the cache at once. The rest of the GPU must still hold the server's peak activations.
-TEACHER_KV_CACHE_BYTES = {"Qwen3.8-27B": 24 * (1 << 30)}
+TEACHER_KV_CACHE_BYTES = {"Qwen3.8-27B": 24 * GIB, "Muse-Glimmer-1.5-30B": 22 * GIB}
 VLLM_FLAGS_BY_ARCH = {
     "Qwen4MoeForConditionalGeneration": ["--engram-config", '{"disk_offload": true}'],
 }
@@ -349,12 +349,21 @@ TEACHER_HEARTBEAT_S = 30
 # how often a running eval logs its per-stage timings (eval_service.timing)
 TIMING_REPORT_S = 60.0
 
-# A family whose teacher is a further-trained model of another family's architecture is drawn,
-# sized and served like that family.
-LLAMA_PER_GPU_BY_FAMILY["affine_9b"] = LLAMA_PER_GPU_BY_FAMILY["qwen35_9b"]
-LLAMA_PROCESS_BYTES["affine_9b"] = LLAMA_PROCESS_BYTES["qwen35_9b"]
-DRAW_SIZE["affine_9b"] = DRAW_SIZE["qwen35_9b"]
-DOMAIN_SHARES["affine_9b"] = DOMAIN_SHARES["qwen35_9b"]
-LINE["affine_9b"] = LINE["qwen35_9b"]
-STRATUM_WEIGHTS["affine_9b"] = STRATUM_WEIGHTS["qwen35_9b"]
-EXPECTED_ANSWER_TOKENS["affine_9b"] = EXPECTED_ANSWER_TOKENS["qwen35_9b"]
+# A family drawn, sized and served like another: a further-trained model of its architecture, or
+# a model of its size.
+LIKE = {"affine_9b": "qwen35_9b", "affine_35b": "qwen4_35b", "muse_30b": "qwen38_27b"}
+_BY_FAMILY: list[dict] = [
+    LLAMA_PER_GPU_BY_FAMILY,
+    LLAMA_PROCESS_BYTES,
+    DRAW_SIZE,
+    DOMAIN_SHARES,
+    LINE,
+    STRATUM_WEIGHTS,
+    EXPECTED_ANSWER_TOKENS,
+    LONG_MODEL_LEN,
+    LONG_STRATA,
+]
+for _table in _BY_FAMILY:
+    for _family, _like in LIKE.items():
+        if _like in _table:
+            _table[_family] = _table[_like]

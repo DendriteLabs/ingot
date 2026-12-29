@@ -17,11 +17,24 @@ from safetensors.torch import load_file
 
 # rows per GPU step: the comparison shares its GPU with a server and has only a few GiB
 CHUNK = 64
+# model types whose final norm stores its gain; the others store gain - 1
+PLAIN_GAIN = {"muse_glimmer_text"}
+
+
+def _logprobs(logits: torch.Tensor, scale: float, softcap: float) -> torch.Tensor:
+    """Log-probs of a head's raw logits: scaled, then tanh-capped at `softcap` when it is set."""
+    if scale != 1.0:
+        logits = logits * scale
+    if softcap:
+        logits = softcap * torch.tanh(logits / softcap)
+    return torch.log_softmax(logits, -1)
 
 
 class FinalHead:
     """Final RMSNorm + lm_head of a checkpoint, applied to last-layer states. The norm is
-    zero-centred, y = x * rsqrt(mean(x²) + eps) * (1 + w), in float32."""
+    y = x * rsqrt(mean(x²) + eps) * gain in float32, the gain 1 + w (zero-centred) or w
+    (PLAIN_GAIN); the logits are scaled by `output_multiplier` and tanh-capped at
+    `final_logit_softcapping` where the config names them."""
 
     def __init__(self, model_dir: Path, device: str) -> None:
         cfg = json.loads((model_dir / "config.json").read_text())
@@ -38,6 +51,10 @@ class FinalHead:
         if int(text.get("hc_count") or 1) == 1:
             self.eps = text["rms_norm_eps"]
             self.norm = tensor(r"(model\.)?(language_model\.)?norm\.weight").float()
+            if text.get("model_type") not in PLAIN_GAIN:
+                self.norm += 1.0
+        self.scale = float(text.get("output_multiplier") or 1.0)
+        self.softcap = float(text.get("final_logit_softcapping") or 0.0)
         # BF16 by model validation (lm_head's dtype is frozen): the eval reproduces the logits
         # from the last hidden state, which a quantized head would not allow
         self.head = tensor(r"(model\.)?(language_model\.)?lm_head\.weight")
@@ -51,20 +68,21 @@ class FinalHead:
     def logprobs(self, h: torch.Tensor) -> torch.Tensor:
         h = h.float()
         if self.norm is not None:
-            h = h * torch.rsqrt(h.pow(2).mean(-1, keepdim=True) + self.eps) * (1.0 + self.norm)
+            h = h * torch.rsqrt(h.pow(2).mean(-1, keepdim=True) + self.eps) * self.norm
         logits = torch.mm(h.to(torch.bfloat16), self.head.T, out_dtype=torch.float32)
-        return torch.log_softmax(logits, -1)
+        return _logprobs(logits, self.scale, self.softcap)
 
 
 class GgufHead:
     """The output head of a gguf model as the llama-prism fork applies it to the last layer's
     state: RMSNorm with the stored gain (gguf stores Qwen's 1 + w), the prism.hadamard rotation of
-    the input side when output.weight is stored folded, then output.weight. All in float32 from
+    the input side when output.weight is stored folded, then output.weight, scaled by the
+    architecture's logit_scale and tanh-capped at its final_logit_softcapping. All in float32 from
     the exact dequantized weight: llama-states writes only hidden states, the logits are made
     here on the fly."""
 
     def __init__(self, model_dir: Path, device: str) -> None:
-        eps, norm, head, rot = _gguf_head(model_dir)
+        eps, norm, head, rot, self.scale, self.softcap = _gguf_head(model_dir)
         self.eps = eps
         self.norm = norm.to(device) if norm is not None else None
         self.head = head.to(device)
@@ -84,7 +102,7 @@ class GgufHead:
             )
         with _no_tf32():
             logits = torch.mm(h, self.head.T)
-        return torch.log_softmax(logits, -1)
+        return _logprobs(logits, self.scale, self.softcap)
 
 
 # The king's model usually faces several challengers in a row: its head is dequantized once, on the
@@ -92,7 +110,14 @@ class GgufHead:
 @functools.lru_cache(maxsize=3)
 def _gguf_head(
     model_dir: Path,
-) -> tuple[float, torch.Tensor | None, torch.Tensor, tuple[torch.Tensor, torch.Tensor] | None]:
+) -> tuple[
+    float,
+    torch.Tensor | None,
+    torch.Tensor,
+    tuple[torch.Tensor, torch.Tensor] | None,
+    float,
+    float,
+]:
     from common.gguf import read_header
     from common.gguf.dequant import hadamard, rotation, tensor
 
@@ -111,7 +136,15 @@ def _gguf_head(
     if folded:
         block, signs = folded
         rot = (torch.from_numpy(hadamard(block)), torch.from_numpy(signs))
-    return eps, norm, head, rot
+    scale, softcap = g.kv.get(f"{arch}.logit_scale"), g.kv.get(f"{arch}.final_logit_softcapping")
+    return (
+        eps,
+        norm,
+        head,
+        rot,
+        float(scale.value) if scale else 1.0,
+        float(softcap.value) if softcap else 0.0,
+    )
 
 
 class _no_tf32:

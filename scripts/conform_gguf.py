@@ -15,8 +15,8 @@ genesis's attn_qkv and attn_gate, block for block, and the n-gram table, which t
 reads from disk and which keeps genesis's type, is copied from the genesis file you pass
 with --genesis (a split file's first part is enough then).
 
-    python scripts/conform_gguf.py --family affine_9b --quant 6gb --src mine.gguf --out sub.gguf
-    python scripts/validate_model.py --family affine_9b --quant 6gb --path sub.gguf
+    python scripts/conform_gguf.py --family affine_35b --quant 10gb --src mine.gguf --out sub.gguf
+    python scripts/validate_model.py --family affine_35b --quant 10gb --path sub.gguf
 
 --genesis takes a local genesis file; without it only genesis's header is fetched.
 --plain is for a competition whose genesis is stored rotated (prism.hadamard.* metadata: the

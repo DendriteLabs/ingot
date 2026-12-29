@@ -446,10 +446,10 @@ def test_an_activate_for_a_closed_pair_gets_no_credentials(conn, monkeypatch):
 
 
 def test_a_gguf_registration_accepts_one_gguf_and_refuses_config_json(conn, monkeypatch):
-    monkeypatch.setattr(signals, "chain_spec", chain_spec)  # the 35B's q2 open
+    monkeypatch.setattr(signals, "chain_spec", chain_spec)  # a gguf pair open
     s3 = FakeS3()
     deps = make_deps(s3)
-    assert signals.handle(conn, [activate(block=100, quant="q2", family="qwen4_35b")]) == 1
+    assert signals.handle(conn, [activate(block=100, quant="10gb", family="affine_35b")]) == 1
     controller.tick(conn, deps)
     prefix = registration(conn)["model_prefix"]
     digest = upload(s3, prefix, {"model.gguf": b"GGUF-bytes"})
@@ -458,11 +458,11 @@ def test_a_gguf_registration_accepts_one_gguf_and_refuses_config_json(conn, monk
     controller.tick(conn, deps)
     assert registration(conn)["state"] == "SUBMITTED"
     sub = db.one(conn, "SELECT family, quant FROM submissions")
-    assert (sub["family"], sub["quant"]) == ("qwen4_35b", "q2")
+    assert (sub["family"], sub["quant"]) == ("affine_35b", "10gb")
 
     conn.execute("UPDATE submissions SET state = 'INVALID', error = 'x'")
     controller.sweep(conn, deps)
-    assert signals.handle(conn, [activate(block=300, quant="q2", family="qwen4_35b")]) == 1
+    assert signals.handle(conn, [activate(block=300, quant="10gb", family="affine_35b")]) == 1
     controller.tick(conn, deps)
     prefix = registration(conn)["model_prefix"]
     digest = upload(s3, prefix, {"model.gguf": b"GGUF-other", "config.json": b"{}"})

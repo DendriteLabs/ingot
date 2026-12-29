@@ -1,0 +1,4973 @@
+{
+ "kv": {
+  "general.architecture": [
+   8,
+   "muse-glimmer"
+  ],
+  "general.basename": [
+   8,
+   "Muse-Glimmer-1.5"
+  ],
+  "general.file_type": [
+   4,
+   19
+  ],
+  "general.license": [
+   8,
+   "apache-2.0"
+  ],
+  "general.name": [
+   8,
+   "Muse Glimmer 1.5 30B"
+  ],
+  "general.quantization_version": [
+   4,
+   2
+  ],
+  "general.sampling.temp": [
+   6,
+   1.0
+  ],
+  "general.sampling.top_k": [
+   5,
+   64
+  ],
+  "general.sampling.top_p": [
+   6,
+   0.949999988079071
+  ],
+  "general.size_label": [
+   8,
+   "30B"
+  ],
+  "general.tags": [
+   9,
+   8,
+   1,
+   "9ab297e577e456df7dc26724af0833bfd185e531c56b0f533c6b60d988434d12"
+  ],
+  "general.type": [
+   8,
+   "model"
+  ],
+  "muse-glimmer.attention.head_count": [
+   4,
+   32
+  ],
+  "muse-glimmer.attention.head_count_kv": [
+   4,
+   2
+  ],
+  "muse-glimmer.attention.key_length": [
+   4,
+   128
+  ],
+  "muse-glimmer.attention.layer_norm_rms_epsilon": [
+   6,
+   9.999999747378752e-06
+  ],
+  "muse-glimmer.attention.sliding_window": [
+   4,
+   2048
+  ],
+  "muse-glimmer.attention.sliding_window_pattern": [
+   9,
+   7,
+   52,
+   "51b7696bd4698d25d30e5e6ae6cae4d97ea12025da05aa9c36166d2c7c6477ee"
+  ],
+  "muse-glimmer.attention.value_length": [
+   4,
+   128
+  ],
+  "muse-glimmer.block_count": [
+   4,
+   52
+  ],
+  "muse-glimmer.context_length": [
+   4,
+   1048576
+  ],
+  "muse-glimmer.embedding_length": [
+   4,
+   6656
+  ],
+  "muse-glimmer.feed_forward_length": [
+   4,
+   19968
+  ],
+  "muse-glimmer.final_logit_softcapping": [
+   6,
+   20.0
+  ],
+  "muse-glimmer.logit_scale": [
+   6,
+   0.1961161345243454
+  ],
+  "muse-glimmer.rope.freq_base": [
+   6,
+   500000.0
+  ],
+  "tokenizer.chat_template": [
+   8,
+   "{%- set tools = tools | default(none) -%}\n{%- set add_generation_prompt = add_generation_prompt | default(false) -%}\n{%- set reasoning_effort = reasoning_effort | default('xhigh', true) -%}\n{%- set cutoff_date = cutoff_date | default('2026-02-28') -%}\n{%- set current_date = current_date | default(strftime_now('%Y-%m-%d') if strftime_now is defined else none) -%}\n{%- set reasoning_effort_map = {'low': 8, 'medium': 32, 'high': 256, 'xhigh': 512} -%}\n{%- if not (reasoning_effort is string and reasoning_effort in reasoning_effort_map) -%}\n    {{- raise_exception('Unsupported reasoning_effort: ' ~ reasoning_effort ~ '. Expected one of: low, medium, high, xhigh.') -}}\n{%- endif -%}\n{%- set deferred_render_mode = deferred_render_mode | default('tool_name_and_description') -%}\n\n{#- Neutralise control sequences in caller-supplied text so it cannot be\n    tokenized as structure. \"<|\" is broken because every special token has the\n    form \"<|...|>\"; the bare media placeholders are broken because the\n    multimodal processor rewrites them positionally and a literal one in text\n    would desynchronise placeholders from the attached media. -#}\n{%- macro esc(value) -%}\n    {{- value | string\n        | replace('<|', '< |')\n        | replace('<image>', '< image>')\n        | replace('<video>', '< video>') -}}\n{%- endmacro -%}\n\n{%- macro esc_header(value) -%}\n    {{- esc(value) | replace('\\r', ' ') | replace('\\n', ' ') -}}\n{%- endmacro -%}\n\n{%- macro esc_attr(value) -%}\n    {{- esc_header(value)\n        | replace('&', '&amp;')\n        | replace('\"', '&quot;')\n        | replace(\"'\", '&#39;')\n        | replace('<', '&lt;')\n        | replace('>', '&gt;') -}}\n{%- endmacro -%}\n\n{%- macro render_content(content) -%}\n    {%- if content is string -%}\n        {{- esc(content) -}}\n    {%- elif content is not none -%}\n        {%- for part in content -%}\n            {%- set part_type = part.get('type', '') -%}\n            {%- if part_type in ['image', 'input_image', 'image_url'] -%}\n                {{- '<|patch|>' -}}\n            {%- elif part_type in ['video', 'input_video', 'video_url'] -%}\n                {{- '<|video|>' -}}\n            {%- elif part_type in ['text', 'input_text', 'output_text'] -%}\n                {{- esc(part.get('text', '')) -}}\n            {%- endif -%}\n        {%- endfor -%}\n    {%- endif -%}\n{%- endmacro -%}\n\n{%- macro render_atem(tc) -%}\n    {%- set args = tc.function.arguments -%}\n    {%- if args is not mapping -%}\n        {{- raise_exception('This chat template requires tool_call.function.arguments to be a dict (mapping). The jinja sandbox has no JSON parser, so deserialize the arguments string before calling apply_chat_template.') -}}\n    {%- endif -%}\n    {{- '<atem:function_calls>\\n<atem:invoke name=\"' -}}{{- esc_attr(tc.function.name) -}}{{- '\">\\n' -}}\n    {%- for k, v in args.items() -%}\n        {{- '<atem:parameter name=\"' -}}{{- esc_attr(k) -}}{{- '\">' -}}\n        {%- if v is boolean -%}\n            {%- if v -%}\n                true\n            {%- else -%}\n                false\n            {%- endif -%}\n        {%- elif v is none -%}\n            null\n        {%- elif v is mapping or (v is iterable and v is not string) -%}\n            {{- esc(v | tojson) -}}\n        {%- else -%}\n            {{- esc(v) -}}\n        {%- endif -%}\n        {{- '</atem:parameter>\\n' -}}\n    {%- endfor -%}\n    {{- '</atem:invoke>\\n</atem:function_calls>' -}}\n{%- endmacro -%}\n\n{#- One function line, as the training renderer prints it. Deferred: name plus description and annotation\n    (tool_name_and_description) or annotation only (tool_name_only). Full: \"additionalProperties\": false is added\n    when the schema lacks it, and empty parameters become an empty object schema. -#}\n{%- macro fn_line(name, fn, deferred) -%}\n    {%- set desc = fn.description if fn.description is defined and fn.description else '' -%}\n    {%- set p = fn.parameters if fn.parameters is defined and fn.parameters else {} -%}\n    {%- if deferred -%}\n        {%- set desc = ('' if deferred_render_mode == 'tool_name_only' else desc ~ ' ') ~ '[deferred: use tool_search to load full schema]' -%}\n        {{- '\\n{\"name\": ' ~ esc(name | tojson) ~ ', \"description\": ' ~ esc(desc | tojson) ~ ', \"defer_loading\": true}' -}}\n    {%- else -%}\n        {%- if p is mapping and p | length == 0 -%}\n            {%- set p = '{\"type\": \"object\", \"properties\": {}, \"additionalProperties\": false}' -%}\n        {%- elif p is mapping and 'additionalProperties' not in p -%}\n            {%- set p = (p | tojson)[:-1] ~ ', \"additionalProperties\": false}' -%}\n        {%- else -%}\n            {%- set p = p | tojson -%}\n        {%- endif -%}\n        {{- '\\n{\"name\": ' ~ esc(name | tojson) ~ ', \"description\": ' ~ esc(desc | tojson) ~ ', \"parameters\": ' ~ esc(p) ~ '}' -}}\n    {%- endif -%}\n{%- endmacro -%}\n\n{#- tools: OpenAI function tools, plus namespace tools {\"type\": \"namespace\", \"name\", \"description\", \"defer_loading\",\n    \"tools\": [function, ...]}. In a deferred namespace, functions without their own flag inherit the deferral; only\n    when some are true and some explicitly false do the explicitly eager ones keep their full schema. -#}\n{%- macro render_tool_defs(tools) -%}\n    {{- 'In this environment you have access to a set of tools you can use to answer the user\\'s question.\\n\\n' -}}\n    {{- 'You can invoke a function by writing a \"<atem:function_calls>\" block like the following:\\n' -}}\n    {{- '<atem:function_calls>\\n<atem:invoke name=\"$FUNCTION_NAME\">\\n<atem:parameter name=\"$PARAMETER_NAME\">$PARAMETER_VALUE</atem:parameter>\\n...\\n</atem:invoke>\\n</atem:function_calls>\\n\\n' -}}\n    {{- 'String and scalar parameters should be specified as is, while lists and objects should use JSON format. Note that spaces for string values are not stripped. The output is not expected to be valid XML and is parsed with regular expressions.\\n' -}}\n    {{- 'Here are the functions available in JSONSchema format:\\n' -}}\n    {%- set td = namespace(meta='', fns='', loose=false) -%}\n    {%- for tool in tools -%}\n        {%- if tool.type is defined and tool.type == 'namespace' -%}\n            {%- set ns_deferred = tool.defer_loading is defined and tool.defer_loading -%}\n            {%- set ns_desc = tool.description if tool.description is defined and tool.description else '' -%}\n            {%- set members = tool.tools if tool.tools is defined and tool.tools else [] -%}\n            {%- set flags = namespace(t=false, f=false) -%}\n            {%- for m in members -%}\n                {%- set d = (m.function if m.function is defined else m).defer_loading -%}\n                {%- set flags.t = flags.t or d is not sameas false -%}\n                {%- set flags.f = flags.f or d is sameas false -%}\n            {%- endfor -%}\n            {%- if ns_deferred -%}\n                {%- set ns_desc = '[deferred: use tool_search to load descriptions and schemas]' if deferred_render_mode == 'tool_name_only' else (ns_desc ~ ' ' if ns_desc else '') ~ '[deferred: use tool_search to discover functions]' -%}\n            {%- endif -%}\n            {%- set td.meta = td.meta ~ '\\n{\"name\": ' ~ esc(tool.name | tojson) ~ ', \"description\": ' ~ esc(ns_desc | tojson) ~ (', \"has_deferred_functions\": true}' if ns_deferred else '}') -%}\n            {%- for m in members -%}\n                {%- set mfn = m.function if m.function is defined else m -%}\n                {%- set eager = flags.t and flags.f and mfn.defer_loading is defined and mfn.defer_loading is sameas false -%}\n                {%- if not ns_deferred or eager or deferred_render_mode == 'tool_name_only' -%}\n                    {%- set td.fns = td.fns ~ fn_line(tool.name ~ '.' ~ mfn.name, mfn, (not eager) if ns_deferred else (mfn.defer_loading is defined and mfn.defer_loading)) -%}\n                {%- endif -%}\n            {%- endfor -%}\n        {%- else -%}\n            {%- set fn = tool.function if tool.function is defined else tool -%}\n            {%- set td.meta = td.meta ~ ('' if td.loose else '\\n{\"name\": \"\", \"description\": \"\"}') -%}\n            {%- set td.loose = true -%}\n            {%- set td.fns = td.fns ~ fn_line(fn.name, fn, fn.defer_loading is defined and fn.defer_loading) -%}\n        {%- endif -%}\n    {%- endfor -%}\n    {{- '// Tool metadata' ~ td.meta ~ '\\n// Function schemas' ~ td.fns -}}\n    {{- '\\n\\n' -}}\n    {{- 'Here are examples of how to call functions in the tool set. To make parallel tool calls, emit each call as its own message (one tool call per message) in consecutive messages, as shown below:\\n' -}}\n    {{- '(If the tool namespace is not specified, invoke the function directly as `example_function_name_1` rather than `example_tool_name_1.example_function_name_1`)\\n\\n' -}}\n    {{- 'to=example_tool_name_1.example_function_name_1\\n\\n' -}}\n    {{- '<atem:function_calls>\\n<atem:invoke name=\"example_tool_name_1.example_function_name_1\">\\n' -}}\n    {{- '<atem:parameter name=\"example_parameter_1\">value_1</atem:parameter>\\n' -}}\n    {{- '</atem:invoke>\\n</atem:function_calls>\\n\\n' -}}\n    {{- 'to=example_tool_name_2.example_function_name_2\\n\\n' -}}\n    {{- '<atem:function_calls>\\n<atem:invoke name=\"example_tool_name_2.example_function_name_2\">\\n' -}}\n    {{- '<atem:parameter name=\"example_parameter_2\">This is the value for the second parameter\\nthat can span\\n\"multiple\" lines\\n</atem:parameter>\\n' -}}\n    {{- '<atem:parameter name=\"example_parameter_3\">value_3</atem:parameter>\\n' -}}\n    {{- '</atem:invoke>\\n</atem:function_calls>\\n\\n' -}}\n    {{- 'Tool Use Constraints:\\n' -}}\n    {{- 'You can only invoke one tool call in a single message. To invoke multiple tools in parallel, emit them across separate messages in the same assistant turn, one per message.' -}}\n{%- endmacro -%}\n\n{%- macro render_valid_recipients(tools) -%}\n    {%- set rns = namespace(recipients=[]) -%}\n    {{- 'Use the appropriate recipient for each message:\\n\\n' -}}\n    {%- set rns.recipients = rns.recipients + ['\"self\"'] -%}\n    {{- '- \"self\": private reasoning and tool planning.\\n' -}}\n    {%- set rns.recipients = rns.recipients + ['\"commentary\"'] -%}\n    {{- '- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\\n' -}}\n    {%- if tools -%}\n        {%- set rt = namespace(first=none, names=[]) -%}\n        {%- for tool in tools -%}\n            {%- if tool.type is defined and tool.type == 'namespace' -%}\n                {%- set rt.names = rt.names + [tool.name ~ '.*'] -%}\n            {%- elif rt.first is none -%}\n                {%- set rt.first = (tool.function if tool.function is defined else tool).name -%}\n                {%- set rt.names = rt.names + ['[func_name] (e.g., ' ~ rt.first ~ ')'] -%}\n            {%- endif -%}\n        {%- endfor -%}\n        {#- Sorted by code point, as the training renderer does. -#}\n        {%- for name in rt.names | unique(case_sensitive=true) | sort(case_sensitive=true) -%}\n            {%- set rns.recipients = rns.recipients + ['\"' ~ esc_header(name) ~ '\"'] -%}\n        {%- endfor -%}\n        {{- '- \"tool\" or \"[tool name]\": the name of the tool to call.\\n' -}}\n    {%- endif -%}\n    {%- set rns.recipients = rns.recipients + ['\"user\"'] -%}\n    {{- '- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user\\'s reply; do not use for pre-tool updates or partial responses.\\n' -}}\n    {{- '\\n# Valid recipients: ' ~ rns.recipients | join(', ') ~ '.' -}}\n{%- endmacro -%}\n\n{{- bos_token -}}\n{%- set ns = namespace(instructions=none, rest=messages) -%}\n{%- if messages and messages[0]['role'] in ['system', 'developer'] -%}\n    {%- set ns.instructions = render_content(messages[0]['content'])\n          | replace('Reasoning effort', 'Reasoning strength')\n          | replace('Reasoning Effort', 'Reasoning Strength')\n          | replace('reasoning effort', 'reasoning strength')\n          | replace('REASONING EFFORT', 'REASONING STRENGTH') -%}\n    {%- set ns.rest = messages[1:] -%}\n{%- endif -%}\n{%- set sys = namespace(parts=['You are an open source large language model trained by Meta Superintelligence Labs', 'Knowledge cutoff: ' ~ cutoff_date ~ '.']) -%}\n{%- if current_date -%}\n    {%- set sys.parts = sys.parts + ['Current date: ' ~ current_date ~ '.'] -%}\n{%- endif -%}\n{%- if ns.instructions -%}\n    {%- set sys.parts = sys.parts + [ns.instructions] -%}\n{%- endif -%}\n{%- if tools -%}\n    {%- set sys.parts = sys.parts + [render_tool_defs(tools) | trim] -%}\n{%- endif -%}\n{%- if response_format is defined and response_format is mapping and response_format.get('type') == 'json_schema' and response_format.get('json_schema') is mapping and response_format.json_schema.get('schema') is mapping -%}\n    {%- set sys.parts = sys.parts + [\"In your final response to the user's latest message the output must adhere to the following json schema: \" ~ esc(response_format.json_schema.schema | tojson)] -%}\n{%- endif -%}\n{%- if 'reasoning strength:' not in ((ns.instructions if ns.instructions else '') | lower) -%}\n    {%- set sys.parts = sys.parts + ['Reasoning strength: ' ~ reasoning_effort_map[reasoning_effort] ~ '.'] -%}\n{%- endif -%}\n{%- set sys.parts = sys.parts + [render_valid_recipients(tools) | trim] -%}\n{{- '<|start|>system<|message|>' ~ sys.parts | join('\\n\\n') ~ '<|eot|>' -}}\n{%- for message in ns.rest -%}\n    {%- set role = message['role'] -%}\n    {%- set end_token = '<|eom|>' if (not loop.last and ns.rest[loop.index0 + 1]['role'] == role) else '<|eot|>' -%}\n    {%- if role in ['system', 'developer'] -%}\n        {{- '<|start|>' + role + '<|message|>' -}}\n        {{- render_content(message['content']) -}}\n        {{- '<|eot|>' -}}\n    {%- elif role == 'user' -%}\n        {{- '<|start|>user<|message|>' -}}\n        {%- if message.get('render_timestamp') and message.get('timestamp') -%}\n            {%- set ts = message['timestamp'] -%}\n            {%- if ts is string -%}\n                {{- '[' ~ esc_header(ts) ~ '] ' -}}\n            {%- elif ts.strftime is defined -%}\n                {{- '[' ~ (ts.strftime('%a %Y-%m-%d %H:%M %Z') | trim) ~ '] ' -}}\n            {%- endif -%}\n        {%- endif -%}\n        {{- render_content(message['content']) -}}\n        {{- '<|eot|>' -}}\n    {%- elif role == 'tool' -%}\n        {%- set tname = message.get('name') -%}\n        {%- if not tname -%}\n            {%- set tcid = message.get('tool_call_id') -%}\n            {%- set tns = namespace(name=tcid if tcid else '') -%}\n            {%- for m in messages -%}\n                {%- if m.get('tool_calls') -%}\n                    {%- for tc in m['tool_calls'] -%}\n                        {%- if tcid is not none and tc.id is defined and tc.id == tcid -%}\n                            {%- set tns.name = tc.function.name -%}\n                        {%- endif -%}\n                    {%- endfor -%}\n                {%- endif -%}\n            {%- endfor -%}\n            {%- set tname = tns.name -%}\n        {%- endif -%}\n        {%- if not tname -%}\n            {{- raise_exception('tool message has no name and no matching tool_call_id') -}}\n        {%- endif -%}\n        {{- '<|start|>tool ' -}}{{- esc_header(tname) -}}{{- '<|message|><tool_output name=\"' -}}{{- esc_attr(tname) -}}{{- '\">\\n' -}}\n        {{- render_content(message['content']) -}}\n        {{- '\\n</tool_output><|eot|>' -}}\n    {%- elif role == 'assistant' -%}\n        {%- generation %}\n        {%- set reasoning = message.get('reasoning_content') or message.get('reasoning') -%}\n        {%- if reasoning -%}\n            {{- '<|start|>assistant to=self<|message|>' -}}{{- esc(reasoning) -}}{{- '<|eom|>' -}}\n        {%- endif -%}\n        {%- set body = render_content(message.get('content')) -%}\n        {%- if message.get('tool_calls') -%}\n            {%- if body -%}\n                {{- '<|start|>assistant to=commentary<|message|>' + body + '<|eom|>' -}}\n            {%- endif -%}\n            {%- for tc in message['tool_calls'] -%}\n                {{- '<|start|>assistant to=' -}}{{- esc_header(tc.function.name) -}}{{- '<|message|>' -}}\n                {{- render_atem(tc) -}}\n                {{- (end_token if loop.last else '<|eom|>') -}}\n            {%- endfor -%}\n        {%- elif body or not reasoning -%}\n            {%- set recipient = message.get('recipient') or 'user' -%}\n            {%- if recipient == 'user' -%}\n                {%- set end_turn = true -%}\n            {%- elif recipient in ['self', 'commentary'] -%}\n                {%- set end_turn = false -%}\n            {%- elif message.get('end_turn') is not none -%}\n                {%- set end_turn = message.get('end_turn') -%}\n            {%- else -%}\n                {%- set end_turn = false -%}\n            {%- endif -%}\n            {{- '<|start|>assistant to=' -}}{{- esc_header(recipient) -}}{{- '<|message|>' -}}\n            {{- body -}}\n            {{- ('<|eot|>' if end_turn else '<|eom|>') -}}\n        {%- endif -%}\n        {%- endgeneration %}\n    {%- endif -%}\n{%- endfor -%}\n{%- if add_generation_prompt -%}\n    {{- '<|start|>assistant' -}}\n{%- endif -%}\n"
+  ],
+  "tokenizer.ggml.add_bos_token": [
+   7,
+   true
+  ],
+  "tokenizer.ggml.add_sep_token": [
+   7,
+   false
+  ],
+  "tokenizer.ggml.bos_token_id": [
+   4,
+   200000
+  ],
+  "tokenizer.ggml.eos_token_id": [
+   4,
+   200001
+  ],
+  "tokenizer.ggml.eot_token_id": [
+   4,
+   200008
+  ],
+  "tokenizer.ggml.merges": [
+   9,
+   8,
+   439802,
+   "aa4681141511fb6ade0ec4f485425ffc288647dca77ba035eddf9f72a806a17c"
+  ],
+  "tokenizer.ggml.model": [
+   8,
+   "gpt2"
+  ],
+  "tokenizer.ggml.padding_token_id": [
+   4,
+   200018
+  ],
+  "tokenizer.ggml.pre": [
+   8,
+   "llama4"
+  ],
+  "tokenizer.ggml.token_type": [
+   9,
+   5,
+   202048,
+   "dd3c620b0fbaa9a04ecd67d26ed2f9796983990b05266748ae714c6266f49ebf"
+  ],
+  "tokenizer.ggml.tokens": [
+   9,
+   8,
+   202048,
+   "53db84c623c3104f48ae6afa65438b5cd6436711042bc5767e78ae853ac3e0ef"
+  ]
+ },
+ "tensors": {
+  "blk.0.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.0.attn_k.weight": [
+   22,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.0.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.0.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.0.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.0.attn_q.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.0.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.0.attn_v.weight": [
+   22,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.0.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.0.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.0.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.0.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.0.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.0.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.1.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.1.attn_k.weight": [
+   22,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.1.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.1.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.1.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.1.attn_q.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.1.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.1.attn_v.weight": [
+   22,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.1.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.1.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.1.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.1.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.1.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.1.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.10.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.10.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.10.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.10.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.10.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.10.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.10.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.10.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.10.ffn_down.weight": [
+   22,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.10.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.10.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.10.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.10.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.10.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.11.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.11.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.11.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.11.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.11.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.11.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.11.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.11.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.11.ffn_down.weight": [
+   22,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.11.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.11.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.11.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.11.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.11.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.12.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.12.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.12.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.12.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.12.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.12.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.12.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.12.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.12.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.12.ffn_gate.weight": [
+   16,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.12.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.12.ffn_up.weight": [
+   16,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.12.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.12.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.13.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.13.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.13.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.13.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.13.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.13.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.13.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.13.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.13.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.13.ffn_gate.weight": [
+   16,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.13.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.13.ffn_up.weight": [
+   16,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.13.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.13.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.14.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.14.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.14.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.14.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.14.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.14.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.14.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.14.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.14.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.14.ffn_gate.weight": [
+   16,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.14.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.14.ffn_up.weight": [
+   16,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.14.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.14.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.15.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.15.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.15.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.15.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.15.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.15.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.15.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.15.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.15.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.15.ffn_gate.weight": [
+   16,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.15.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.15.ffn_up.weight": [
+   16,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.15.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.15.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.16.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.16.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.16.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.16.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.16.attn_output.weight": [
+   12,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.16.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.16.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.16.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.16.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.16.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.16.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.16.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.16.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.16.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.17.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.17.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.17.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.17.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.17.attn_output.weight": [
+   12,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.17.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.17.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.17.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.17.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.17.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.17.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.17.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.17.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.17.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.18.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.18.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.18.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.18.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.18.attn_output.weight": [
+   12,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.18.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.18.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.18.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.18.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.18.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.18.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.18.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.18.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.18.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.19.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.19.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.19.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.19.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.19.attn_output.weight": [
+   12,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.19.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.19.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.19.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.19.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.19.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.19.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.19.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.19.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.19.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.2.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.2.attn_k.weight": [
+   22,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.2.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.2.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.2.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.2.attn_q.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.2.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.2.attn_v.weight": [
+   22,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.2.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.2.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.2.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.2.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.2.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.2.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.20.attn_gate.weight": [
+   16,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.20.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.20.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.20.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.20.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.20.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.20.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.20.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.20.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.20.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.20.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.20.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.20.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.20.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.21.attn_gate.weight": [
+   16,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.21.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.21.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.21.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.21.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.21.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.21.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.21.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.21.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.21.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.21.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.21.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.21.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.21.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.22.attn_gate.weight": [
+   16,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.22.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.22.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.22.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.22.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.22.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.22.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.22.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.22.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.22.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.22.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.22.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.22.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.22.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.23.attn_gate.weight": [
+   16,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.23.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.23.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.23.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.23.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.23.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.23.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.23.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.23.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.23.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.23.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.23.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.23.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.23.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.24.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.24.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.24.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.24.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.24.attn_output.weight": [
+   12,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.24.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.24.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.24.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.24.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.24.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.24.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.24.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.24.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.24.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.25.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.25.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.25.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.25.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.25.attn_output.weight": [
+   12,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.25.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.25.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.25.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.25.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.25.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.25.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.25.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.25.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.25.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.26.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.26.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.26.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.26.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.26.attn_output.weight": [
+   12,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.26.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.26.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.26.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.26.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.26.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.26.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.26.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.26.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.26.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.27.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.27.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.27.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.27.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.27.attn_output.weight": [
+   12,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.27.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.27.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.27.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.27.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.27.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.27.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.27.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.27.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.27.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.28.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.28.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.28.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.28.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.28.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.28.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.28.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.28.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.28.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.28.ffn_gate.weight": [
+   18,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.28.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.28.ffn_up.weight": [
+   18,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.28.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.28.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.29.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.29.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.29.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.29.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.29.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.29.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.29.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.29.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.29.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.29.ffn_gate.weight": [
+   18,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.29.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.29.ffn_up.weight": [
+   18,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.29.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.29.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.3.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.3.attn_k.weight": [
+   22,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.3.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.3.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.3.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.3.attn_q.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.3.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.3.attn_v.weight": [
+   22,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.3.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.3.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.3.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.3.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.3.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.3.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.30.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.30.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.30.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.30.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.30.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.30.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.30.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.30.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.30.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.30.ffn_gate.weight": [
+   18,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.30.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.30.ffn_up.weight": [
+   18,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.30.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.30.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.31.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.31.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.31.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.31.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.31.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.31.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.31.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.31.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.31.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.31.ffn_gate.weight": [
+   18,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.31.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.31.ffn_up.weight": [
+   18,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.31.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.31.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.32.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.32.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.32.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.32.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.32.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.32.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.32.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.32.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.32.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.32.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.32.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.32.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.32.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.32.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.33.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.33.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.33.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.33.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.33.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.33.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.33.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.33.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.33.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.33.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.33.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.33.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.33.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.33.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.34.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.34.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.34.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.34.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.34.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.34.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.34.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.34.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.34.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.34.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.34.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.34.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.34.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.34.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.35.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.35.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.35.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.35.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.35.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.35.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.35.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.35.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.35.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.35.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.35.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.35.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.35.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.35.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.36.attn_gate.weight": [
+   16,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.36.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.36.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.36.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.36.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.36.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.36.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.36.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.36.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.36.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.36.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.36.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.36.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.36.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.37.attn_gate.weight": [
+   16,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.37.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.37.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.37.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.37.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.37.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.37.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.37.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.37.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.37.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.37.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.37.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.37.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.37.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.38.attn_gate.weight": [
+   16,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.38.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.38.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.38.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.38.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.38.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.38.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.38.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.38.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.38.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.38.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.38.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.38.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.38.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.39.attn_gate.weight": [
+   16,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.39.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.39.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.39.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.39.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.39.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.39.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.39.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.39.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.39.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.39.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.39.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.39.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.39.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.4.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.4.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.4.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.4.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.4.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.4.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.4.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.4.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.4.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.4.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.4.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.4.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.4.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.4.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.40.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.40.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.40.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.40.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.40.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.40.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.40.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.40.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.40.ffn_down.weight": [
+   21,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.40.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.40.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.40.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.40.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.40.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.41.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.41.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.41.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.41.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.41.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.41.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.41.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.41.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.41.ffn_down.weight": [
+   21,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.41.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.41.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.41.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.41.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.41.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.42.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.42.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.42.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.42.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.42.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.42.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.42.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.42.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.42.ffn_down.weight": [
+   21,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.42.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.42.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.42.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.42.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.42.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.43.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.43.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.43.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.43.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.43.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.43.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.43.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.43.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.43.ffn_down.weight": [
+   21,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.43.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.43.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.43.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.43.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.43.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.44.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.44.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.44.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.44.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.44.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.44.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.44.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.44.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.44.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.44.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.44.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.44.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.44.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.44.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.45.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.45.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.45.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.45.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.45.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.45.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.45.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.45.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.45.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.45.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.45.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.45.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.45.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.45.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.46.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.46.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.46.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.46.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.46.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.46.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.46.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.46.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.46.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.46.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.46.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.46.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.46.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.46.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.47.attn_gate.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.47.attn_k.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.47.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.47.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.47.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.47.attn_q.weight": [
+   12,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.47.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.47.attn_v.weight": [
+   12,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.47.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.47.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.47.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.47.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.47.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.47.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.48.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.48.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.48.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.48.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.48.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.48.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.48.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.48.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.48.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.48.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.48.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.48.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.48.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.48.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.49.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.49.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.49.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.49.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.49.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.49.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.49.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.49.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.49.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.49.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.49.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.49.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.49.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.49.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.5.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.5.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.5.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.5.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.5.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.5.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.5.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.5.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.5.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.5.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.5.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.5.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.5.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.5.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.50.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.50.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.50.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.50.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.50.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.50.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.50.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.50.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.50.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.50.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.50.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.50.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.50.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.50.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.51.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.51.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.51.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.51.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.51.attn_output.weight": [
+   18,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.51.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.51.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.51.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.51.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.51.ffn_gate.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.51.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.51.ffn_up.weight": [
+   21,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.51.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.51.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.6.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.6.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.6.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.6.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.6.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.6.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.6.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.6.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.6.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.6.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.6.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.6.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.6.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.6.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.7.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.7.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.7.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.7.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.7.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.7.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.7.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.7.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.7.ffn_down.weight": [
+   18,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.7.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.7.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.7.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.7.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.7.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.8.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.8.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.8.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.8.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.8.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.8.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.8.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.8.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.8.ffn_down.weight": [
+   22,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.8.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.8.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.8.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.8.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.8.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.9.attn_gate.weight": [
+   22,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.9.attn_k.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.9.attn_k_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.9.attn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.9.attn_output.weight": [
+   21,
+   [
+    4096,
+    6656
+   ]
+  ],
+  "blk.9.attn_q.weight": [
+   18,
+   [
+    6656,
+    4096
+   ]
+  ],
+  "blk.9.attn_q_norm.weight": [
+   0,
+   [
+    128
+   ]
+  ],
+  "blk.9.attn_v.weight": [
+   18,
+   [
+    6656,
+    256
+   ]
+  ],
+  "blk.9.ffn_down.weight": [
+   22,
+   [
+    19968,
+    6656
+   ]
+  ],
+  "blk.9.ffn_gate.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.9.ffn_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.9.ffn_up.weight": [
+   22,
+   [
+    6656,
+    19968
+   ]
+  ],
+  "blk.9.post_attention_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "blk.9.post_ffw_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "output.weight": [
+   21,
+   [
+    6656,
+    202048
+   ]
+  ],
+  "output_norm.weight": [
+   0,
+   [
+    6656
+   ]
+  ],
+  "token_embd.weight": [
+   11,
+   [
+    6656,
+    202048
+   ]
+  ]
+ },
+ "file_size": 10740565760
+}

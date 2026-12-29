@@ -142,60 +142,122 @@ def test_a_pinned_teacher_is_fetched_once(tmp_path: Path, spec, monkeypatch):
     assert fetched == [("Qwen/Qwen3.8-27B", "main")]
 
 
-def test_each_scheduled_head_gets_its_bf16_gguf_once(tmp_path: Path, monkeypatch):
-    import sys
+def test_the_mirror_publishes_affines_newest_checkpoint(tmp_path: Path, spec, monkeypatch):
+    import hashlib
 
-    from huggingface_hub.errors import RepositoryNotFoundError
+    import httpx
+    from huggingface_hub.errors import EntryNotFoundError
 
     from teacher_mirror import main as mirror
 
-    def not_found(repo: str) -> RepositoryNotFoundError:
-        # what the hub raises for a repo that does not exist; its HTTP response is not needed here
-        err = RepositoryNotFoundError.__new__(RepositoryNotFoundError)
-        err.args = (repo,)
-        return err
+    teacher = Teacher("org/Affine-35B-head", "main", "schedule.json")
+    stock = Teacher("org/stock", "pinned")
+    spec = replace(spec, teachers={"affine_35b": teacher, "qwen4_35b": stock})
+    monkeypatch.setattr(mirror, "chain_spec", lambda: spec)
+    (tmp_path / "stock" / "tokenizer-compat").mkdir(parents=True)
+    (tmp_path / "stock" / "tokenizer-compat" / "tokenizer.json").write_text("{}")
 
-    old = teachers.Head(A, datetime(2026, 12, 1, tzinfo=UTC), {"source_round": "r000100"})
-    head = teachers.Head(B, MON_NOON, {"source_round": "r000301", "files_id": "f"})
+    def snapshot(repo, revision, allow_patterns):
+        assert (repo, revision, allow_patterns) == ("org/stock", "pinned", "tokenizer-compat/*")
+        return tmp_path / "stock"
+
+    monkeypatch.setattr(mirror, "SHARD_BYTES", 8)
+    sha = lambda data: hashlib.sha256(data).hexdigest()  # noqa: E731
+
+    def links(version: str, **changed: bytes) -> tuple[dict, dict[str, bytes]]:
+        shards = {
+            "model-00001-of-00002.safetensors": b"1" * 9,
+            "model-00002-of-00002.safetensors": b"2" * 9,
+        }
+        blobs = {**dict.fromkeys(mirror.FIXED, b"same"), **shards, **changed}
+        files = [
+            {"name": n, "sha256": sha(b), "size": len(b), "url": f"https://store/{n}"}
+            for n, b in sorted(blobs.items())
+        ]
+        base = {"id": mirror.set_id({n: sha(b) for n, b in blobs.items()}), "files": files}
+        point = {"version_id": version, "base": base, "master": {}}
+        # as Affine writes it when its head is ahead of the checkpoint
+        return {"schema": mirror.LINKS_SCHEMA, "base": None, "checkpoints": [point]}, blobs
+
+    served: list = [None, {}]
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == mirror.LINKS_URL:
+            return httpx.Response(200, json=served[0])
+        return httpx.Response(200, content=served[1][request.url.path.lstrip("/")])
+
+    http = httpx.Client(transport=httpx.MockTransport(serve))
     schedule = tmp_path / "schedule.json"
-    schedule.write_text(teachers.document([old, head], source="https://x"))
-    repos: dict[str, list[str]] = {"dendriteholdings/Affine-9B-head-r000295-GGUF": ["x.gguf"]}
-    uploads: list[tuple[str, str]] = []
+    commits: list[list[str]] = []
+    on_disk: list[int] = []
 
     class Api:
         def hf_hub_download(self, repo, filename, revision=None):
+            if not schedule.exists():
+                raise EntryNotFoundError(filename)
             return str(schedule)
 
-        def list_repo_files(self, repo):
-            if repo not in repos:
-                raise not_found(repo)
-            return repos[repo]
-
-        def snapshot_download(self, repo, revision, allow_patterns, local_dir):
-            assert revision == B
-            Path(local_dir).mkdir(parents=True)
-            (Path(local_dir) / "config.json").write_text("{}")
-            return local_dir
-
         def create_repo(self, repo, exist_ok, private):
-            assert not private
-            repos.setdefault(repo, [])
+            pass
 
         def upload_file(self, path_or_fileobj, path_in_repo, repo_id, commit_message):
-            uploads.append((repo_id, path_in_repo))
-            repos[repo_id].append(path_in_repo)
+            if path_in_repo == "schedule.json":
+                schedule.write_bytes(path_or_fileobj)
 
-    # a stand-in converter: writes the --outfile it is given
-    fake = tmp_path / "convert.py"
-    fake.write_text("import sys; open(sys.argv[sys.argv.index('--outfile') + 1], 'w').write('x')")
-    from common.config import settings
+        def preupload_lfs_files(self, repo, additions):
+            (shard,) = additions
+            assert Path(shard.path_or_fileobj).read_bytes() == served[1][shard.path_in_repo]
+            on_disk.append(len(list(Path(shard.path_or_fileobj).parent.glob("*.safetensors"))))
 
-    monkeypatch.setattr(settings(), "gguf_convert", f"{sys.executable} {fake}")
-    assert mirror.gguf_heads(apply=False, api=Api()) == ["r000301"]
-    assert uploads == []
-    assert mirror.gguf_heads(apply=True, work_dir=tmp_path, api=Api()) == ["r000301"]
-    repo = "dendriteholdings/Affine-9B-head-r000301-GGUF"
-    assert uploads == [(repo, "README.md"), (repo, "Affine-9B-head-r000301-BF16.gguf")]
-    assert mirror.gguf_heads(apply=True, work_dir=tmp_path, api=Api()) == [], "done once"
-    left = [p.name for p in tmp_path.iterdir() if p.name.startswith("affine-gguf-")]
-    assert left == [], "work dir removed"
+        def create_commit(self, repo, operations, commit_message):
+            commits.append([op.path_in_repo for op in operations])
+            return type("Commit", (), {"oid": f"{len(commits):040d}"})()
+
+    def run(apply=True):
+        return mirror.run_once(
+            apply=apply, work_dir=tmp_path, api=Api(), http=http, snapshot=snapshot
+        )
+
+    served[:] = links("v1")
+    assert run(apply=False) and commits == [], "a dry run says a head is due and uploads nothing"
+    compat = ["tokenizer-compat/tokenizer.json"]
+    assert run() and commits == [sorted(served[1]) + compat], "every file and the stock tokenizer"
+    assert on_disk == [1, 1], "a shard is uploaded and deleted before the next is fetched"
+    (first,) = teachers.parse(schedule.read_text())
+    assert first.source == {
+        "source_version": "v1",
+        "files_id": served[0]["checkpoints"][0]["base"]["id"],
+    }
+    assert not run() and len(commits) == 1, "the same checkpoint is not published again"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["schedule.json", "stock"], "work dir gone"
+
+    # a slot is always within the notice of a week of hours: only the checkpoint decides below
+    monkeypatch.setattr(teachers, "NOTICE_H", 24.0 * 8)
+    served[:] = links("v2", **{"config.json": b"another model"})
+    with pytest.raises(mirror.NotMirrored, match=r"changes config\.json: not a rotation"):
+        run()
+    served[:] = links("v2", **{"model-00001-of-00002.safetensors": b"3" * 9})
+    served[1]["model-00001-of-00002.safetensors"] = b"x" * 9
+    with pytest.raises(mirror.NotMirrored, match="size or sha256"):
+        run()
+    served[0]["checkpoints"][0]["base"]["files"][0]["sha256"] = "0" * 64
+    with pytest.raises(mirror.NotMirrored, match="set id"):
+        run()
+    for broken in (
+        {"schema": mirror.LINKS_SCHEMA, "checkpoints": []},
+        {"schema": "other"},
+        [],
+        {"schema": mirror.LINKS_SCHEMA, "checkpoints": [{"version_id": "v", "base": None}]},
+    ):
+        served[0] = broken
+        with pytest.raises(mirror.NotMirrored, match="not the document expected"):
+            run()
+    assert len(commits) == 1 and len(teachers.parse(schedule.read_text())) == 1
+    served[:] = links("v2", **{"model-00001-of-00002.safetensors": b"3" * 9})
+    assert run() and len(commits) == 2
+    first, second = teachers.parse(schedule.read_text())
+    assert second.source["source_version"] == "v2" and second.active_from > first.active_from
+    assert second.active_from == teachers.next_slot(
+        datetime.now(UTC), teachers.WEEKDAYS, teachers.HOUR
+    )
+    assert not run(), "one head a slot"

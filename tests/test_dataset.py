@@ -308,7 +308,7 @@ class Words:
     """A tokenizer whose tokens are words; a tool call renders as its arguments' items, as the
     teachers' templates read them."""
 
-    def apply_chat_template(self, messages, tools, tokenize, add_generation_prompt):
+    def apply_chat_template(self, messages, tools, tokenize, add_generation_prompt, current_date):
         words = []
         for m in messages:
             words += (m["content"] or "").split()
@@ -476,6 +476,26 @@ def test_the_configured_mixes_are_whole():
     assert {family for family, _ in chain_spec().open_pairs} <= set(config.DOMAIN_SHARES)
 
 
+def test_a_family_like_another_is_drawn_sized_and_served_like_it():
+    from eval_service import servers
+
+    assert config.LIKE["affine_35b"] == "qwen4_35b" and config.LIKE["muse_30b"] == "qwen38_27b"
+    for family, like in config.LIKE.items():
+        assert dataset.mix(family) == dataset.mix(like)
+        assert run.longest(family) == run.longest(like)
+        assert servers.llama_per_gpu(family) == servers.llama_per_gpu(like)
+        for table in (
+            config.LLAMA_PROCESS_BYTES,
+            config.EXPECTED_ANSWER_TOKENS,
+            config.LONG_STRATA,
+        ):
+            assert table.get(family) == table.get(like)
+    assert servers._kv_cache_flags(Path("/hf/models--meta-models--Muse-Glimmer-1.5-30B/x")) == [
+        "--kv-cache-memory",
+        str(22 * config.GIB),
+    ]
+
+
 def test_weight_tables_name_strata_or_globs_and_split_the_rest():
     from eval_service.dataset import _weights
 
@@ -508,3 +528,21 @@ def test_a_tool_added_later_is_hidden_from_earlier_cuts() -> None:
         assert cut is not None and cut.tools is not None and cut.tools_from is None
         seen[len(cut.messages)] = [t["function"]["name"] for t in cut.tools]
     assert seen == {0 + 1: ["keep"], 3: ["keep", "late"]}
+
+
+def test_an_anonymous_tool_message_is_named_after_the_call_it_answers():
+    call = lambda name, **more: {"type": "function", "function": {"name": name}, **more}  # noqa: E731
+    messages = [
+        {"role": "user", "content": "go"},
+        {"role": "assistant", "content": "", "tool_calls": [call("ls"), call("cat")]},
+        {"role": "tool", "content": "a"},
+        {"role": "tool", "content": "b"},
+        {"role": "assistant", "content": "", "tool_calls": [call("ls", id="c1"), call("rm")]},
+        {"role": "tool", "content": "c", "tool_call_id": "c1"},
+        {"role": "tool", "content": "d"},
+        {"role": "tool", "content": "more results than calls"},
+    ]
+    named = run._named(messages)
+    assert [m.get("name") for m in named] == [None, None, "ls", "cat", None, None, "rm", None]
+    assert [{k: v for k, v in m.items() if k != "name"} for m in named] == messages
+    assert "name" not in messages[2], "the sample's own messages are left as they are"

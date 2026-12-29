@@ -1,0 +1,16 @@
+--- a/vllm/v1/core/kv_cache_utils.py
++++ b/vllm/v1/core/kv_cache_utils.py
+@@ -1243,8 +1243,11 @@
+                     [
+                         group.block_size,
+                         group.block_size
+-                        * getattr(
+-                            group.manager_config.params, "num_speculative_blocks", 0
++                        * (
++                            getattr(
++                                group.manager_config.params, "num_speculative_blocks", 0
++                            )
++                            + hasattr(group.manager_config.params, "sliding_window")
+                         ),
+                         group.max_allocated_blocks_per_request(vllm_config),
+                     ]

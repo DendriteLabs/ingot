@@ -1,0 +1,48 @@
+--- a/src/models/muse-glimmer.cpp	2026-12-28 12:06:23.079188405 +0100
++++ b/src/models/muse-glimmer.cpp	2026-12-28 12:06:23.096788405 +0100
+@@ -75,6 +75,9 @@
+ 
+     const float kq_scale = 1.0f / sqrtf(float(n_embd_head));
+ 
++    // hidden-state tap: the outputs of the layers registered for capture, in capture order
++    std::vector<ggml_tensor *> h_capture(cparams.n_capture_layers, nullptr);
++
+     for (int il = 0; il < n_layer; ++il) {
+         // expose per-layer residual for speculative drafts (see LLM_KV_TARGET_LAYERS).
+         res->t_layer_inp[il] = inpL;
+@@ -172,10 +175,35 @@
+         cb(cur, "l_out", il);
+ 
+         inpL = cur;
++
++        for (uint32_t c = 0; c < cparams.n_capture_layers; ++c) {
++            if (cparams.capture_layer_idx[c] == il) {
++                // the last layer already runs on the output rows alone
++                ggml_tensor * cap = cur;
++                if (inp_out_ids && il != n_layer - 1) {
++                    cap = ggml_get_rows(ctx0, cap, inp_out_ids);
++                }
++                cb(cap, "h_capture", il);
++                h_capture[c] = cap;
++            }
++        }
+     }
+ 
+     cur = inpL;
+ 
++    if (cparams.n_capture_layers > 0) {
++        ggml_tensor * cap = h_capture[0];
++        GGML_ASSERT(cap && "capture layer 0 was not produced");
++        for (uint32_t c = 1; c < cparams.n_capture_layers; ++c) {
++            GGML_ASSERT(h_capture[c] && "a requested capture layer was not produced");
++            cap = ggml_concat(ctx0, cap, h_capture[c], 0);
++        }
++        cb(cap, "h_capture_cat", -1);
++        res->t_h_capture = cap;
++        // a side branch the logits do not reach: added to the graph here
++        ggml_build_forward_expand(gf, cap);
++    }
++
+     // final norm
+     cur = build_norm(cur, model.output_norm, NULL, LLM_NORM_RMS, -1);
+     cb(cur, "result_norm", -1);

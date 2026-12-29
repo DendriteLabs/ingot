@@ -4,7 +4,7 @@
 # model_validation/families/<family> pins the architecture
 # The quantizations open to miners. Activations for any other get no credentials, and its kings
 # are not paid, except while an open pair that `succeeds` it has no king yet.
-open = ["affine_9b.6gb", "qwen4_35b.q2"]
+open = ["muse_30b.11gb", "affine_35b.10gb"]
 
 # One competition per quantization a miner may declare. upload_limit is the largest upload
 # (bytes, all files); a crowned king is Ingot-<roman numeral>-<king_name>, numbered per quant.
@@ -67,10 +67,10 @@ emission_share = 0.3333333333
 slots = 1
 
 # Affine's head (subnet 120), a further-trained Qwen3.5-9B, within 4.05 GB (the pair keeps the
-# key "6gb" it was opened under). It replaces qwen35_9b.q2, whose king is paid until this pair
-# crowns its first. Genesis is no quantization of the head: unsloth/Qwen3.5-9B-GGUF@3885219b
-# Qwen3.5-9B-UD-IQ3_XXS.gguf, the base model, under the competition's header (pinned in the
-# family package, not pinned again from this file). The teacher moves on (see [teachers.affine_9b]).
+# key "6gb" it was opened under). Genesis is no quantization of the head:
+# unsloth/Qwen3.5-9B-GGUF@3885219b Qwen3.5-9B-UD-IQ3_XXS.gguf, the base model, under the
+# competition's header (pinned in the family package, not pinned again from this file). The
+# teacher moves on (see [teachers.affine_9b]).
 [quants.affine_9b.6gb]
 format = "gguf"
 genesis_repo = "dendriteholdings/Ingot-genesis-Affine-9B-4GB"
@@ -83,7 +83,6 @@ dedup = "hash"
 kl_margin = 0.03
 emission_share = 0.5
 slots = 1
-succeeds = "qwen35_9b.q2"
 
 # unsloth/Qwen4-35B-A3B-GGUF@3260a77d UD-IQ1_S in the competition's layout (scripts/conform_gguf.py
 # --plain: merged weights split, the drafting block left out) with the n-gram table of the
@@ -108,6 +107,48 @@ kl_margin = 0.06
 emission_share = 0.5
 slots = 1
 
+# Affine's head (subnet 120), a further-trained Qwen4-35B-A3B, under qwen4_35b.q2's limits. It
+# replaces affine_9b.6gb, whose king is paid until this pair crowns its first. Genesis is no
+# quantization of the head: it is qwen4_35b.q2's file, a stock quant of the base model (its
+# header is pinned in the family package). The teacher moves on (see [teachers.affine_35b]).
+[quants.affine_35b.10gb]
+format = "gguf"
+genesis_repo = "dendriteholdings/Ingot-genesis-35B-10GB"
+genesis_revision = "b0c94a560aeb08aeebed4a610fed3d0837e59889"
+genesis_file = "Ingot-genesis-35B-10GB.gguf"
+upload_limit = 21_500_000_000
+memory_limit = 9_800_000_000        # genesis takes 9_662_812_672
+# the n-gram table, 8_000_179_200 bytes
+disk_tensors = ["per_layer_token_embd.weight"]
+king_name = "Affine-35B"
+king_packing = "PQ2_0"
+dedup = "hash"
+publish_files = ["LICENSE"]
+vision_repo = "dendriteholdings/Ingot-genesis-35B-Q2@a07ee8476d10a82f390a2714537cb53fa9f01c37"
+vision_files = ["Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf", "Ingot-genesis-35B-Q2-mmproj-BF16.gguf"]
+kl_margin = 0.04
+emission_share = 0.5
+slots = 1
+succeeds = "affine_9b.6gb"
+
+# Meta's Muse Glimmer 1.5 30B within 10.8 GB. It replaces qwen4_35b.q2, whose king is paid until
+# this pair crowns its first. The header is the one pinned in the family package.
+[quants.muse_30b.11gb]
+format = "gguf"
+genesis_repo = "dendriteholdings/Ingot-genesis-Muse-30B-11GB"
+genesis_revision = "999e52b68b932b50dc4686e6a4dd208c12b73fb4"
+genesis_file = "Ingot-genesis-Muse-30B-11GB.gguf"
+upload_limit = 10_900_000_000
+memory_limit = 10_800_000_000       # genesis takes 10_727_441_920
+king_name = "Muse-30B"
+dedup = "hash"
+# a king is its one .gguf; published with genesis's license files beside it
+publish_files = ["LICENSE", "USAGE_POLICY.md"]
+kl_margin = 0.02
+emission_share = 0.5
+slots = 1
+succeeds = "qwen4_35b.q2"
+
 [teachers.qwen38_27b]
 repo = "Qwen/Qwen3.8-27B"
 revision = "main"
@@ -128,6 +169,16 @@ revision = "c06f0c19d9411aba77f8d5948f69ae825c7161cb"
 repo = "dendriteholdings/Affine-9B-head"
 revision = "main"
 schedule = "schedule.json"
+
+# The same for Affine's 35B model: the mirror takes Affine's newest full checkpoint.
+[teachers.affine_35b]
+repo = "dendriteholdings/Affine-35B-head"
+revision = "main"
+schedule = "schedule.json"
+
+[teachers.muse_30b]
+repo = "meta-models/Muse-Glimmer-1.5-30B"
+revision = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
 
 [dataset]
 # Hugging Face Parquet dataset and split. Empty repo = the local JSONL at INGOT_DATASET_PATH.

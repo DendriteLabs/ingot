@@ -94,7 +94,7 @@ def test_a_preemption_seen_only_at_the_end_still_ends_the_eval():
 class Words:
     """A tokenizer whose tokens are words, with a two-token frame around the messages."""
 
-    def apply_chat_template(self, messages, tools, tokenize, add_generation_prompt):
+    def apply_chat_template(self, messages, tools, tokenize, add_generation_prompt, current_date):
         return "<u> " + " ".join(m["content"] for m in messages) + " </u>"
 
     def encode(self, text, add_special_tokens):

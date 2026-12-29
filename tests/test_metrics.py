@@ -40,13 +40,14 @@ def test_logits_are_not_rounded_to_bf16(tmp_path: Path):
     assert rounded[0, 1] == rounded[0, 0]
 
 
-def _checkpoint(path: Path, text_config: dict, norm: bool) -> Path:
+def _checkpoint(path: Path, text_config: dict, norm: bool, weight: float = 0.0) -> Path:
     path.mkdir()
     head = torch.tensor([[1.0, 2.0], [0.5, -1.0], [3.0, 0.25]], dtype=torch.bfloat16)
     raw = lambda t: t.view(torch.int16).numpy().tobytes()  # noqa: E731
     tensors = {"lm_head.weight": ("BF16", [3, 2], raw(head))}
     if norm:
-        tensors["model.norm.weight"] = ("BF16", [2], raw(torch.zeros(2, dtype=torch.bfloat16)))
+        stored = torch.full((2,), weight, dtype=torch.bfloat16)
+        tensors["model.norm.weight"] = ("BF16", [2], raw(stored))
     shard(path / "a.safetensors", tensors)
     (path / "config.json").write_text(json.dumps({"text_config": text_config}))
     weight_map = {name: "a.safetensors" for name in tensors}
@@ -71,5 +72,26 @@ def test_a_hyper_connection_teacher_applies_the_head_alone(tmp_path: Path):
     h = torch.tensor([[2.0, -1.0]], dtype=torch.bfloat16, device="cuda")
     head = torch.tensor([[1.0, 2.0], [0.5, -1.0], [3.0, 0.25]], device="cuda")
     want = torch.log_softmax(h.float() @ head.T, -1)
+    got = FinalHead(path, "cuda").logprobs(h)
+    torch.testing.assert_close(got, want, atol=1e-5, rtol=0)
+
+
+@pytest.mark.gpu
+def test_a_plain_gain_teacher_scales_and_caps_its_logits(tmp_path: Path):
+    from eval_service.metrics import FinalHead
+
+    text = {
+        "model_type": "muse_glimmer_text",
+        "rms_norm_eps": 1e-6,
+        "output_multiplier": 0.5,
+        "final_logit_softcapping": 2.0,
+    }
+    path = _checkpoint(tmp_path / "muse", text, norm=True, weight=2.0)
+    h = torch.tensor([[2.0, -1.0]], dtype=torch.bfloat16, device="cuda")
+    head = torch.tensor([[1.0, 2.0], [0.5, -1.0], [3.0, 0.25]], device="cuda")
+    x = h.float() * torch.rsqrt(h.float().pow(2).mean(-1, keepdim=True) + 1e-6) * 2.0
+    want = torch.log_softmax(
+        2.0 * torch.tanh(x.to(torch.bfloat16).float() @ head.T * 0.5 / 2.0), -1
+    )
     got = FinalHead(path, "cuda").logprobs(h)
     torch.testing.assert_close(got, want, atol=1e-5, rtol=0)

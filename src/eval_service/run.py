@@ -552,10 +552,32 @@ def _render(
     tokenizer: Any, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None
 ) -> list[int]:
     """Prompt token ids with the teacher's chat template and its default thinking mode."""
+    # no date: Muse's template writes today's otherwise, and a prompt renders the same on any day
     text = tokenizer.apply_chat_template(
-        messages, tools=tools, tokenize=False, add_generation_prompt=True
+        _named(messages),
+        tools=tools,
+        tokenize=False,
+        add_generation_prompt=True,
+        current_date=None,
     )
     return tokenizer.encode(text, add_special_tokens=False)
+
+
+def _named(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A tool message with neither a name nor a call id gets the name of the call it answers, the
+    k-th after an assistant turn that turn's k-th call: Muse's template refuses an anonymous one,
+    Qwen's render the same with or without."""
+    out: list[dict[str, Any]] = []
+    calls: list[dict[str, Any]] = []
+    for message in messages:
+        if message["role"] == "assistant":
+            calls = list(message.get("tool_calls") or ())
+        elif message["role"] == "tool":
+            call = calls.pop(0) if calls else None
+            if call and not (message.get("name") or message.get("tool_call_id")):
+                message = {**message, "name": call["function"]["name"]}
+        out.append(message)
+    return out
 
 
 def fits(tokenizer: Any, family: str = "") -> Callable[[Sample], bool]:

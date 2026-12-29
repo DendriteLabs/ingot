@@ -19,6 +19,9 @@ else
 fi
 got=$(git -C llama-prism rev-parse HEAD)
 [ "$got" = "$want" ] || { echo "llama-prism is at $got, eval_service.config pins $want"; exit 1; }
+# the pinned fork's Muse graph has no hidden-state tap, which llama-states reads
+grep -q h_capture llama-prism/src/models/muse-glimmer.cpp \
+  || patch --no-backup-if-mismatch -p1 -d llama-prism < scripts/llama_muse_capture.diff
 # no embedded web UI: its files are fetched from upstream's latest, which the pinned fork rejects
 cmake -S llama-prism -B llama-prism/build \
   -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DCMAKE_BUILD_TYPE=Release
