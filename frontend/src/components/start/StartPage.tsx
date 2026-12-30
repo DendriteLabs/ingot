@@ -14,7 +14,7 @@ import { rotationOf } from "../../lib/teacher";
 import type { Quant } from "../../types/feed";
 import { OriginalSchedule } from "../sections/OriginalSection";
 import { BenchSection } from "./BenchSection";
-import { DistanceSection, StartingChart } from "./DistanceSection";
+import { DistanceSection, QuantSection } from "./DistanceSection";
 import { ReleasePicker } from "./ReleasePicker";
 import { Hero } from "./Hero";
 import { RoundSwitch } from "./RoundSwitch";
@@ -57,13 +57,14 @@ function ModelOverview({ round }: { round: Quant }) {
             picker={<ReleasePicker releases={releases} selected={selected} onPick={setPicked} />}
           />
           <DistanceSection round={round} releases={releases} selected={latest} />
+          <QuantSection round={round} king={latest.king} />
           <RunIt round={round} king={latest.king} />
         </Fragment>
       )}
       {starting && rows.some((r) => r.teacher != null || r.king != null) && (
         <BenchSection rows={rows} king={{ name: starting, hf_repo: model.rounds[round].versusRepo, starting: true }} original={original} head={head?.name} />
       )}
-      {state.data && !latest && <StartingChart round={round} />}
+      {state.data && !latest && <QuantSection round={round} king={null} />}
       {state.data && rotationOf(round) && (
         <section className="comparison" id="original" aria-labelledby="original-title">
           <div className="comparison-head">

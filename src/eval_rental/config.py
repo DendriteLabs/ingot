@@ -18,8 +18,9 @@ MAX_HOURLY_USD = MAX_PRICE_PER_GPU_HOUR * GPU_COUNT
 SERVICES = ["model_validation", "model_dedup", "eval_service"]
 MIN_DOWNLOAD_MBPS = 300
 MIN_DISK_GB = 600
-# Where a teacher cannot be downloaded: its publisher does not serve the region.
-NO_TEACHER_COUNTRIES = ("Hong Kong", "China")
+# Where a teacher cannot be downloaded: its publisher does not serve the region. A node whose
+# country Lium does not name (None) is not rented either.
+NO_TEACHER_COUNTRIES = (None, "HK", "CN")
 # how long `lium up` may take to hand over a pod that answers ssh
 RENT_S = 5400
 # Lium removes the pod this long after the rent whatever becomes of this service.

@@ -4,40 +4,39 @@ import { hubUrl } from "../../lib/format";
 import { numeral } from "../../lib/kings";
 import type { KlLadder, Work } from "../../lib/ladder";
 import { nearest2d } from "../../lib/nearest";
-import { chartScale, placeLabels, Y_TICKS, type ChartMark, type Placed } from "../../lib/quantChart";
+import { chartScale, nudge, placeLabels, SAME, Y_TICKS, type ChartMark, type Placed } from "../../lib/quantChart";
 import { Seg } from "../ui/Seg";
 
 const WORKS: { value: Work; label: string; steps: string }[] = [
   { value: "agentic", label: "Agentic", steps: "terminal and assistant steps" },
   { value: "coding", label: "Coding", steps: "SWE-bench steps" },
 ];
-// each publisher's shape, its colour being in quant-chart.css under the same name: shape alone tells them apart
+// one family of marks: filled, of one area, a shape for each publisher so that colour is not alone in telling them
+// apart (its colour is in quant-chart.css under the same name)
+const CIRCLE = "M-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0Z";
 const SHAPES: Record<string, string> = {
-  Unsloth: "circle",
-  bartowski: "square",
-  "ISTA-DASLab": "diamond",
-  AtomicChat: "open-square",
-  Meta: "open-diamond",
+  Unsloth: CIRCLE,
+  bartowski: "M-4.4-4.4H4.4V4.4H-4.4Z",
+  "ISTA-DASLab": "M0-6.2L6.2 0L0 6.2L-6.2 0Z",
+  AtomicChat: "M0-6.4L6 4.2H-6Z",
+  Meta: "M0 6.4L6-4.2H-6Z",
 };
-const shapeOf = (source: string) => SHAPES[source] ?? "open-circle";
 
 const NARROW = 560;
-// how near the pointer must come to a mark, and how near two marks are read as one, in pixels
+// how near the pointer must come to a mark, in pixels
 const NEAR = 40;
-const SAME = 5;
 // a tooltip's width: on a phone it stands over or under its mark, within the chart
 const TIP = 190;
 
-function Shape({ source, r = 5 }: { source: string; r?: number }) {
-  const shape = shapeOf(source);
-  const className = `quant-shape ${shape}`;
-  if (shape.endsWith("square")) return <rect className={className} x={-r} y={-r} width={2 * r} height={2 * r} />;
-  if (shape.endsWith("diamond")) {
-    // an open one stands around a mark it shares its place with
-    const d = shape === "diamond" ? 1.35 * r : 1.9 * r;
-    return <path className={className} d={`M0 ${-d}L${d} 0L0 ${d}L${-d} 0Z`} />;
-  }
-  return <circle className={className} r={r} />;
+// the starting file and the king are ringed, the king's mark in brass and larger
+function Mark({ source, ringed }: { source: string; ringed?: boolean }) {
+  const king = source === "Ingot";
+  return (
+    <>
+      {(ringed || king) && <circle className="ring" r={king ? 10 : 8.5} />}
+      <path className="quant-shape" d={SHAPES[source] ?? CIRCLE} transform={king ? "scale(1.4)" : undefined} />
+    </>
+  );
 }
 
 // a model's public files by size and KL to the original, each publisher's joined by a line, with the memory limit,
@@ -60,55 +59,54 @@ export function QuantChart({ quants, limit, king }: {
       ...f,
       key: `${f.source} ${f.label}`,
       name: f.label,
-      label: f.label,
       kind: f.genesis ? "genesis" : "file",
     }));
     return king
-      ? [...files, { ...king, key: king.name, label: `Ingot ${numeral(king.name)}`, source: "Ingot", gb: limit, kind: "king" }]
+      ? [...files, { ...king, key: king.name, source: "Ingot", gb: limit, kind: "king" }]
       : files;
   }, [quants, king, limit]);
 
   const box = { left: 38, right: width - 4, top: 30, bottom: height - 46 };
   const { x, y, ticks, off } = chartScale(marks.map((m) => m.gb), box);
-  const placed = marks.map<Placed>((m) => ({ ...m, kl: m[work], x: x(m.gb), y: y(m[work]), off: off(m[work]) }));
+  // the off-scale files stand in a row at the top
+  const spots = marks.map<Placed>((m) => ({ ...m, kl: m[work], x: x(m.gb), y: off(m[work]) ? box.top + 14 : y(m[work]), off: off(m[work]) }));
+  const placed = nudge(spots);
   const sources = [...new Set(quants.files.map((f) => f.source))].sort(
     (a, b) => quants.files.filter((f) => f.source === b).length - quants.files.filter((f) => f.source === a).length,
   );
   const lines = sources
-    .map((s) => placed.filter((p) => p.source === s && !p.off).sort((a, b) => a.gb - b.gb))
+    .map((s) => spots.filter((p) => p.source === s && !p.off).sort((a, b) => a.gb - b.gb))
     .filter((l) => l.length > 1);
   const genesis = placed.find((p) => p.kind === "genesis");
   const at = x(limit);
-  // Ingot's target: under the limit and under the starting file's KL. The starting file's callout stands on its top edge
-  const target = genesis && !genesis.off ? { left: box.left, right: at, top: genesis.y, bottom: box.bottom } : null;
-  const callout = genesis && target && { left: genesis.x - (narrow ? 92 : 230), right: genesis.x - (narrow ? 13 : 16), top: genesis.y - (narrow ? 38 : 27), bottom: genesis.y - 4 };
-  const title = target && { left: box.left + (narrow ? 8 : 18), top: (target.top + target.bottom) / 2 + (narrow ? 12 : 0) };
+  // the starting file's callout stands to its left
+  const callout = genesis && !genesis.off && { left: genesis.x - 110, right: genesis.x - 13, top: genesis.y - 17, bottom: genesis.y + 17 };
+  const crowned = placed.find((p) => p.kind === "king");
+  // named: the king, the files under the limit, and every other larger one of the starting file's publisher; a phone
+  // has room for the first and the last of those
+  const larger = spots.filter((p) => p.source === genesis?.source && p.gb > limit).sort((a, b) => a.gb - b.gb);
+  const sizes = larger.filter((_, i) => (narrow ? i === 0 || i === larger.length - 1 : i % 2 === 0));
+  const shared = narrow ? [] : larger.filter((p) => spots.some((o) => o.source !== p.source && Math.hypot(o.x - p.x, o.y - p.y) < SAME));
   const names = placeLabels(
+    [
+      ...placed.filter((p) => p.kind === "file" && !p.off && p.gb <= limit && !narrow).map((p) => ({ text: p.name, x: p.x, y: p.y, before: true })),
+      ...sizes.filter((p) => !shared.includes(p)).map((p) => ({ text: p.name, x: p.x, y: p.y })),
+      ...shared.map((p) => ({ text: spots.filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < SAME).map((o) => o.name).join(", "), x: p.x, y: p.y })),
+    ],
     placed,
     lines,
     [
-      { left: at, right: at + 100, top: box.top, bottom: box.top + 24 },
+      { left: at - 4, right: at + 100, top: box.top, bottom: box.top + 24 },
+      { left: at - 4, right: at + 4, top: box.top, bottom: box.bottom },
       ...(callout ? [callout] : []),
-      ...(title && narrow ? [{ left: title.left, right: title.left + 60, top: title.top - 20, bottom: title.top + 20 }] : []),
-      // its two lines, the second the longer
-      ...(title && !narrow
-        ? [
-            { left: title.left, right: title.left + 130, top: title.top - 22, bottom: title.top + 5 },
-            { left: title.left, right: title.left + 245, top: title.top + 5, bottom: title.top + 24 },
-          ]
-        : []),
-      ...placed.filter((p) => p.off).map((p) => ({ left: p.x - 16, right: p.x + (narrow ? 16 : 84), top: box.top, bottom: box.top + 44 })),
     ],
     { ...box, right: width },
-    at,
-    // on a phone only the files around the limit and the largest one: more would stand nearer to others than to their own
-    (m) => m.kind !== "genesis" && (!narrow || m.kind === "king" || m.gb < 1.1 * limit || m.gb === Math.max(...marks.map((o) => o.gb))),
   );
   const { steps, value } = WORKS.find((w) => w.value === work)!;
 
   const lit = on == null ? null : placed[on];
   // files that share a place are read together
-  const read = lit ? placed.filter((p) => Math.hypot(p.x - lit.x, p.y - lit.y) < SAME) : [];
+  const read = lit ? placed.filter((_, i) => Math.hypot(spots[i].x - spots[on!].x, spots[i].y - spots[on!].y) < SAME) : [];
   const near = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const [px, py] = [e.clientX - r.left, e.clientY - r.top];
@@ -123,18 +121,12 @@ export function QuantChart({ quants, limit, king }: {
         <Seg label="Kind of work" options={WORKS} value={work} onChange={setWork} />
       </div>
       <figcaption>
-        {sources.map((s) => (
+        {[...sources, ...(king ? ["Ingot"] : [])].map((s) => (
           <span key={s} data-source={s}>
-            <svg width="20" height="20" viewBox="-10 -10 20 20" aria-hidden="true"><Shape source={s} r={s === "Meta" ? 4 : 5} /></svg>
+            <svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><Mark source={s} /></svg>
             {s}
           </span>
         ))}
-        {king && (
-          <span>
-            <i className="quant-king"><img src="/favicon.svg" alt="" width="18" height="18" /></i>
-            Ingot
-          </span>
-        )}
       </figcaption>
       <div
         ref={plot}
@@ -170,71 +162,56 @@ export function QuantChart({ quants, limit, king }: {
               ))}
               <text className="tick" x={0} y={14}>KL</text>
               <text className="tick" x={box.right} y={height - 4} textAnchor="end">File size in GB, log scale</text>
-              {target && <rect className="quant-target" x={target.left} y={target.top} width={target.right - target.left} height={target.bottom - target.top} />}
               <line className="floor" x1={box.left} x2={box.right} y1={box.bottom} y2={box.bottom} />
               <line className="limit" x1={at} x2={at} y1={box.top} y2={box.bottom} />
               <text className="strong" x={at + 8} y={box.top + 17}>{limit} GB limit</text>
               {lines.map((l) => (
                 <polyline key={l[0].source} data-source={l[0].source} points={l.map((p) => `${p.x},${p.y}`).join(" ")} />
               ))}
-              {placed.map((p) =>
-                p.kind === "king" ? null : (
-                  <g key={p.key} data-source={p.source} transform={`translate(${p.x} ${p.off ? box.top + 18 : p.y})`}>
-                    {p.kind === "genesis" && <circle className="ring" r={king ? 9 : 11} />}
-                    <Shape source={p.source} r={p.kind === "genesis" && !king ? 6.5 : 5} />
-                    {p.off && <path className="up" d="M-5 -10L0 -15L5 -10" />}
-                    {p.off &&
-                      (narrow ? (
-                        <text y="20" textAnchor="middle">{p.kl.toFixed(2)}</text>
-                      ) : (
-                        <>
-                          <text x="12" y="4">{p.label}</text>
-                          <text className="tick" x="12" y="21">KL {p.kl.toFixed(2)}</text>
-                        </>
-                      ))}
-                  </g>
-                ),
-              )}
+              {placed.map((p) => (
+                <g key={p.key} data-source={p.source} transform={`translate(${p.x} ${p.y})`}>
+                  <Mark source={p.source} ringed={p.kind === "genesis"} />
+                  {p.off && (
+                    <>
+                      <path className="up" d="M-4 -11L0 -15L4 -11" />
+                      <text className="tick" y="22" textAnchor="middle">{p.kl.toFixed(2)}</text>
+                    </>
+                  )}
+                </g>
+              ))}
             </svg>
-            {placed.map((p) => {
-              const n = names.get(p.key);
-              return n && (
-                <span key={p.key} className={`quant-name${p.kind === "king" ? " strong" : ""}${n.end ? " end" : ""}`} style={{ left: n.x, top: n.y }} aria-hidden="true">
-                  {p.label}
-                </span>
-              );
-            })}
-            {title && (
-              <div className="quant-title" style={title} aria-hidden="true">
-                Ingot’s target
-                {!narrow && <small>Under {limit} GB, closer than the starting file</small>}
+            {names.map((n) => (
+              <span key={n.text} className="quant-name" style={{ left: n.x, top: n.y }} aria-hidden="true">{n.text}</span>
+            ))}
+            {crowned && (
+              <div className="quant-callout" style={{ left: crowned.x - 15, top: crowned.y }} aria-hidden="true">
+                <b>Ingot {numeral(crowned.name)}</b>
+                <span>current king</span>
               </div>
             )}
             {callout && (
-              <div className="quant-callout" style={{ left: callout.right, top: callout.bottom }} aria-hidden="true">
+              <div className="quant-callout" style={{ left: genesis!.x - 15, top: genesis!.y }} aria-hidden="true">
                 <b>{genesis!.name}</b>
-                <span>{king ? "starting file" : narrow ? "file to beat" : "the file to beat"}</span>
+                <span>{crowned ? "starting quant" : "the quant to beat"}</span>
               </div>
             )}
             {placed.map((p, i) => (
               <a
                 key={p.key}
-                className={`quant-hit${p.kind === "king" ? " king" : ""}${on === i ? " on" : ""}`}
-                style={{ left: p.x, top: p.off ? box.top + 18 : p.y }}
+                className={`quant-hit${on === i ? " on" : ""}`}
+                style={{ left: p.x, top: p.y }}
                 href={hubUrl(p.repo)}
                 target="_blank"
                 rel="noopener"
                 aria-label={`${p.name}, ${p.source}, ${p.gb} GB, KL ${p.kl.toFixed(4)}`}
                 onFocus={(e) => e.currentTarget.matches(":focus-visible") && setOn(i)}
                 onBlur={() => setOn(null)}
-              >
-                {p.kind === "king" && <i className="quant-king"><img src="/favicon.svg" alt="" width="18" height="18" /></i>}
-              </a>
+              />
             ))}
             {lit && (
               <div
                 className={`quant-tip${narrow ? " under" : lit.x > width / 2 ? " left" : ""}${lit.y > height / 2 ? " up" : ""}`}
-                style={{ left: narrow ? Math.max(0, Math.min(lit.x - TIP / 2, width - TIP)) : lit.x, top: lit.off ? box.top + 18 : lit.y }}
+                style={{ left: narrow ? Math.max(0, Math.min(lit.x - TIP / 2, width - TIP)) : lit.x, top: lit.y }}
                 aria-hidden="true"
               >
                 {read.map((p) => (

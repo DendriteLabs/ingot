@@ -112,7 +112,9 @@ class Box:
             n
             for n in offers
             if (n.get("disk_gb") or 0) >= config.MIN_DISK_GB
-            and n.get("country") not in config.NO_TEACHER_COUNTRIES
+            and n.get("country_code") not in config.NO_TEACHER_COUNTRIES
+            # the listing names a node for a while after its GPUs were rented
+            and n.get("available_gpu_count", config.GPU_COUNT) >= config.GPU_COUNT
             and (n.get("max_cuda_version") or 0) >= config.MIN_CUDA
             and (
                 n["max_cuda_version"] >= config.WHEEL_CUDA

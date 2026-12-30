@@ -28,6 +28,9 @@
 .quant-chart [data-source="Meta"] {
   --own: var(--fg);
 }
+.quant-chart [data-source="Ingot"] {
+  --own: var(--brass);
+}
 .quant-head {
   display: flex;
   align-items: center;
@@ -68,8 +71,7 @@
   fill: var(--fg-2);
 }
 .quant-plot .tick {
-  font-family: var(--mono);
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   fill: var(--muted);
 }
 .quant-plot .strong {
@@ -90,96 +92,54 @@
 .quant-name {
   position: absolute;
   padding: 0 3px;
-  margin-left: -3px;
   font-size: var(--t-label);
   line-height: 16px;
   white-space: nowrap;
   color: var(--fg-2);
   background: var(--panel);
-  transform: translateY(-50%);
+  transform: translate(-50%, -50%);
 }
-.quant-name.end {
-  margin-left: 3px;
-  transform: translate(-100%, -50%);
-}
-.quant-name.strong {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--fg);
-  background: none;
-}
-/* solid, so the grid does not run behind its title */
-.quant-target {
-  fill: color-mix(in srgb, var(--accent) 22%, var(--panel));
-}
-:root[data-theme="dark"] .quant-target {
-  fill: color-mix(in srgb, var(--accent) 14%, var(--panel));
-}
-/* the target's title, and the callout of the file that sets it */
-.quant-title {
-  position: absolute;
-  transform: translateY(-50%);
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -.015em;
-  color: var(--brass-ink);
-  pointer-events: none;
-}
-.quant-title small {
-  display: block;
-  margin-top: var(--s-1);
-  font-size: var(--t-label);
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--fg-2);
-}
+/* the king's name, before its mark */
+/* the two files the chart is about: a name, and under it what the file is */
 .quant-callout {
   position: absolute;
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-2);
-  padding: 0 4px;
-  font-size: var(--t-body);
-  line-height: 22px;
+  display: grid;
+  font-size: var(--t-label);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: right;
   white-space: nowrap;
-  background: var(--panel);
-  transform: translate(-100%, -100%);
+  transform: translate(-100%, -50%);
   pointer-events: none;
 }
 .quant-callout b {
-  font-weight: 700;
+  font-weight: 600;
 }
 .quant-callout span {
-  font-weight: 600;
   color: var(--brass-ink);
 }
 .quant-plot polyline {
   fill: none;
   stroke: var(--own);
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-linejoin: round;
-  opacity: 0.7;
+  opacity: 0.6;
 }
 .quant-shape {
   fill: var(--own);
   stroke: var(--panel);
-  stroke-width: 2;
+  stroke-width: 2.5;
   paint-order: stroke;
-}
-.quant-shape[class*="open-"] {
-  fill: none;
-  stroke: var(--own);
 }
 .quant-chart .up {
   fill: none;
-  stroke: var(--fg-2);
+  stroke: var(--muted);
   stroke-width: 1.5;
 }
 .quant-chart .ring {
   fill: var(--panel);
   stroke: var(--fg);
-  stroke-width: 2;
+  stroke-width: 1.5;
 }
 .quant-hit {
   position: absolute;
@@ -189,18 +149,6 @@
   height: 28px;
   margin: -14px 0 0 -14px;
   border-radius: 50%;
-}
-/* the king: the logo's mark on its own dark tile, so it stands off the brass around it */
-.quant-king {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 20px;
-  background: var(--graphite);
-  border: 1.5px solid var(--accent);
-}
-.quant-hit.king {
-  z-index: 1;
 }
 .quant-hit.on {
   box-shadow: 0 0 0 1.5px var(--fg);
@@ -241,18 +189,6 @@
   color: var(--fg-2);
 }
 @media (max-width: 760px) {
-  .quant-title {
-    width: min-content;
-    font-size: 17px;
-  }
-  .quant-callout {
-    display: grid;
-    gap: 0;
-    padding: 0;
-    font-size: var(--t-label);
-    line-height: 16px;
-    text-align: right;
-  }
   .quant-chart figcaption {
     gap: 0 var(--s-4);
     font-size: var(--t-label);
